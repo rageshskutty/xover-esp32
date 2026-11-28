@@ -9,8 +9,9 @@ files.
 Sources: photo of the bring-up board (seller photo, ESP32-S3-WROOM-1 N16R8,
 two USB-C ports), supplied 2026-11-28 (PHOTO-OBSERVED); ESP32-S3-WROOM-1
 datasheet Figure 8-1 (module schematic) and Figure 9-1 (peripheral schematic),
-supplied 2026-11-28 (DATASHEET); `docs/hw-pinmap.md`;
-`docs/hardware/dout2-candidates.md`; `docs/hardware/dac-wiring-two-lane.md`.
+supplied 2026-11-28 (DATASHEET); TI PCM1808 datasheet SLES177B (section 4);
+`docs/hw-pinmap.md`; `docs/hardware/dout2-candidates.md`;
+`docs/hardware/dac-wiring-two-lane.md`.
 
 ## 1. Every header pin is a module pin
 
@@ -46,35 +47,80 @@ the module marking before using it.
 
 ## 3. Proposed assignment
 
-| Signal | GPIO | Header position | Why |
-|---|---:|---|---|
-| DAC2 data line (DOUT2, I2S1 lane 1) | 15 | left, directly after 7 | already the preferred value in `dout2-candidates.md`; runs beside the other I2S wires |
-| ADC data (PCM1808 DOUT to the ESP32) | 16 | left, after 15 | next free pin in the same group |
-| Reserved, ADC BCK and LRCK inputs | 17, 18 | left, after 16 | only if the ADC must be the clock master (open item 2); not used otherwise |
-| Left free | 1, 2, 11, 12, 13, 14, 47 | | spare |
+All audio wires leave from one contiguous block of the left header:
+4, 5, 6, 7, 15, 16, 17, 18. SDA (8) follows it; SCL (9) is further on, past
+GPIO3 and GPIO46 (strapping, never wire to them).
 
-Both new signals sit between GPIO7 and GPIO8 on the left header, so the I2S
-group stays together. 33 ohm series resistors at the ESP32 end follow the
-existing rule for the DAC data wires; the ADC data input needs none on the
-ESP32 side, but put one at the ADC end.
+| Signal | ESP32 direction | GPIO | Connects to | Status |
+|---|---|---:|---|---|
+| I2S MCLK | out | 4 | DAC0, DAC1, DAC2 MCK and ADC SCKI | existing; gains one load |
+| I2S BCLK | out | 5 | DAC0, DAC1, DAC2 BCK | existing |
+| I2S WS | out | 6 | DAC0, DAC1, DAC2 WSEL | existing |
+| I2S DOUT0 (lane 0) | out | 7 | DAC0 and DAC1 DIN | existing |
+| I2S DOUT2 (lane 1) | out | 15 | DAC2 DIN only | proposed, closes GATE-DOUT2 |
+| ADC DOUT | in | 16 | PCM1808 DOUT | proposed |
+| ADC BCK | in | 17 | PCM1808 BCK (ADC is master) | proposed |
+| ADC LRCK | in | 18 | PCM1808 LRCK (ADC is master) | proposed |
+| Left free | | 1, 2, 11, 12, 13, 14, 47 | | spare |
 
-The PCM1808 has no control port as far as I know (hardware straps for format
-and mode), so no I2C address or GPIO is proposed for it. This is unchecked
-against the datasheet (S1).
+Why GPIO15 is for I2S: ADR 0015 puts DAC2 on a second data lane because an
+8 x 32 bit TDM frame (256 BCK) does not fit the ESP32-S3 limit of 128 BCK.
+That lane needs one output pin. It was found by elimination: of the header
+GPIOs, 9 are in use, 16 are excluded (table in section 2), which leaves 11
+free pins. Electrically any of them works; 15 was picked for position only,
+because it is the next header pin after GPIO7, so the I2S wires form one
+bundle. GPIO16 is equally good.
 
-## 4. Open items for the ADC (not decided here)
+## 4. PCM1808 ADC: what the datasheet forces (TI SLES177B)
 
-1. Clock ratios. ADR 0015 changes BCK to 6.144 MHz (128 fS) and MCLK to
-   18.432 MHz (384 fS). Whether the PCM1808 accepts those in slave mode needs the
-   TI datasheet.
-2. Framing. The DAC bus is TDM. The PCM1808 produces standard two-channel
-   I2S or left-justified data. ADR 0015 already gives I2S1 to the DAC2 slave
-   lane, so which controller carries the ADC receive path is undecided and
-   needs the ESP32-S3 TRM (I2S controller, full-duplex clock sharing).
-3. If item 1 or 2 fails in slave mode, the ADC runs as master and GPIO17 and
-   GPIO18 carry its BCK and LRCK to the chip. That is a new maintainer decision.
+| Fact | Consequence |
+|---|---|
+| Slave mode accepts 64 BCK per frame, or 48 with a 384 fS system clock. 32 is not accepted; 128 is not listed. | The DAC bus runs 128 BCK per frame (ADR 0015), so the ADC cannot share the DAC BCLK and WS. The ADC must be the master. |
+| Master mode: MD1 high, MD0 low = 384 fS. MD1 low, MD0 high = 512 fS. BCK is fixed at 64 BCK per frame. | At 48 kHz, BCK is 3.072 MHz. The ADC produces BCK and LRCK and the ESP32 reads them (GPIO17, GPIO18). |
+| System clock 256, 384 or 512 fS on SCKI, 3.072 to 36.864 MHz at 384 fS. SCKI is 5 V tolerant. | SCKI takes the same MCLK as the DACs (18.432 MHz at 384 fS), so ADC and DACs run at the same rate with no sample-rate converter. |
+| Formats are 24-bit I2S (FMT low) or left-justified (FMT high). | Use I2S, FMT low. |
+| MD0, MD1 and FMT have 50 kohm pull-downs inside and must be set before power-on. | MD1 to 3V3, MD0 and FMT open or low. Check the real module, its pads may differ. |
+| No control port; mode and format are pins only. | No I2C address, no extra GPIO. |
+| Digital output load is 20 pF maximum. VDD 3.3 V digital, VCC 5 V analog. | Short ADC output wires (section 5). The module needs 5 V for the analog side. |
 
-## 5. What this PR does not do
+## 5. Wire lengths
+
+The numbers below are engineering estimates, not datasheet values, except the
+20 pF. Confirm with a scope and record it in `docs/bringup-log.md`.
+
+- ADC outputs (BCK, LRCK, DOUT): the datasheet limits the load to 20 pF. Loose
+  hookup wire is roughly 50 to 100 pF per metre (assumed), so keep each of
+  these at 10 cm or less, with a ground wire beside it.
+- DAC bus (MCLK, BCLK, WS, DOUT0, DOUT2): the edge rate sets the limit, not the
+  6.144 or 18.432 MHz frequency. With an assumed 3 ns edge and 5.5 ns per metre
+  in the wire, a wire acts as lumped up to about 3 / 6 / 5.5 = 9 cm. Keep each
+  branch at about 10 cm or less, route all five as one bundle with a ground wire
+  in it, and keep the 33 ohm series resistor at the ESP32 end.
+- Place the three DAC boards and the ADC board next to the left header block,
+  so the bundle is the same short length to every board.
+- I2C (SDA, SCL) at 100 kHz is not critical: the limit is the 400 pF bus
+  capacitance of the I2C specification, which a few 30 cm wires do not reach.
+
+## 6. I2C bus for the DAC configuration
+
+Already assigned and unchanged: SDA GPIO8, SCL GPIO9, 100 kHz (400 kHz after a
+scope check), addresses 0x4C, 0x4D, 0x4E set by the A1 and A2 straps. The DAC
+boards carry the pull-ups (`board_config.h`). I2C is mandatory, because the
+PCM5122 does TDM only in software control (`docs/hw-pinmap.md` section 3), so
+every register, including the TDM offset, is written over this bus. The PCM1808
+is not on I2C.
+
+## 7. Open items (need the ESP32-S3 TRM, not decided here)
+
+1. ADR 0015 uses I2S0 as TX master (DAC0, DAC1) and I2S1 as TX slave reading the
+   DAC bus BCLK and WS (DAC2). The ADC receive path needs a controller whose RX
+   unit takes BCK and LRCK from GPIO17 and GPIO18 while its TX side uses other
+   clock pads. If the TRM does not allow that, the ADC cannot coexist with the
+   two-lane DAC feed and ADR 0015 needs a new look.
+2. Routing I2S signals, including MCLK, to GPIO15 to 18 through the pin matrix
+   (already open in `docs/hw-pinmap.md` section 2).
+
+## 8. What this PR does not do
 
 - It does not edit `board_config.h` or `hw-pinmap.md` (human-owned).
 - It does not accept ADR 0015 or clear GATE-SPIKE.
