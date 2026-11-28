@@ -10,8 +10,8 @@ Sources: photo of the bring-up board (seller photo, ESP32-S3-WROOM-1 N16R8,
 two USB-C ports), supplied 2026-11-28 (PHOTO-OBSERVED); ESP32-S3-WROOM-1
 datasheet Figure 8-1 (module schematic) and Figure 9-1 (peripheral schematic),
 supplied 2026-11-28 (DATASHEET); TI PCM1808 datasheet SLES177B (section 4);
-`docs/hw-pinmap.md`; `docs/hardware/dout2-candidates.md`;
-`docs/hardware/dac-wiring-two-lane.md`.
+ESP-IDF I2S programming guide for the ESP32-S3; `docs/hw-pinmap.md`;
+`docs/hardware/dout2-candidates.md`; `docs/hardware/dac-wiring-two-lane.md`.
 
 ## 1. Every header pin is a module pin
 
@@ -63,13 +63,16 @@ GPIO3 and GPIO46 (strapping, never wire to them).
 | ADC LRCK | in | 18 | PCM1808 LRCK (ADC is master) | proposed |
 | Left free | | 1, 2, 11, 12, 13, 14, 47 | | spare |
 
-Why GPIO15 is for I2S: ADR 0015 puts DAC2 on a second data lane because an
-8 x 32 bit TDM frame (256 BCK) does not fit the ESP32-S3 limit of 128 BCK.
-That lane needs one output pin. It was found by elimination: of the header
-GPIOs, 9 are in use, 16 are excluded (table in section 2), which leaves 11
-free pins. Electrically any of them works; 15 was picked for position only,
-because it is the next header pin after GPIO7, so the I2S wires form one
-bundle. GPIO16 is equally good.
+Why GPIO15 is for I2S: ADR 0015 splits the six DAC channels over two TDM data
+lanes that share one BCLK and WS. Each lane is 4 slots x 32 bit = 128 BCK per
+frame (an 8 x 32 bit frame, 256 BCK, exceeds the ESP32-S3 limit of 128 BCK).
+Lane 0 (GPIO7) carries DAC0 in slots 0 and 1 and DAC1 in slots 2 and 3. Lane 1
+(GPIO15) carries DAC2 only, in slots 0 and 1 (offset 0); slots 2 and 3 are
+unused. So GPIO15 is a transmit pin to one board, not two. It was found by
+elimination: of the header GPIOs, 9 are in use, 16 are excluded (table in
+section 2), which leaves 11 free pins. Electrically any of them works; 15 was
+picked for position only, because it is the next header pin after GPIO7, so the
+I2S wires form one bundle. GPIO16 is equally good.
 
 ## 4. PCM1808 ADC: what the datasheet forces (TI SLES177B)
 
@@ -82,6 +85,28 @@ bundle. GPIO16 is equally good.
 | MD0, MD1 and FMT have 50 kohm pull-downs inside and must be set before power-on. | MD1 to 3V3, MD0 and FMT open or low. Check the real module, its pads may differ. |
 | No control port; mode and format are pins only. | No I2C address, no extra GPIO. |
 | Digital output load is 20 pF maximum. VDD 3.3 V digital, VCC 5 V analog. | Short ADC output wires (section 5). The module needs 5 V for the analog side. |
+
+The ADC can instead be the slave of an ESP32 RX channel that outputs BCK and
+LRCK at 64 BCK per frame (GPIO17 and GPIO18 become outputs). The pins are the
+same. Master mode is proposed because the ADC then derives BCK and LRCK from
+SCKI, so ADC and DAC rates are locked by construction; the ESP32-driven pair
+needs the RX and TX clock dividers to match exactly, which is not checked.
+
+## 4a. Why the DAC bus is not 64 BCK per frame
+
+Each PCM5122 board is one two-channel, 32-bit DAC, so one board fits a 64 BCK
+frame (plain I2S). Three boards do not:
+
+- At 64 BCK per frame a data line carries one board. The ESP-IDF I2S driver
+  shows one data line per TX channel and the ESP32-S3 has two controllers, so
+  plain I2S drives two boards (4 channels), not three.
+- Putting three boards on fewer lines needs TDM, and the PCM5122 allows TDM at
+  48 kHz only with 128 or 256 BCK per frame (TI SLAS763C, as cited in
+  `board_config.h`). The ESP32-S3 caps a frame at 128.
+- So the DAC bus stays at 128 BCK and the ADC gets its own 64 BCK clock pair.
+
+If four DAC channels were enough, a two-board plain-I2S bus at 64 BCK could
+share BCLK and WS with the ADC. The 2.1 plan needs six outputs (slots 0 to 5).
 
 ## 5. Wire lengths
 
@@ -113,10 +138,14 @@ is not on I2C.
 ## 7. Open items (need the ESP32-S3 TRM, not decided here)
 
 1. ADR 0015 uses I2S0 as TX master (DAC0, DAC1) and I2S1 as TX slave reading the
-   DAC bus BCLK and WS (DAC2). The ADC receive path needs a controller whose RX
-   unit takes BCK and LRCK from GPIO17 and GPIO18 while its TX side uses other
-   clock pads. If the TRM does not allow that, the ADC cannot coexist with the
-   two-lane DAC feed and ADR 0015 needs a new look.
+   DAC bus BCLK and WS (DAC2). The ADC receive path needs an RX channel that takes
+   BCK and LRCK from GPIO17 and GPIO18 while a TX channel on the same controller
+   uses other clock pads. The ESP-IDF I2S documentation says each controller has
+   separate RX and TX channels that can run on different clocks and slot
+   configurations with separate GPIO pins, so I2S1 RX looks possible. That is the
+   driver documentation, not the TRM: confirm in the TRM, then on the bench. If it
+   fails, the ADC cannot coexist with the two-lane DAC feed and ADR 0015 needs a
+   new look.
 2. Routing I2S signals, including MCLK, to GPIO15 to 18 through the pin matrix
    (already open in `docs/hw-pinmap.md` section 2).
 
