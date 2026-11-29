@@ -34,14 +34,16 @@ series resistor where shown, to every pad listed for that row.
 
 ## 2. Parts
 
-| Ref | Value | Where |
-|---|---|---|
-| R1 to R5 | 33 ohm | in series, at the ESP32 header pins (GPIO4, 5, 6, 7, 15) |
-| R6 to R8 | 33 ohm | in series, at the ADC board outputs (DOUT, BCK, LRCK) |
-| R9 | 470 ohm | shared MUTE line to GND |
-| optional | 10 uF and 100 nF | across 3V3 and GND where the shield takes power |
+| Ref | Value | Where | Need |
+|---|---|---|---|
+| R1 to R5 | 33 ohm | in series, at the ESP32 header pins (GPIO4, 5, 6, 7, 15) | recommended (rule in `hw-pinmap.md`); tune on a scope |
+| R6 to R8 | 33 ohm | in series, at the ADC board outputs (DOUT, BCK, LRCK) | optional; fit a wire link if the scope shows no ringing |
+| R9 | 470 ohm | shared MUTE line to GND | required: holds the DACs muted at boot |
+| optional | 10 uF and 100 nF | across 3V3 and GND where the shield takes power | optional |
 
-Eight separate 33 ohm resistors, one per signal wire; they are not shared.
+None of these are on the ESP32 dev board. The DAC boards carry the I2C
+pull-ups and a 10 kohm MUTE pull-up, so the shield adds neither. Check the
+PCM1808 module for resistors of its own before fitting R6 to R8.
 
 ## 3. Notes
 
