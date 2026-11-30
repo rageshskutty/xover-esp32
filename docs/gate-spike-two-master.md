@@ -60,7 +60,7 @@ idf.py flash monitor
 A compile error is an author mistake, not a hardware result. Fix it or report it.
 API points marked `UNVERIFIED` in `main.c`: `gpio_dump_io_configuration`,
 `I2S_CLK_SRC_PLL_160M` on both controllers, `i2s_channel_preload_data` repeating,
-pulse counter `accum_count` (16 bit counter extended past 32767) and `io_loop_back`
+pulse counter `accum_count` (requires explicit high/low-limit watch points; now configured in the harness) and `io_loop_back`
 (keeps OE set on a pad I2S drives), and `gpio_input_enable` leaving OE alone.
 
 Build options (add with `-D` or edit `spike_config.h`):
