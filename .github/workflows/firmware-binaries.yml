@@ -48,7 +48,7 @@ jobs:
           - name: gate-spike-two-master
             dir: tools/gate-spike-two-master
             experimental: true
-            sdkconfig_defaults: ""
+            sdkconfig_defaults: "sdkconfig.defaults"
             pre_build: "cp main/spike_pins.example.h main/spike_pins.h"
     steps:
       - uses: actions/checkout@v4
