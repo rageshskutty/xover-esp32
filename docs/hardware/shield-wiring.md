@@ -83,3 +83,22 @@ PCM1808 module for resistors of its own before fitting R6 to R8.
 - No firmware that builds exists yet for this shield: every `target-build`
   fails on the `_Static_assert` in `tdmout.c` until T29b lands. A test-only
   build is needed for the bench test.
+
+## 6. Variant: two masters (ADR 0018, Proposed)
+
+![Two-master variant](shield-wiring-two-master.svg)
+
+Differences from the diagram above:
+- DAC2 no longer shares BCLK, WS or MCLK with lane 0. Its MCK, BCK and WSEL come
+  from GPIO13, GPIO11 and GPIO12 (MCLK1, BCLK1, WS1) through R10, R11 and R12,
+  33 ohm at the ESP32 end.
+- DAC0, DAC1 and the ADC SCKI stay on the lane 0 clocks (GPIO4, 5, 6).
+- GPIO11, 12 and 13 are proposals, not approved pins (AGENTS S1).
+- Build one variant only. A shield wired for this variant cannot run ADR 0015
+  Option A without rewiring DAC2's three clock pads.
+
+| Ref | Value | Need |
+|---|---|---|
+| R10 to R12 | 33 ohm | recommended, same rule as R1 to R5 |
+
+All other nets, parts, checks and open items are the same as above.
