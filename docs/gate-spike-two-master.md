@@ -1,117 +1,104 @@
-# GATE-SPIKE two-master bench kit
+# GATE-SPIKE two-master bench kit — v4
 
-Status: **UNVERIFIED**. The firmware in `tools/gate-spike-two-master/` was written
-without an ESP-IDF toolchain. It was syntax-checked against hand-written stub
-headers only (so typos and format strings are caught, ESP-IDF API names are not).
-It has **not been built with ESP-IDF or run** (AGENTS V2). Nothing here is
-HW-VERIFIED. Only a human records results, in `docs/bringup-log.md` (V1).
+Status: **UNVERIFIED** pending ESP-IDF build and human bench run. No result in
+this document is HW-VERIFIED. Human-only results belong in
+`docs/bringup-log.md`.
 
-Authority: ADR 0018 (Proposed) and the GATE-SPIKE section of
-`docs/engineering/03_task_catalog.md`. If this page disagrees with either, they win.
-This kit replaces `docs/gate-spike.md` only if ADR 0018 is accepted. That page and
-`tools/gate-spike/` stay valid for ADR 0015 Option A (I2S1 slave on shared pads).
+v4 preserves the v3 sequential-start baseline and adds a carefully bounded
+bus-clock-gate experiment. It also retains the v3 PCNT rollover watch points,
+rate check, pad dump, heartbeat, and phase-capture guidance, and reports cold
+cycle 0 separately from warm cycles 1..N-1.
 
-## What this kit checks (ADR 0018, "Checks without a scope")
-Both I2S controllers run as TDM masters with their own MCLK, BCLK, WS and data pins,
-identical clock settings, started back to back from one task.
+## Critical distinction: what v4 does and does not test
 
-| Check | How | Needs |
-|---|---|---|
-| Start skew upper bound | Times each `i2s_channel_enable()` call with `esp_timer` (1 us). Repeats the start 20 times, cycle 0 is the cold start. | Serial log only |
-| Lane rate equality | Counts WS0 and WS1 rising edges with the pulse counter for 10 s. | Serial log only |
-| Pad state | Driver dump of IE and OE for all eight pads, three times. | Serial log only |
-| Phase offset between lanes in ns | Not measured by firmware. | Scope or logic analyzer |
+ESP32-S3 IDF v5.5.6 register definitions expose:
+- `I2S0.tx_conf.tx_start` and `I2S1.tx_conf.tx_start` as separate TX start bits.
+- `SYSTEM.perip_clk_en0.i2s0_clk_en` and `i2s1_clk_en` as two bits in the
+  same 32-bit peripheral bus-clock-enable register.
+- Per-instance I2S core clock gates in `I2Sx.tx_clkm_conf.clk_en`.
 
-The two clocks come from the same 160 MHz source but each controller has its own
-divider chain. The lanes are not hardware locked. The start order fixes a constant
-phase offset, and nothing in the source says it is repeatable (ADR 0018, point 2).
+IDF v5.5.6 `i2s_channel_enable()` does not merely set TX_START. Its TX-start
+path resets the I2S TX logic, resets GDMA, resets the TX FIFO, starts GDMA with
+the first descriptor, then calls the HAL/LL TX-start path. The LL TX-start path
+performs `tx_update` before setting `tx_start`.
 
-## Safety
-No DAC and no amplifier. The kit only toggles eight digital pins. Do not connect
-speakers or amps (AGENTS S3).
+Therefore v4 does **not** pre-set TX_START with clocks gated. Doing so before
+GDMA/FIFO setup would bypass the driver's sequencing and is not a valid
+comparison. Instead, the experimental mode gates both I2S core clocks, stages
+the shared peripheral bus-clock enable bits together using one register write,
+restores the I2S core clocks together, and then uses the normal IDF channel
+enable API. The resulting TX_START events are still sequential driver calls.
+This tests the effect of coordinated clock-gate release, not truly simultaneous
+TX_START assertion. It is the closest safe public-driver experiment; a true
+common TX_START experiment needs an IDF-supported DMA-ready/start trigger
+mechanism or a fully audited low-level driver implementation.
 
-## Equipment
-- Any ESP32-S3 board, ESP-IDF v5.5.x, USB cable, eight jumper leads for the scope.
-- For the serial-only checks: nothing else.
-- For the phase offset: a scope or logic analyzer at 500 MS/s or more (BCLK period is
-  162.76 ns; recommendation, UNVERIFIED).
+The source uses IDF RCC atomic macros around clock control. Build verification
+is required before hardware use. In particular, verify the RCC macro is
+available from the transitive I2S/SoC includes in IDF 5.5.6. Do not replace it
+with unprotected SYSTEM register writes.
 
-## Pins (human-only, AGENTS S1)
-Copy `tools/gate-spike-two-master/main/spike_pins.example.h` to `spike_pins.h` in the
-same folder and check every number. Do not commit `spike_pins.h` (it is in
-`.gitignore`). The example values are the ADR 0018 proposal, which is not accepted:
+## Configuration
 
-| Define | Example | Net |
-|---|---|---|
-| `SPIKE_PIN_L0_MCLK/BCLK/WS/DOUT` | 4 / 5 / 6 / 7 | MCLK0, BCLK0, WS0, DOUT0 (DAC0, DAC1) |
-| `SPIKE_PIN_L1_MCLK/BCLK/WS/DOUT` | 13 / 11 / 12 / 15 | MCLK1, BCLK1, WS1, DOUT2 (DAC2) |
+- Target: ESP32-S3
+- ESP-IDF: 5.5.x (tested target should be v5.5.6)
+- WS: 48 kHz
+- Slots: 4 x 32-bit
+- BCLK: 6.144 MHz
+- MCLK: 18.432 MHz
+- Start cycles per mode: 20; cycle 0 is cold, remaining cycles are warm.
+- Rate window: 10 seconds.
+- Eight pin assignments remain human-owned. Copy
+  `main/spike_pins.example.h` to `main/spike_pins.h` and check the board wiring.
 
-The build stops with `#error` for any missing define, and the firmware aborts at
-start if two pins are equal.
+## Build
 
-## Build and flash (ESP-IDF PowerShell)
-```
+From ESP-IDF PowerShell with v5.5.6 activated:
+
+```powershell
 cd tools\gate-spike-two-master
-copy main\spike_pins.example.h main\spike_pins.h
+Copy-Item main\spike_pins.example.h main\spike_pins.h
 idf.py set-target esp32s3
-idf.py build
-idf.py flash monitor
+idf.py -D SDKCONFIG_DEFAULTS=sdkconfig.defaults build
 ```
-A compile error is an author mistake, not a hardware result. Fix it or report it.
-API points marked `UNVERIFIED` in `main.c`: `gpio_dump_io_configuration`,
-`I2S_CLK_SRC_PLL_160M` on both controllers, `i2s_channel_preload_data` repeating,
-pulse counter `accum_count` (requires explicit high/low-limit watch points; now configured in the harness) and `io_loop_back`
-(keeps OE set on a pad I2S drives), and `gpio_input_enable` leaving OE alone.
 
-Build options (add with `-D` or edit `spike_config.h`):
-`SPIKE_START_LANE1_FIRST` (0 or 1), `SPIKE_START_CYCLES` (20), `SPIKE_RATE_WINDOW_S` (10),
-`SPIKE_SLOT_MASK` (0x0F).
+The intended physical flash is 16 MB on the user's board. When flashing the
+merged image, explicitly use `--flash_size 16MB`; do not use `keep` when
+correcting a prior 2 MB image header. Confirm the chip's real flash size before
+flashing; the firmware build's flash-size setting is not hardware evidence.
 
-## Expected values (derived from the configuration, not measured)
-| Signal | Value | Arithmetic |
-|---|---|---|
-| WS0, WS1 | 48 kHz | sample rate |
-| BCLK0, BCLK1 | 6.144 MHz | 48000 x 32 x 4 |
-| Frame | 128 BCK, 20.833 us | 4 x 32; 1 / 48000 |
-| MCLK0, MCLK1 | 18.432 MHz | 48000 x 384 |
-| Master `bclk_div` | 3 | 384 / 128 |
-| WS edges in 10 s | about 480000 | 48000 x 10 |
+## Test order
 
-Pattern per frame (slot 0 to 3): `0x80000001`, `0x00000000`, `0xAAAAAAAA`, `0x0000FFFF`,
-on both lanes, so DOUT0 and DOUT2 can be compared on a scope.
+1. The firmware initializes both lanes and records pad configuration.
+2. **SEQUENTIAL**: v3 baseline. Both DMA rings are preloaded, then the selected
+   first and second channels are enabled using `i2s_channel_enable()`.
+3. **BUS-GATED-RELEASE**: both bus-clock bits are set in one SYSTEM register
+   write while both I2S core gates are off; then both core gates are re-enabled
+   together; standard IDF channel enables run in the configured order.
+4. Each mode logs cycle 0 separately and a warm summary for cycles 1..19.
+5. The firmware then starts the sequential baseline, counts WS edges for 10 s,
+   and leaves signals running for external capture.
 
-## Procedure
-1. **Pad state.** Read the three `PAD STATE` dumps. Record IE and OE of BCLK0, WS0,
-   BCLK1, WS1 after both are enabled. Each should be driven by its own controller.
-2. **Start skew.** Read the `START` lines. Record cycle 0 and the min, mean, max of the
-   upper bound. ADR 0018: a whole-sample slip needs a delay of 20.833 us or more. The
-   printed number is the sum of both calls, so it is a conservative bound. If it
-   reaches one sample the kit warns, and the scope decides.
-3. **Rate equality.** Read the `RATE` lines. ADR 0018: counts equal to within one
-   (about 2 ppm over 10 s) is a pass. The firmware prints PASS or FAIL on that rule and
-   nothing else. The rate in Hz uses the same crystal as the timer, so it only catches
-   gross errors.
-4. **Start order.** Rebuild with `SPIKE_START_LANE1_FIRST=1` and repeat 1 to 3.
-5. **Phase offset (scope).** Trigger on WS0 rising, measure the delay to WS1 rising and
-   DOUT0 to DOUT2. Reboot 10 times and record the spread, for each start order. If DAC2
-   later carries drivers crossing above about 1 kHz, ADR 0018 says to measure this
-   first or keep ADR 0015 Option A.
+## What to capture
 
-## Results (human fills in; copy the outcome to `docs/bringup-log.md`)
-| Item | Expected | Measured | Pass / Fail | Notes |
-|---|---|---|---|---|
-| Pad IE/OE, BCLK0 WS0 BCLK1 WS1 | each driven by its own lane | | | |
-| `bclk_div` warning in init log | none | | | |
-| Start skew bound, cycle 0 | below 20.833 us | | | |
-| Start skew bound, min / mean / max | below 20.833 us | | | |
-| WS0 and WS1 counts, 10 s | equal within 1 | | | |
-| Phase offset WS0 to WS1, order 0 first | recorded, constant | | | |
-| Phase offset WS0 to WS1, order 1 first | recorded, constant | | | |
+Record serial log and, if available, scope/logic-analyzer captures for:
+- BCLK0/BCLK1
+- WS0/WS1
+- DOUT0/DOUT2 (pattern slots 0..3: `80000001, 00000000, AAAAAAAA, 0000FFFF`)
+- cold start and warm-start repeatability across each mode
+- power-cycle-to-power-cycle variation
 
-## What the result means
-Nothing here accepts ADR 0018. The maintainer accepts or rejects it, with the measured
-data in the ADR (ADR 0018, Consequences). If rates differ or the skew can slip a sample,
-ADR 0018 falls back to ADR 0015 Option A (run `tools/gate-spike/`) or Option C.
+Internal GPIO-matrix / MCPWM captures are not a substitute for probing physical
+pins. Rate equality within one WS count over 10 s does not prove phase alignment
+or DOUT slot alignment.
 
-Not in this kit: the 8 x 32 rejection check, DAC-side probing, a firmware measurement of
-the phase offset in ns, and any write to `docs/bringup-log.md`.
+## Limitations and safety
+
+- No DAC, speakers, or amplifiers. Keep the output disconnected from audio
+  equipment.
+- This test does not assert both TX_START bits simultaneously.
+- The mode changes low-level clock gates around IDF driver-owned channels.
+  Treat this as experimental firmware; do not integrate the sequence into the
+  product driver without review and hardware validation.
+- Do not claim a phase pass from serial start-call timing. Start-call durations
+  are upper bounds only.
