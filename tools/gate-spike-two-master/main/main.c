@@ -127,6 +127,12 @@ static pcnt_unit_handle_t ws_counter_new(gpio_num_t pin)
     pcnt_unit_handle_t unit = NULL;
     ESP_ERROR_CHECK(pcnt_new_unit(&unit_cfg, &unit));
 
+    /* accum_count is driven by the PCNT high/low-limit watch events. Merely
+     * setting flags.accum_count does not enable those events; register both
+     * limits before enabling the unit so counts continue past the 16-bit range. */
+    ESP_ERROR_CHECK(pcnt_unit_add_watch_point(unit, PCNT_LOW_LIMIT));
+    ESP_ERROR_CHECK(pcnt_unit_add_watch_point(unit, PCNT_HIGH_LIMIT));
+
     pcnt_chan_config_t chan_cfg = {
         .edge_gpio_num = (int)pin,
         .level_gpio_num = -1,
