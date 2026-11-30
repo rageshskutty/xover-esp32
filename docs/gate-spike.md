@@ -7,6 +7,10 @@ HW-VERIFIED. Only a human records results, in `docs/bringup-log.md` (V1).
 Authority: ADR 0015 (Proposed) and the GATE-SPIKE section of
 `docs/engineering/03_task_catalog.md`. If this page disagrees with either, they win.
 
+This kit is for ADR 0015 Option A (I2S1 slave on shared BCLK/WS pads). For ADR 0018
+(two I2S masters, Proposed) use `docs/gate-spike-two-master.md` and
+`tools/gate-spike-two-master/` instead.
+
 ## Safety
 No DAC and no amplifier. The kit only toggles five digital pins. Do not connect
 speakers or amps (AGENTS S3).
