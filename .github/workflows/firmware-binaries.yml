@@ -6,7 +6,7 @@ name: Firmware binaries
 on:
   workflow_dispatch:
   push:
-    branches: ["tools/biquad-bench-ci", "task/gate-spike-ci-and-perfboard"]
+    branches: ["tools/biquad-bench-ci", "task/gate-spike-ci-and-perfboard", "task/gate-spike-phase-capture"]
     tags: ["v*"]
     paths:
       - "tools/biquad-bench/**"
@@ -45,9 +45,11 @@ jobs:
           # GATE-SPIKE two-master bench kit (ADR 0018). Built with the example pins
           # from spike_pins.example.h (proposed, unconfirmed). If your wiring differs,
           # build locally with your own main/spike_pins.h instead of using this image.
+          # experimental is false so that a compile error shows as a failed job: the
+          # kit has never been built with ESP-IDF before this branch.
           - name: gate-spike-two-master
             dir: tools/gate-spike-two-master
-            experimental: true
+            experimental: false
             sdkconfig_defaults: ""
             pre_build: "cp main/spike_pins.example.h main/spike_pins.h"
     steps:
