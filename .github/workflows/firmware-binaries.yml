@@ -6,11 +6,12 @@ name: Firmware binaries
 on:
   workflow_dispatch:
   push:
-    branches: ["tools/biquad-bench-ci", "task/gate-spike-ci-and-perfboard"]
+    branches: ["tools/biquad-bench-ci", "task/gate-spike-ci-and-perfboard", "task/gate-spike-v4-gated-start"]
     tags: ["v*"]
     paths:
       - "tools/biquad-bench/**"
       - "tools/gate-spike-two-master/**"
+      - "tools/gate-spike-v4/**"
       - "firmware/**"
       - ".github/workflows/firmware-binaries.yml"
 
@@ -47,6 +48,14 @@ jobs:
           # build locally with your own main/spike_pins.h instead of using this image.
           - name: gate-spike-two-master
             dir: tools/gate-spike-two-master
+            experimental: true
+            sdkconfig_defaults: ""
+            pre_build: "cp main/spike_pins.example.h main/spike_pins.h"
+          # GATE-SPIKE v4: gated simultaneous start vs baseline, RAM loopback checker.
+          # Same example pins and the same caveat as above. First real ESP-IDF build of
+          # this code: a compile error here is an author mistake, not a hardware result.
+          - name: gate-spike-v4
+            dir: tools/gate-spike-v4
             experimental: true
             sdkconfig_defaults: ""
             pre_build: "cp main/spike_pins.example.h main/spike_pins.h"
