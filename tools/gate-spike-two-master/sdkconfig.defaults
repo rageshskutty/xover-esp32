@@ -1,2 +1,6 @@
 CONFIG_IDF_TARGET="esp32s3"
 CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+# The chip is 16 MB (PR #94 log: image header said 2 MB). Human-stated fact, S1.
+CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
+# 240 MHz gives a 4.2 ns busy-wait step for the raw start trim.
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
