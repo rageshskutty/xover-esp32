@@ -109,3 +109,28 @@ jobs:
             -DSDKCONFIG_DEFAULTS="sdkconfig.defaults;$PWD/build/$MODE/mode.defaults" \
             -DXOVER_WERROR=ON \
             build
+
+  gate-spike-v4-build:
+    name: GATE-SPIKE v4 ESP-IDF build
+    runs-on: ubuntu-latest
+    container: espressif/idf:v5.5.6
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build GATE-SPIKE v4 for ESP32-S3
+        shell: bash
+        working-directory: tools/gate-spike-v4
+        run: |
+          . "$IDF_PATH/export.sh"
+          cp main/spike_pins.example.h main/spike_pins.h
+          idf.py set-target esp32s3
+          idf.py build
+      - name: Upload GATE-SPIKE v4 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-spike-v4-esp32s3
+          path: |
+            tools/gate-spike-v4/build/gate_spike_v4.bin
+            tools/gate-spike-v4/build/bootloader/bootloader.bin
+            tools/gate-spike-v4/build/partition_table/partition-table.bin
+            tools/gate-spike-v4/build/flasher_args.json
+          if-no-files-found: error
