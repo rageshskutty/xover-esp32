@@ -5,7 +5,7 @@
  *
  * Both I2S controllers are TDM masters with their own MCLK, BCLK, WS and data pins.
  * Both: 4 slots x 32 bit, 48 kHz, mclk_multiple 384, 160 MHz PLL clock source.
- * A fixed pattern is preloaded into both DMA rings and repeats.
+ * v5 sequence: zero-data priming run, public-API stop, then repeated frame-counter data.
  *
  * Two checks that need no scope (ADR 0018, "Checks without a scope"):
  *   1. Start skew bound: time each i2s_channel_enable() call with esp_timer.
@@ -65,12 +65,28 @@ static lane_t s_lane[LANE_COUNT] = {
      (gpio_num_t)SPIKE_PIN_L1_WS, (gpio_num_t)SPIKE_PIN_L1_DOUT, NULL},
 };
 
-/* One value per slot. Slot 0 has MSB and LSB set so bit order is visible. */
-static const uint32_t k_slot_pattern[SPIKE_SLOTS] = {
-    0x80000001U, 0x00000000U, 0xAAAAAAAAU, 0x0000FFFFU,
-};
-
 static uint32_t s_pattern[PRELOAD_FRAMES * SPIKE_SLOTS];
+
+/* The priming pass deliberately sends zeros in every slot. */
+static void fill_zero_pattern(void)
+{
+    for (size_t i = 0; i < PRELOAD_FRAMES * (size_t)SPIKE_SLOTS; i++) {
+        s_pattern[i] = 0U;
+    }
+}
+
+/* Counter advances once per TDM frame and is copied to every slot.
+ * Both lanes use this exact same buffer, so corresponding slots carry the
+ * same frame marker. The DMA ring repeats after PRELOAD_FRAMES frames. */
+static void fill_frame_counter_pattern(void)
+{
+    for (size_t f = 0; f < PRELOAD_FRAMES; f++) {
+        const uint32_t frame_counter = (uint32_t)f;
+        for (size_t s = 0; s < (size_t)SPIKE_SLOTS; s++) {
+            s_pattern[f * (size_t)SPIKE_SLOTS + s] = frame_counter;
+        }
+    }
+}
 
 typedef struct {
     int64_t first_us;  /* duration of the first i2s_channel_enable() call */
@@ -310,12 +326,6 @@ static void spike_task(void *arg)
         ESP_LOGE(TAG, "SPIKE_PIN_* values must be eight distinct GPIOs");
         abort();
     }
-    for (size_t f = 0; f < PRELOAD_FRAMES; f++) {
-        for (size_t s = 0; s < (size_t)SPIKE_SLOTS; s++) {
-            s_pattern[f * (size_t)SPIKE_SLOTS + s] = k_slot_pattern[s];
-        }
-    }
-
     ESP_LOGI(TAG, "CONFIGURED (not measured): both masters, fs=%d Hz, %d slots x %d bit = %d "
              "BCK/frame, mclk_multiple %d", SPIKE_SAMPLE_RATE_HZ, SPIKE_SLOTS, SPIKE_SLOT_BITS,
              SPIKE_FRAME_BCK, SPIKE_MCLK_MULTIPLE);
@@ -329,6 +339,21 @@ static void spike_task(void *arg)
     lane_init(&s_lane[0]);
     lane_init(&s_lane[1]);
     dump_pads("after init, before enable");
+
+    /* Stage 1: normal IDF initialization and a zero-data TDM run. This is
+     * only a priming/baseline pass; it does not synchronize the two masters. */
+    fill_zero_pattern();
+    ESP_LOGI(TAG, "PHASE ZERO-PRIME: both lanes start through the normal IDF API; all slots are zero");
+    (void)start_both();
+    vTaskDelay(pdMS_TO_TICKS(SETTLE_MS));
+    stop_both();
+    ESP_LOGI(TAG, "PHASE ZERO-PRIME: both channels stopped through i2s_channel_disable");
+
+    /* Stage 2: same monotonically increasing frame marker in every slot on
+     * both lanes. Each start still uses sequential public IDF enable calls. */
+    fill_frame_counter_pattern();
+    ESP_LOGI(TAG, "PHASE FRAME-COUNTER: frames 0..%u repeat; all %u slots carry the same counter",
+             (unsigned)(PRELOAD_FRAMES - 1U), (unsigned)SPIKE_SLOTS);
 
     for (size_t c = 0; c < SPIKE_START_CYCLES; c++) {
         s_results[c] = start_both();
@@ -351,8 +376,8 @@ static void spike_task(void *arg)
     report_start_skew();
     rate_test(ws0_cnt, ws1_cnt);
 
-    ESP_LOGI(TAG, "RUNNING: capture BCLK0, BCLK1, WS0, WS1, DOUT0, DOUT2 now "
-             "(docs/gate-spike-two-master.md)");
+    ESP_LOGI(TAG, "RUNNING FRAME-COUNTER: capture BCLK0, BCLK1, WS0, WS1, DOUT0, DOUT2 now "
+             "(docs/gate-spike-two-master.md). Each TDM frame carries one repeated 32-bit count.");
     for (;;) {
         vTaskDelay(pdMS_TO_TICKS(HEARTBEAT_MS));
         ESP_LOGI(TAG, "still running");
