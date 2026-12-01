@@ -14,6 +14,7 @@
 #include "freertos/task.h"
 #include "driver/gpio.h"
 #include "driver/i2s_tdm.h"
+#include "hal/i2s_ll.h"
 
 #include "board_config.h"
 
