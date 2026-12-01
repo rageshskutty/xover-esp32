@@ -1,5 +1,4 @@
 #pragma once
-
 #include <stddef.h>
 #include <stdint.h>
 
@@ -7,19 +6,16 @@
 extern "C" {
 #endif
 
-/* Number of 32-bit words in one TDM frame (8 slots x 32 bit). */
-#define TDM_PACK_SLOTS_PER_FRAME 8U
-/* Number of planar audio channels carried in slots 0 to 5. */
+#define TDM_PACK_SLOTS_PER_LANE 4U
 #define TDM_PACK_AUDIO_CHANNELS 6U
 
 /*
- * Pack six planar channels into frame-major TDM frames.
- * Slot i (0..5) takes channels[i]; slots 6 and 7 are zero. No scaling or byte swap.
- * Returns 0 on success (including n_frames == 0) and -1 on any invalid argument;
- * on -1 the output buffer is not modified.
+ * Channels 0..3 map to I2S0 slots 0..3 (DAC0 then DAC1).
+ * Channels 4..5 map to I2S1 slots 0..1 (DAC2); lane1 slots 2..3 are zero.
+ * Each output has n_frames * 4 words. On invalid input output is untouched.
  */
-int tdm_pack_8slot(const int32_t *const channels[TDM_PACK_AUDIO_CHANNELS], size_t n_frames,
-                   int32_t *interleaved, size_t out_words);
+int tdm_pack_4slot(const int32_t *const channels[TDM_PACK_AUDIO_CHANNELS], size_t n_frames,
+                   int32_t *lane0, size_t lane0_words, int32_t *lane1, size_t lane1_words);
 
 #ifdef __cplusplus
 }
