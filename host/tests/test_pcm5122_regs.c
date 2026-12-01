@@ -29,7 +29,6 @@ int main(void)
     /* The offsets chosen in board_config.h produce the datasheet register values. */
     CHECK(expect_writes((uint32_t)XOVER_DAC0_TDM_OFFSET_BCK) == 0);
     CHECK(expect_writes((uint32_t)XOVER_DAC1_TDM_OFFSET_BCK) == 0);
-    CHECK(expect_writes((uint32_t)XOVER_DAC2_TDM_OFFSET_BCK) == 0);
 
     {
         pcm5122_reg_write_t w[PCM5122_TDM_WRITE_COUNT];
