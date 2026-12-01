@@ -6,7 +6,7 @@ name: Firmware binaries
 on:
   workflow_dispatch:
   push:
-    branches: ["tools/biquad-bench-ci", "task/gate-spike-ci-and-perfboard", "task/gate-spike-v4-gated-start"]
+    branches: ["tools/biquad-bench-ci", "task/gate-spike-ci-and-perfboard", "task/gate-spike-v4-gated-start", "task/gate-spike-v4-ws-capture"]
     tags: ["v*"]
     paths:
       - "tools/biquad-bench/**"
