@@ -1,12 +1,14 @@
 #include "tdm_pack.h"
 
-int tdm_pack_8slot(const int32_t *const channels[TDM_PACK_AUDIO_CHANNELS], size_t n_frames,
-                   int32_t *interleaved, size_t out_words)
+#include <stdint.h>
+
+int tdm_pack_4slot(const int32_t *const channels[TDM_PACK_AUDIO_CHANNELS], size_t n_frames,
+                   int32_t *lane0, size_t lane0_words, int32_t *lane1, size_t lane1_words)
 {
     if (n_frames == 0U) {
         return 0;
     }
-    if (channels == NULL || interleaved == NULL) {
+    if (channels == NULL || lane0 == NULL || lane1 == NULL) {
         return -1;
     }
     for (size_t ch = 0U; ch < TDM_PACK_AUDIO_CHANNELS; ch++) {
@@ -14,19 +16,25 @@ int tdm_pack_8slot(const int32_t *const channels[TDM_PACK_AUDIO_CHANNELS], size_
             return -1;
         }
     }
-    if (n_frames > SIZE_MAX / TDM_PACK_SLOTS_PER_FRAME) {
+    if (n_frames > SIZE_MAX / TDM_PACK_SLOTS_PER_LANE) {
         return -1;
     }
-    if (out_words < n_frames * TDM_PACK_SLOTS_PER_FRAME) {
+    const size_t words = n_frames * TDM_PACK_SLOTS_PER_LANE;
+    if (lane0_words < words || lane1_words < words) {
         return -1;
     }
+
     for (size_t f = 0U; f < n_frames; f++) {
-        int32_t *frame = &interleaved[f * TDM_PACK_SLOTS_PER_FRAME];
-        for (size_t ch = 0U; ch < TDM_PACK_AUDIO_CHANNELS; ch++) {
-            frame[ch] = channels[ch][f];
-        }
-        frame[TDM_PACK_AUDIO_CHANNELS] = 0;
-        frame[TDM_PACK_AUDIO_CHANNELS + 1U] = 0;
+        int32_t *const f0 = &lane0[f * TDM_PACK_SLOTS_PER_LANE];
+        int32_t *const f1 = &lane1[f * TDM_PACK_SLOTS_PER_LANE];
+        f0[0] = channels[0][f];
+        f0[1] = channels[1][f];
+        f0[2] = channels[2][f];
+        f0[3] = channels[3][f];
+        f1[0] = channels[4][f];
+        f1[1] = channels[5][f];
+        f1[2] = 0;
+        f1[3] = 0;
     }
     return 0;
 }
