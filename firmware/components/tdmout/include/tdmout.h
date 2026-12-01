@@ -21,40 +21,28 @@ extern "C" {
 #endif
 
 /*
- * Initialize I2S0 peripheral in TDM master TX mode.
- * Configured for 48 kHz, 8 slots of 32 bits (slots 0-5 active, slot mask 0x3F),
- * with short 1-BCK sync pulse and MCLK = BCLK = 12.288 MHz (256x fS, bck_div = 1).
- * Returns ESP_OK on success, or ESP_ERR_INVALID_STATE if already initialized.
+ * Initialize the ADR 0015 dual-lane TDM transmitter:
+ * I2S0 master -> DAC0/DAC1, I2S1 slave -> DAC2. Both use four 32-bit
+ * slots (128 BCK) at 48 kHz; I2S0 supplies shared BCLK/WS and 384 x fS MCLK.
  */
 esp_err_t tdmout_init(void);
 
-/*
- * Start I2S TX channel DMA transmission.
- * Returns ESP_OK on success, or ESP_ERR_INVALID_STATE if not initialized or already running.
- */
+/* Enable I2S1 first, then I2S0 so the slave is ready for the master frame clock. */
 esp_err_t tdmout_start(void);
 
-/*
- * Stop I2S TX channel DMA transmission.
- * Returns ESP_OK on success, or ESP_ERR_INVALID_STATE if not initialized or not running.
- */
+/* Disable the master and slave transmitters. */
 esp_err_t tdmout_stop(void);
 
-/*
- * Deinitialize and release I2S channel resources.
- * Returns ESP_OK on success, or ESP_ERR_INVALID_STATE if not initialized.
- */
+/* Disable and release both I2S transmit channels. */
 esp_err_t tdmout_deinit(void);
 
 /*
- * Write interleaved 8-slot 32-bit frames to the I2S TX DMA buffer.
- * Blocking call. timeout_ms: milliseconds to wait (or UINT32_MAX for portMAX_DELAY).
- * bytes_written: optional out-pointer for actual bytes transferred.
- * Validates non-NULL src, non-zero size_bytes, and alignment to 32-byte frame boundaries.
- * Returns ESP_OK on success, ESP_ERR_INVALID_ARG on bad arguments,
- * ESP_ERR_INVALID_STATE if not running, or ESP_ERR_TIMEOUT.
+ * Write matching four-slot frames to both lanes. Each buffer contains
+ * size_bytes bytes; size_bytes must be a non-zero multiple of 16.
+ * lane0_bytes_written and lane1_bytes_written are optional output pointers.
  */
-esp_err_t tdmout_write(const void *src, size_t size_bytes, size_t *bytes_written, uint32_t timeout_ms);
+esp_err_t tdmout_write(const void *lane0_src, const void *lane1_src, size_t size_bytes,
+                       size_t *lane0_bytes_written, size_t *lane1_bytes_written, uint32_t timeout_ms);
 
 #ifdef __cplusplus
 }
