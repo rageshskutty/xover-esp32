@@ -56,7 +56,7 @@ int pcm5122_status_is_running_48k_tdm(const pcm5122_status_t *st)
     if (st == NULL) {
         return 0;
     }
-    return (st->fs_class == 3U && st->sck_ratio_code == 6U &&
-            st->bck_per_frame == 256U && st->clock_error == 0U &&
+    return (st->fs_class == 3U && st->sck_ratio_code == 7U &&
+            st->bck_per_frame == 128U && st->clock_error == 0U &&
             st->power_state == 5U) ? 1 : 0;
 }
