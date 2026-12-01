@@ -43,6 +43,10 @@
 #define XOVER_TDM_SLOTS_PER_FRAME 4
 #define XOVER_TDM_SLOT_MASK 0x0F
 
+/* Lane 1 frame: plain I2S, 2 slots x 32 bit = 64 BCK = 3.072 MHz (ADR 0018, L1-B). */
+#define XOVER_I2S1_SLOT_BITS 32
+#define XOVER_I2S1_SLOTS_PER_FRAME 2
+
 /* DAC boards: 7-bit I2C address. DAC0 and DAC1 sit on lane 0 with a TDM data
  * offset in BCK from the frame start. DAC2 is on lane 1 (plain I2S, no offset). */
 #define XOVER_DAC_COUNT 3
@@ -133,8 +137,15 @@
 #if (XOVER_TDM_SLOT_BITS * XOVER_TDM_SLOTS_PER_FRAME) != 128
 #error "lane 0 TDM frame must be 128 BCK per sample (4 slots x 32 bit); see ADR 0018"
 #endif
+/* Lane 1 frame is 64 BCK per sample: 2 slots x 32 bit plain I2S (ADR 0018, L1-B). */
+#if (XOVER_I2S1_SLOT_BITS * XOVER_I2S1_SLOTS_PER_FRAME) != 64
+#error "lane 1 I2S frame must be 64 BCK per sample (2 slots x 32 bit); see ADR 0018"
+#endif
 #if XOVER_DAC1_TDM_OFFSET_BCK != (2 * XOVER_TDM_SLOT_BITS)
 #error "DAC1 TDM offset must follow two slots for DAC0"
+#endif
+#if XOVER_DAC1_TDM_OFFSET_BCK >= (XOVER_TDM_SLOT_BITS * XOVER_TDM_SLOTS_PER_FRAME)
+#error "DAC1 TDM offset must be inside the lane 0 frame"
 #endif
 
 #endif /* BOARD_CONFIG_H */
