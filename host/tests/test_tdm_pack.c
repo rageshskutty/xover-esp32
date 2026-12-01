@@ -24,10 +24,10 @@ int main(void)
     }
     for (size_t i = 0U; i < 8U; i++) { lane0[i] = 777; lane1[i] = 888; }
     CHECK(tdm_pack_4slot(channels, 2U, lane0, 7U, lane1, 8U) == -1);
-    for (size_t i = 0U; i < 8U; i++) CHECK(lane0[i] == 777 && lane1[i] == 888);
     CHECK(tdm_pack_4slot(channels, 2U, lane0, 8U, lane1, 7U) == -1);
+    for (size_t i = 0U; i < 8U; i++) CHECK(lane0[i] == 777 && lane1[i] == 888);
     {
-        const int32_t *bad[TDM_PACK_AUDIO_CHANNELS] = {c0, c1, NULL, c3, c4, c5};
+        const int32_t *bad[6] = {c0, c1, NULL, c3, c4, c5};
         CHECK(tdm_pack_4slot(bad, 2U, lane0, 8U, lane1, 8U) == -1);
         CHECK(tdm_pack_4slot(channels, SIZE_MAX / 4U + 1U, lane0, SIZE_MAX, lane1, SIZE_MAX) == -1);
     }
@@ -36,6 +36,6 @@ int main(void)
     CHECK(tdm_pack_4slot(channels, 2U, NULL, 8U, lane1, 8U) == -1);
     CHECK(tdm_pack_4slot(channels, 2U, lane0, 8U, NULL, 8U) == -1);
     CHECK(tdm_pack_4slot(channels, 0U, NULL, 0U, NULL, 0U) == 0);
-    puts("PASS: dual-lane TDM slot packer");
+    puts("PASS: dual-lane TDM packer");
     return 0;
 }
