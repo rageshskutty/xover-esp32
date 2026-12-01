@@ -102,22 +102,22 @@ build, CTest, sanitizers, and coverage; record command output.
 | T30 | open | nothing (parallel with T28) |
 | T30b | open, partly human | datasheet citation for the `0x05` mask |
 | GATE-SPIKE | closed | stopped by the maintainer on 2026-12-01; result in `docs/bench/gate-spike-v4-2026-12-01.md` |
-| GATE-ADR | human | maintainer decision on ADR 0015, 0016, 0017, 0018 and D-LANE1 |
-| GATE-DOUT2 | human | lane 1 GPIO numbers (DOUT2, BCLK1, WS1, MCLK1, ADC data) |
-| GATE-FLASH | human | flash size for product builds (8 MB in `sdkconfig.defaults`, 16 MB chip) |
-| T29a | blocked | GATE-ADR |
-| T29b | blocked | T28 merged, T29a merged, GATE-ADR, GATE-DOUT2 |
+| GATE-ADR | human | ADR 0018 accepted 2026-12-01 (D-LANE1 = L1-B, 100 us budget); ADR 0015, 0016, 0017 still Proposed (Step 4 only) |
+| GATE-DOUT2 | closed | lane 1 pins approved by the maintainer 2026-12-01 (ADR 0018) |
+| GATE-FLASH | closed | 16 MB confirmed by the maintainer 2026-12-01; T39 |
+| T29a | open | nothing (ADR 0018 accepted) |
+| T29b | blocked | T29a merged |
 | T29c | blocked | T29b merged |
-| T33 | blocked | T29b merged, GATE-DOUT2 |
-| T39 | blocked | GATE-FLASH |
+| T33 | blocked | T29b merged |
+| T39 | open | nothing |
 | T40 | blocked | T29b merged |
 | T41 | blocked | T29b merged, chain runtime contract (not carded yet), T40 result inside the budget |
-| T42 | blocked | T29b merged, GATE-ADR with D-LANE1 = L1-B, GATE-DOUT2 |
+| T42 | blocked | T29b merged |
 | T43 | blocked | control-plane reissue (T10 to T15 not reissued) |
 
 The PCM5122 SCK-ratio question from the correction plan (step 5.0) is closed: ADR 0015 "Datasheet check" records that 384 x fS at 48 kHz is allowed (SLAS763C, Table 32, Table 104, Table 133). Do not re-open it inside a card; if a card finds a conflict, stop and write it to `docs/questions.md`.
 
-The two-master topology (I2S0 mains DAC0 and DAC1, I2S1 sub DAC2, I2S0 enabled then I2S1 from one task on core 1, 100 us skew budget) is the maintainer decision of 2026-12-01 recorded in ADR 0018 and `docs/bench/gate-spike-v4-2026-12-01.md`. Its acceptance, and the lane 1 frame (D-LANE1), are still GATE-ADR. Do not re-open the start method inside a card: the gated start does not work and arm/fire, I2S1-as-slave and private `i2s_ll_*` starts are not pursued.
+The two-master topology (I2S0 mains DAC0 and DAC1, I2S1 sub DAC2, I2S0 enabled then I2S1 from one task on core 1, 100 us skew budget) is the maintainer decision of 2026-12-01 recorded in ADR 0018 and `docs/bench/gate-spike-v4-2026-12-01.md`. ADR 0018 was accepted on 2026-12-01 with D-LANE1 = L1-B. Do not re-open the start method inside a card: the gated start does not work and arm/fire, I2S1-as-slave and private `i2s_ll_*` starts are not pursued.
 
 The ESP32-S3 TRM questions (128-bit frame limit, BCK divider, I2S1 slave clock, shared BCLK/WS pads) are answered in ADR 0015 "TRM check" (TRM v1.8, SOURCE-VERIFIED, not HW-VERIFIED). Do not re-open them inside a card either; if a card finds a conflict, stop and write it to `docs/questions.md`.
 
@@ -187,7 +187,7 @@ The target build evidence comes only from the GitHub Actions run URL. There is n
 
 ## T29a — `tdm_pack_4slot` and `tdm_pack_2slot` (host-only)
 
-**State:** blocked on GATE-ADR (ADR 0018 accepted and D-LANE1 decided).
+**State:** open. No dependency (ADR 0018 accepted, D-LANE1 = L1-B).
 
 **Objective:** replace the 8-slot packer with a 4-slot packer for lane 0 and a 2-slot packer for lane 1.
 
@@ -218,17 +218,17 @@ Value tolerance: exact. The existing NULL and size checks from `test_tdm_pack.c`
 
 **Rules (5):** C1, C2, C4, R1 not applicable (not an `_rt` file), V3.
 
-**Stop:** if D-LANE1 is L1-A, drop `tdm_pack_2slot` and let lane 1 use `tdm_pack_4slot` with 2 channels; re-issue this card. If the lane mapping in ADR 0018 changes at approval, stop and re-issue.
+**Stop:** if the lane mapping in ADR 0018 changes, stop and re-issue.
 
 ## T29b — `tdmout` two-master driver and `board_config.h` constants
 
-**State:** blocked on T28 merged, T29a merged, GATE-ADR (ADR 0018 accepted, D-LANE1 decided), GATE-DOUT2.
+**State:** blocked on T29a merged. T28 is merged; ADR 0018 and the pins are approved.
 
 **Objective:** `tdmout` runs I2S0 (mains, DAC0 and DAC1) and I2S1 (sub, DAC2) as two TX masters on the stock ESP-IDF clock path, started in the order that the v4 bench run measured (ADR 0018).
 
 **Files:** `firmware/main/board_config.h` (CODEOWNERS), `firmware/components/tdmout/tdmout.c` (CODEOWNERS), `firmware/components/tdmout/include/tdmout.h` (the public signature gains a lane argument, so C5: ADR 0018 is the ADR, and `docs/api.md` is updated in the same PR).
 
-**Required inputs from the maintainer (S1, never guessed):** GPIOs for DOUT2, BCLK1, WS1 and MCLK1 (GATE-DOUT2), and the lane 1 frame (D-LANE1). The ADR 0018 pin numbers are proposals.
+**Inputs approved by the maintainer on 2026-12-01 (S1, ADR 0018):** DOUT2 GPIO15, BCLK1 GPIO11, WS1 GPIO12, MCLK1 GPIO13 (the ADC data pin GPIO16 is T42), and lane 1 as 2 x 32-bit plain I2S (L1-B).
 
 **`board_config.h` changes:** lane 0: `XOVER_TDM_SLOTS_PER_FRAME 4`, `XOVER_TDM_SLOT_MASK 0x0F`. Lane 1 constants and the four new pins, each added to the unusable-pin, strapping and distinct-bit checks. Under L1-B lane 1 is 2 slots x 32 bit and DAC2 is plain I2S, so `XOVER_DAC2_TDM_OFFSET_BCK` is removed. The assertion `XOVER_DAC2_TDM_OFFSET_BCK == 4 * XOVER_TDM_SLOT_BITS` is replaced by a per-lane check: DAC1 offset equals `2 * XOVER_TDM_SLOT_BITS` on lane 0 and is smaller than the lane 0 frame length.
 
@@ -249,7 +249,7 @@ Value tolerance: exact. The existing NULL and size checks from `test_tdm_pack.c`
 **Rules (5):** C1, C3, S1, S7, V2.
 
 **Stop:**
-- A pin number or the lane 1 frame is missing: write to `docs/questions.md`, stop.
+- A pin number differs from ADR 0018 or a needed one is missing: write to `docs/questions.md`, stop.
 - The v5.5.6 `i2s_new_channel` or `i2s_channel_init_tdm_mode` rejects the lane 1 config: write the error to `docs/questions.md`, stop.
 - The change exceeds 80 production lines: split by file before coding (constants and asserts first).
 
@@ -313,7 +313,7 @@ Value tolerance: exact. The existing NULL and size checks from `test_tdm_pack.c`
 
 ## T33 — Hardware docs re-baseline for ADR 0018
 
-**State:** blocked on T29b merged and GATE-DOUT2. Docs only, human review (CODEOWNERS covers `docs/design.md` and `docs/adr/`).
+**State:** blocked on T29b merged. Docs only, human review (CODEOWNERS covers `docs/design.md` and `docs/adr/`).
 
 **Objective:** every doc that states 8 slots, 256 BCK, 12.288 MHz MCLK, I2S1 as a slave on shared BCLK and WS, or a shared-pad jumper is made consistent with the merged constants and ADR 0018.
 
@@ -333,19 +333,19 @@ The maintainer stopped the spike after the v4 bench run. No further spike builds
 
 ## GATE-ADR — ADR decisions (human)
 
-ADR 0015 (TDM feed), 0016 (EQ float32 accepted limit), 0017 (peak gain cap) and 0018 (two I2S masters) are all Proposed. The maintainer accepts or rejects each. ADR 0018 needs two explicit choices: the 100 us skew budget, and D-LANE1 (lane 1 as 2 x 32-bit plain I2S at 64 BCK, which the plan assumes, or 4 x 32-bit TDM). ADR 0015 Option A stays Proposed and is superseded in part if 0018 is accepted. Step 4 of the product plan stays blocked until 0016 and 0017 are decided.
+ADR 0018 (two I2S masters) was accepted by the maintainer on 2026-12-01, with D-LANE1 = L1-B (lane 1 as 2 x 32-bit plain I2S at 64 BCK) and the 100 us skew budget. ADR 0015 (TDM feed), 0016 (EQ float32 accepted limit) and 0017 (peak gain cap) are still Proposed; ADR 0015 Option A is superseded in part by 0018. Step 4 of the product plan stays blocked until 0016 and 0017 are decided.
 
-## GATE-DOUT2 — lane 1 pins (human)
+## GATE-DOUT2 — lane 1 pins (closed 2026-12-01)
 
-`XOVER_PIN_I2S_DOUT2`, `XOVER_PIN_I2S_BCLK1`, `XOVER_PIN_I2S_WS1`, `XOVER_PIN_I2S_MCLK1` and, under L1-B, the PCM1808 data pin each need a GPIO number that is not a strapping, flash, PSRAM, USB or console pin and is distinct from every pin in `board_config.h`. They are pin-map facts (AGENTS S1), so the agent does not choose them. ADR 0018 lists the proposals (GPIO15, 11, 12, 13, 16). Free pins today: 1, 2, 11 to 18, 47 (`docs/hardware/header-pin-availability.md`).
+Approved by the maintainer on 2026-12-01 and recorded in ADR 0018: DOUT2 GPIO15, BCLK1 GPIO11, WS1 GPIO12, MCLK1 GPIO13, PCM1808 data GPIO16. They still go through the `board_config.h` checks (unusable, strapping, distinct) in T29b and T42, and every hardware statement stays UNVERIFIED until a human records the wiring check (V1).
 
-## GATE-FLASH — product flash size (human)
+## GATE-FLASH — product flash size (closed 2026-12-01)
 
-`firmware/sdkconfig.defaults` sets 8 MB and `firmware/partitions.csv` is laid out for 8 MB. The module is N16R8 (16 MB flash, datasheet) and the v4 boot log shows an image header at 2 MB on a 16 MB chip. The maintainer confirms the size; T39 follows.
+The maintainer confirmed on 2026-12-01 that the board has 16 MB flash (N16R8 datasheet, `docs/bom.md`). The 8 MB value in `firmware/sdkconfig.defaults` and `partitions.csv` was a placeholder from the first commit, written before the module was known (`docs/prebringup.md` step P2.3 already says to change it). T39 follows.
 
 ## T39 — Product flash size and partition table
 
-**State:** blocked on GATE-FLASH.
+**State:** open. No dependency (16 MB confirmed).
 
 **Objective:** `CONFIG_ESPTOOLPY_FLASHSIZE` and `firmware/partitions.csv` match the confirmed flash size.
 
@@ -355,7 +355,7 @@ ADR 0015 (TDM feed), 0016 (EQ float32 accepted limit), 0017 (peak gain cap) and 
 
 **Rules (5):** C1, C3, S1, V1, V2.
 
-**Stop:** the size is not confirmed (S1).
+**Stop:** a partition offset used by code or by an OTA or NVS tool differs from the table; write to `docs/questions.md`.
 
 ## T40 — Lane-offset diagnostic in the product firmware
 
@@ -387,7 +387,7 @@ ADR 0015 (TDM feed), 0016 (EQ float32 accepted limit), 0017 (peak gain cap) and 
 
 ## T42 — PCM1808 aux input on I2S1 RX
 
-**State:** blocked on T29b merged, GATE-ADR with D-LANE1 = L1-B, GATE-DOUT2 and the PCM1808 breakout straps checked by a human.
+**State:** blocked on T29b merged and the PCM1808 breakout straps checked by a human (MD1 low, MD0 low, FMT low; many breakouts tie them high).
 
 **Objective:** an RX channel on I2S1 reads the PCM1808 (slave of lane 1: SCKI on MCLK1, BCK and LRCK from BCLK1 and WS1, 64 BCK per frame) into an SPSC ring that the DSP task can read. This is the Wi-Fi-free input for version 1.
 
@@ -415,10 +415,10 @@ ADR 0015 (TDM feed), 0016 (EQ float32 accepted limit), 0017 (peak gain cap) and 
 
 Order of work after this planning PR. Each line is one card and one PR.
 
-1. Maintainer actions: GATE-ADR (ADR 0015 to 0018, D-LANE1, budget), GATE-DOUT2 (lane 1 pins), GATE-FLASH.
+1. Maintainer actions still open: ADR 0015, 0016 and 0017 (Step 4 only). Done 2026-12-01: ADR 0018, D-LANE1 = L1-B, the 100 us budget, the lane 1 pins and 16 MB flash.
 2. Independent of the gates: `WAVDEC` (state open in `task_state.json`) as the host-testable source decoder, and the reconcile PR for the T28 catalog row.
-3. T29a, then T29b, then T29c. T33 follows T29b.
-4. T40 (human run with Wi-Fi and the web UI active), then T39.
+3. T29a, then T29b, then T29c. T33 follows T29b. T39 is independent and open now.
+4. T40 (human run with Wi-Fi and the web UI active).
 5. Chain runtime contract and DSP task card, then T41.
 6. T42 (aux ADC), T43 (USB provisioning), then the control plane reissue and the bring-up tone through both lanes at -30 dBFS with speakers and amps disconnected (S3).
 7. Step 4 (protection) in parallel once 0016, 0017 and the ADR 0014 gates are decided; the outputs stay muted until the protection block is valid (S2).
