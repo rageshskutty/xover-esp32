@@ -6,6 +6,8 @@ headers only (so typos and format strings are caught, ESP-IDF API names are not)
 It has **not been built with ESP-IDF or run** (AGENTS V2). Nothing here is
 HW-VERIFIED. Only a human records results, in `docs/bringup-log.md` (V1).
 
+GATE-SPIKE was closed by the maintainer on 2026-12-01 (`docs/bench/gate-spike-v4-2026-12-01.md`); this kit is kept as reference only.
+
 Authority: ADR 0018 (Proposed) and the GATE-SPIKE section of
 `docs/engineering/03_task_catalog.md`. If this page disagrees with either, they win.
 This kit replaces `docs/gate-spike.md` only if ADR 0018 is accepted. That page and

@@ -3,6 +3,7 @@
 - Status: Proposed (maintainer chose Option A on 2026-11-24; becomes Accepted after the Step 1 bench check in docs/review/2026-11-24-correction-plan.md, as narrowed by GATE-SPIKE in docs/engineering/03_task_catalog.md)
 - Date: 2026-11-24
 - Amended: 2026-11-25 (S3 TRM v1.8 check added, docs only; the decision is unchanged)
+- Note 2026-12-01: ADR 0018 (Proposed) replaces the I2S1-slave part of Option A with two I2S masters, after the GATE-SPIKE v4 bench run. If 0018 is accepted this ADR stays as the record of the 128-bit frame limit and the PCM5122 SCK check.
 - Task: review correction plan Steps 1-5 (Q6)
 
 ## Context
