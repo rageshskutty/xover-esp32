@@ -96,8 +96,21 @@ _Static_assert(SPIKE_CHUNK_US == 5000U, "one DMA descriptor is 5 ms at 48 kHz");
 #ifndef SPIKE4_SOAK_MS
 #define SPIKE4_SOAK_MS 2000U
 #endif
+/* MCPWM capture of both WS rising edges: the lane-to-lane start offset in ns, which the
+ * loopback data check cannot see. The capture runs only for the first
+ * SPIKE4_WS_WINDOW_MS after the start, because it costs two interrupts per frame. */
+#ifndef SPIKE4_WS_CAPTURE
+#define SPIKE4_WS_CAPTURE 1
+#endif
+#define SPIKE4_WS_EDGES 256U
+#if SPIKE4_WS_CAPTURE
+#define SPIKE4_WS_WINDOW_MS 10U
+#else
+#define SPIKE4_WS_WINDOW_MS 0U
+#endif
 #define SPIKE4_TS_MAX 1700U
 _Static_assert(SPIKE4_SOAK_MS <= 8000U, "SPIKE4_SOAK_MS too long");
+_Static_assert(SPIKE4_SOAK_MS > SPIKE4_WS_WINDOW_MS, "soak must be longer than the WS capture window");
 _Static_assert((SPIKE4_SOAK_MS * 1000U) / SPIKE_CHUNK_US + 8U <= SPIKE4_TS_MAX,
                "SPIKE4_TS_MAX too small for SPIKE4_SOAK_MS");
 
