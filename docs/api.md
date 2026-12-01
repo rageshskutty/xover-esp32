@@ -104,6 +104,29 @@ The existing component boundaries are retained. Pin assignments, I2S API,
 DAC register values, I2C addresses, straps, and slot offsets remain
 human/datasheet verified inputs. Do not guess hardware values.
 
+`tdmout` drives two I2S master TX lanes (ADR 0018 authorises the `lane`
+argument): lane 0 = I2S0, 4-slot TDM, 4 x 32 bit = 128 BCK per frame, MCLK
+18.432 MHz (384 x fS, UNVERIFIED), BCLK 6.144 MHz (UNVERIFIED), carrying DAC0
++ DAC1; lane 1 = I2S1, plain I2S (Philips), 2 slots x 32 bit = 64 BCK per
+frame, MCLK 18.432 MHz (384 x fS, UNVERIFIED), BCLK 3.072 MHz (UNVERIFIED),
+carrying DAC2. Both lanes are initialised by `tdmout_init`; `tdmout_start`
+preloads both DMA rings with silence and enables lane 0 then lane 1 back to
+back with nothing in between. `tdmout_start`/`tdmout_stop` must be called from
+the single DSP task on core 1, and the caller must have the output ramped to
+zero before either call (AGENTS S7) - this driver does not ramp or mute. The
+I2S1 RX channel is allocated as a TX+RX pair but left unused (reserved for
+T42, PCM1808 ADC). `tdmout_write` is lane-parameterised and takes frames of
+16 bytes (lane 0) or 8 bytes (lane 1).
+
+```c
+esp_err_t tdmout_init(void);
+esp_err_t tdmout_start(void);
+esp_err_t tdmout_stop(void);
+esp_err_t tdmout_deinit(void);
+esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes,
+                       size_t *bytes_written, uint32_t timeout_ms);
+```
+
 ## 3. Configuration file
 
 The graph JSON format in the current schema is retired. The replacement

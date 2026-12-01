@@ -20,41 +20,80 @@ typedef int esp_err_t;
 extern "C" {
 #endif
 
+/* Number of I2S lanes driven by this component. */
+#define TDMOUT_LANE_COUNT 2U
+
+/* Bytes per frame on lane 0: 4 slots x 32 bit = 16 bytes. */
+#define TDMOUT_LANE0_FRAME_BYTES 16U
+
+/* Bytes per frame on lane 1: 2 slots x 32 bit = 8 bytes. */
+#define TDMOUT_LANE1_FRAME_BYTES 8U
+
 /*
- * Initialize I2S0 peripheral in TDM master TX mode.
- * Configured for 48 kHz, 8 slots of 32 bits (slots 0-5 active, slot mask 0x3F),
- * with short 1-BCK sync pulse and MCLK = BCLK = 12.288 MHz (256x fS, bck_div = 1).
- * Returns ESP_OK on success, or ESP_ERR_INVALID_STATE if already initialized.
+ * Initialize both I2S master TX lanes.
+ *
+ * Lane 0 (I2S0): 4-slot TDM, 4 x 32 bit = 128 BCK per frame, MCLK 18.432 MHz
+ * (384 x fS, UNVERIFIED), BCLK 6.144 MHz (UNVERIFIED). Carries DAC0 + DAC1.
+ * Lane 1 (I2S1): plain I2S (Philips), 2 slots x 32 bit = 64 BCK per frame,
+ * MCLK 18.432 MHz (384 x fS, UNVERIFIED), BCLK 3.072 MHz (UNVERIFIED).
+ * Carries DAC2. The I2S1 RX channel is allocated as a TX+RX pair but left
+ * uninitialised and unused (reserved for T42).
+ *
+ * Both lanes must be started (see tdmout_start) before writing.
+ * May be called from any task; only one caller may hold the module.
+ * Returns ESP_OK on success, ESP_ERR_INVALID_STATE if already initialized,
+ * or the underlying ESP-IDF error. On failure all allocated resources are
+ * released.
  */
 esp_err_t tdmout_init(void);
 
 /*
- * Start I2S TX channel DMA transmission.
- * Returns ESP_OK on success, or ESP_ERR_INVALID_STATE if not initialized or already running.
+ * Start both I2S TX channels.
+ *
+ * Preloads both TX DMA rings with silence, then enables lane 0 (I2S0) and
+ * immediately lane 1 (I2S1) with nothing in between. Must be called from the
+ * single DSP task on core 1; the caller must have the output ramped to zero
+ * before the call (AGENTS S7). This function does not ramp and does not check
+ * the calling core or task.
+ * Returns ESP_OK when both lanes are running, ESP_ERR_INVALID_STATE if not
+ * initialized or already running, or the first ESP-IDF error encountered.
  */
 esp_err_t tdmout_start(void);
 
 /*
- * Stop I2S TX channel DMA transmission.
- * Returns ESP_OK on success, or ESP_ERR_INVALID_STATE if not initialized or not running.
+ * Stop both I2S TX channels (lane 0 then lane 1; both are attempted).
+ *
+ * The caller must have the output ramped to zero before the call (AGENTS S7);
+ * this function does not ramp. Must be called from the single DSP task on
+ * core 1.
+ * Returns ESP_OK when both lanes stopped, ESP_ERR_INVALID_STATE if not
+ * initialized or not running, or the first ESP-IDF error (in which case the
+ * module remains in the running state so the caller may retry).
  */
 esp_err_t tdmout_stop(void);
 
 /*
- * Deinitialize and release I2S channel resources.
- * Returns ESP_OK on success, or ESP_ERR_INVALID_STATE if not initialized.
+ * Stop (if running) and release every I2S channel handle (TX0, TX1, RX1).
+ *
+ * May be called from any task after the DSP task has stopped producing audio.
+ * Returns ESP_OK on success, ESP_ERR_INVALID_STATE if not initialized, or the
+ * first ESP-IDF delete error.
  */
 esp_err_t tdmout_deinit(void);
 
 /*
- * Write interleaved 8-slot 32-bit frames to the I2S TX DMA buffer.
- * Blocking call. timeout_ms: milliseconds to wait (or UINT32_MAX for portMAX_DELAY).
- * bytes_written: optional out-pointer for actual bytes transferred.
- * Validates non-NULL src, non-zero size_bytes, and alignment to 32-byte frame boundaries.
- * Returns ESP_OK on success, ESP_ERR_INVALID_ARG on bad arguments,
- * ESP_ERR_INVALID_STATE if not running, or ESP_ERR_TIMEOUT.
+ * Write interleaved 32-bit frames to one lane's TX DMA ring.
+ *
+ * lane 0 expects frames of 4 x int32 (16 bytes); lane 1 expects frames of
+ * 2 x int32 (8 bytes). size_bytes must be a non-zero multiple of the lane's
+ * frame size. Blocking call; timeout_ms is milliseconds or UINT32_MAX for
+ * portMAX_DELAY. bytes_written is optional. No heap use.
+ * May be called from the single DSP task on core 1 while both lanes run.
+ * Returns ESP_OK on success, ESP_ERR_INVALID_STATE if not initialized or not
+ * running, ESP_ERR_INVALID_ARG on bad lane/src/size, or ESP_ERR_TIMEOUT.
  */
-esp_err_t tdmout_write(const void *src, size_t size_bytes, size_t *bytes_written, uint32_t timeout_ms);
+esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes, size_t *bytes_written,
+                       uint32_t timeout_ms);
 
 #ifdef __cplusplus
 }
