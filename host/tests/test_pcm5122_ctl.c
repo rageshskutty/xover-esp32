@@ -44,9 +44,9 @@ static void reset(mock_t *m)
 
 static void running(mock_t *m)
 {
-    m->regs[0x5B] = 0x36U; /* DTFS = 3 (32-48 kHz), DTSR = 6 (SCK = 256 fS) */
+    m->regs[0x5B] = 0x37U; /* DTFS = 3 (32-48 kHz), DTSR = 7 (SCK = 384 fS) */
     m->regs[0x5C] = 0x01U; /* DTBR[8] */
-    m->regs[0x5D] = 0x00U; /* DTBR[7:0]: BCK ratio 256 */
+    m->regs[0x5D] = 0x80U; /* DTBR[7:0]: BCK ratio 128 */
     m->regs[0x5F] = 0x00U;
     m->regs[0x76] = 0x85U; /* BOTM = 1, PSTM = 5 (run) */
     m->regs[0x72] = 0x03U; /* MTST = 11: XSMT at or above 0.7 VDD */
@@ -94,7 +94,7 @@ int main(void)
     CHECK(m.n_rd == 6U && m.n_wr == 0U);
     CHECK(m.rd_reg[0] == 0x5BU && m.rd_reg[1] == 0x5CU && m.rd_reg[2] == 0x5DU);
     CHECK(m.rd_reg[3] == 0x5FU && m.rd_reg[4] == 0x76U && m.rd_reg[5] == 0x72U);
-    CHECK(st.fs_class == 3U && st.sck_ratio_code == 6U && st.bck_per_frame == 256U);
+    CHECK(st.fs_class == 3U && st.sck_ratio_code == 7U && st.bck_per_frame == 128U);
     CHECK(st.clock_error == 0U && st.power_state == 5U && st.xsmt_level == 3U);
     CHECK(pcm5122_status_is_running_48k_tdm(&st) == 1);
 
@@ -130,8 +130,8 @@ int main(void)
     {
         pcm5122_status_t bad;
         bad = st; bad.fs_class = 4U;        CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
-        bad = st; bad.sck_ratio_code = 5U;  CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
-        bad = st; bad.bck_per_frame = 128U; CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
+        bad = st; bad.sck_ratio_code = 6U;  CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
+        bad = st; bad.bck_per_frame = 256U; CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
         bad = st; bad.clock_error = 1U;     CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
         bad = st; bad.power_state = 4U;     CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
         CHECK(pcm5122_status_is_running_48k_tdm(NULL) == 0);
