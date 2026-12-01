@@ -1,6 +1,6 @@
 # ADR 0018: Two I2S masters, one per lane, started back to back
 
-- Status: Proposed. The maintainer decided the topology and the start sequence on 2026-12-01 after the GATE-SPIKE v4 bench result. Acceptance of this ADR (GATE-ADR) is still a maintainer action and is not recorded here. If accepted it replaces the I2S1-slave part of ADR 0015 Option A.
+- Status: Accepted by the maintainer on 2026-12-01 (stated in the maintainer's message of that date; recorded here by the agent). The decisions are D-LANE1 = L1-B, the 100 us skew budget and the lane 1 pins below. It replaces the I2S1-slave part of ADR 0015 Option A. Nothing in it is HW-VERIFIED.
 - Date: 2026-11-30. Rewritten 2026-12-01 with the v4 measurements.
 - Task: planning sync in the PR that introduces this text. It changes T29a, T29b, T29c and T33 and adds T39 to T43 (`docs/engineering/03_task_catalog.md`).
 - Relates to: ADR 0015
@@ -45,7 +45,7 @@ lanes start when the driver enables them one after the other.
    `esp_driver_i2s`, no gated start.
 5. **Feed.** One block callback fills both rings. Lane 0 gets four channels, lane 1
    gets two. The callback runs in the DSP task and obeys the R rules in AGENTS.
-6. **Skew budget (proposed, not accepted): 100 us** between lane 0 and lane 1. At the
+6. **Skew budget (accepted 2026-12-01): 100 us** between lane 0 and lane 1. At the
    80 Hz sub crossover that is 2.9 degrees (360 x 80 x 100e-6). The measured
    12.8 us is 0.37 degrees. The mean offset is a constant, so `sub_delay_us` in the
    design JSON absorbs it. Only the start-to-start variation matters, and it was
@@ -55,10 +55,10 @@ lanes start when the driver enables them one after the other.
    A result above the budget stops T41 and is reported, not tuned away. A human
    records the result in `docs/bringup-log.md`.
 
-### D-LANE1: lane 1 frame (maintainer decision needed before T29b)
+### D-LANE1: lane 1 frame (decided 2026-12-01: L1-B)
 - **L1-A, 4 slots x 32 bit TDM (128 BCK).** As in the first draft: DAC2 in slots 0
   and 1, slots 2 and 3 zero, identical dividers on both lanes. No aux input on lane 1.
-- **L1-B, 2 slots x 32 bit plain I2S (64 BCK), proposed.** DAC2 carries two channels,
+- **L1-B, 2 slots x 32 bit plain I2S (64 BCK), chosen.** DAC2 carries two channels,
   so 64 BCK is enough, and the repo already notes that one PCM5122 fits a 64-BCK
   frame (`docs/hardware/header-pin-availability.md` section 4a). With
   `mclk_multiple` 384 the lane 1 `bclk_div` is 6 (BCLK 3.072 MHz), so lane rate stays
@@ -73,8 +73,7 @@ lanes start when the driver enables them one after the other.
     slave (min 4)" seen in v4 belongs to the 128-BCK config. At 64 BCK the ratio is 6.
     UNVERIFIED: not run.
 
-The plan assumes L1-B. If the maintainer picks L1-A, T29a to T29c are re-issued
-without the 2-slot packer and T42 moves to a separate decision.
+The maintainer chose L1-B. L1-A is kept above only as the rejected alternative.
 
 ## Not pursued
 GATED start (dropped writes, above). An arm/fire split of `esp_driver_i2s`. I2S1 as
@@ -97,13 +96,14 @@ lanes (the skew would then matter at about 10.8 degrees at 300 Hz for 100 us).
 - DOUT timing and BCLK0 against BCLK1 at the DAC pins (needs a scope).
 - Everything in L1-B: IDF full duplex at 64 BCK, PCM1808 slave sync rule, PCM5122
   I2S register values, shared BCLK1 and WS1 loading with the ADC.
-- Pins: DOUT2 GPIO15, BCLK1 GPIO11, WS1 GPIO12, MCLK1 GPIO13 (first draft) and
-  ADC DOUT GPIO16 are proposals. They are human-only facts (AGENTS S1) and are not in
-  `board_config.h`. Under L1-B the ADC needs no BCK or LRCK pins, so GPIO17 and 18 are
+- Pins approved by the maintainer on 2026-12-01 (human-only facts, AGENTS S1): DOUT2
+  GPIO15, BCLK1 GPIO11, WS1 GPIO12, MCLK1 GPIO13 and ADC DOUT GPIO16. They enter
+  `board_config.h` in T29b (and the ADC pin in T42). Under L1-B the ADC needs no BCK or LRCK pins, so GPIO17 and 18 are
   released. GPIO1, 2, 14 and 47 stay free. Each lane pin gets a 33 ohm series resistor
   at the ESP32 end; keep ADC wires short.
 - `CONFIG_ESPTOOLPY_FLASHSIZE` is 8 MB in `firmware/sdkconfig.defaults` while the chip
-  is 16 MB (GATE-FLASH).
+  is 16 MB. The 8 MB value is a placeholder from the first commit; the maintainer
+  confirmed 16 MB on 2026-12-01 (T39).
 
 ## Alternatives considered
 - ADR 0015 Option A (I2S1 slave on shared pads): hardware frame lock, but untested
