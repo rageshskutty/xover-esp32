@@ -4,6 +4,8 @@ Status: **UNVERIFIED**. The firmware in `tools/gate-spike/` was written without 
 ESP-IDF toolchain and has **not been compiled or run** (AGENTS V2). Nothing here is
 HW-VERIFIED. Only a human records results, in `docs/bringup-log.md` (V1).
 
+GATE-SPIKE was closed by the maintainer on 2026-12-01 (`docs/bench/gate-spike-v4-2026-12-01.md`); this kit is kept as reference only.
+
 Authority: ADR 0015 (Proposed) and the GATE-SPIKE section of
 `docs/engineering/03_task_catalog.md`. If this page disagrees with either, they win.
 

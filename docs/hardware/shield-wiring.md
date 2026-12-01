@@ -5,6 +5,8 @@ Status: PROPOSED. Nothing here is HW-VERIFIED. The pins follow
 test passes. This note does not change `firmware/main/board_config.h`,
 `docs/hw-pinmap.md` or any ADR.
 
+> **Update 2026-12-01:** ADR 0018 (Proposed) replaces the shared BCLK and WS idea in this note. If it is accepted, lane 1 runs from its own pins and, under decision D-LANE1 = L1-B, a PCM1808 aux ADC becomes a slave of lane 1 at 64 BCK on `GPIO16` (data) with no BCK or LRCK pins of its own. The tables below are not yet updated; T33 does that. Nothing here is accepted.
+
 The shield is a perfboard that sits on the ESP32-S3 dev board header, with the
 three DAC boards and the ADC board mounted on top of it.
 

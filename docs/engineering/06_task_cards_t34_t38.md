@@ -270,6 +270,6 @@ int bringup_tone_fill(float level_dbfs, float cap_dbfs, uint32_t start_frame, si
 | Chain runtime contract, chain executor, DSP task | Needs a reviewed component contract first (`03_task_catalog.md`, "Chain runtime contract"); the design choices are not made. |
 | T07b protection storage and provisioning | Human-blocked: record values, NVS layout, transport, CODEOWNERS approval. |
 | C protection evaluator (Q7/T32 covered only the Python oracle) | Depends on the chain runtime contract and ADR 0014 acceptance. |
-| T29a–T29c, T33 | Already carded; waiting on GATE-SPIKE, GATE-ADR, GATE-DOUT2. |
-| Control plane (T10–T15 reissue), PCM1808 aux input | Dependent gates; the aux ADC also needs a hardware doc and a pin map entry (S1). |
+| T29a–T29c, T33 | Already carded; waiting on GATE-ADR and GATE-DOUT2 (GATE-SPIKE closed 2026-12-01). |
+| Control plane (T10–T15 reissue) | Dependent gates. The PCM1808 aux input is now card T42 and USB provisioning is T43 (`03_task_catalog.md`); the aux ADC still needs a hardware doc and a pin map entry (S1). |
 | Q3, Q4, Q5, Q10, Q11 (Q11 is added to `docs/questions.md` by T36) | Maintainer answers needed first. |

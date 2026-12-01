@@ -92,7 +92,7 @@ build, CTest, sanitizers, and coverage; record command output.
 
 # Target-layer rework cards (T28–T33), authored 2026-11-24
 
-**Authority:** ADR 0015 (TDM feed, two 4 x 32-bit lanes; Proposed), `docs/review/2026-11-24-correction-plan.md` (findings B1, H2, H4, M2, M3; Steps 3, 4, 5, 7), AGENTS C1, C3, S1, V1–V4. Sources for every number below are named in the card that uses it.
+**Authority:** ADR 0018 (two I2S masters, I2S0 mains and I2S1 sub; Proposed, replaces the I2S1-slave part of ADR 0015 if accepted), ADR 0015 (TDM feed; Proposed), `docs/review/2026-11-24-correction-plan.md` (findings B1, H2, H4, M2, M3; Steps 3, 4, 5, 7), AGENTS C1, C3, S1, V1–V4. Sources for every number below are named in the card that uses it.
 
 **Order and gates**
 
@@ -101,15 +101,23 @@ build, CTest, sanitizers, and coverage; record command output.
 | T28 | open | nothing |
 | T30 | open | nothing (parallel with T28) |
 | T30b | open, partly human | datasheet citation for the `0x05` mask |
-| GATE-SPIKE | human | a bench with any ESP32-S3 board, no DAC |
-| GATE-ADR | human | maintainer decision on ADR 0015, 0016, 0017 |
-| GATE-DOUT2 | human | GPIO number for the DAC2 data line |
-| T29a | blocked | GATE-SPIKE, GATE-ADR |
-| T29b | blocked | T28 merged, T29a merged, GATE-SPIKE, GATE-DOUT2 |
+| GATE-SPIKE | closed | stopped by the maintainer on 2026-12-01; result in `docs/bench/gate-spike-v4-2026-12-01.md` |
+| GATE-ADR | human | maintainer decision on ADR 0015, 0016, 0017, 0018 and D-LANE1 |
+| GATE-DOUT2 | human | lane 1 GPIO numbers (DOUT2, BCLK1, WS1, MCLK1, ADC data) |
+| GATE-FLASH | human | flash size for product builds (8 MB in `sdkconfig.defaults`, 16 MB chip) |
+| T29a | blocked | GATE-ADR |
+| T29b | blocked | T28 merged, T29a merged, GATE-ADR, GATE-DOUT2 |
 | T29c | blocked | T29b merged |
 | T33 | blocked | T29b merged, GATE-DOUT2 |
+| T39 | blocked | GATE-FLASH |
+| T40 | blocked | T29b merged |
+| T41 | blocked | T29b merged, chain runtime contract (not carded yet), T40 result inside the budget |
+| T42 | blocked | T29b merged, GATE-ADR with D-LANE1 = L1-B, GATE-DOUT2 |
+| T43 | blocked | control-plane reissue (T10 to T15 not reissued) |
 
 The PCM5122 SCK-ratio question from the correction plan (step 5.0) is closed: ADR 0015 "Datasheet check" records that 384 x fS at 48 kHz is allowed (SLAS763C, Table 32, Table 104, Table 133). Do not re-open it inside a card; if a card finds a conflict, stop and write it to `docs/questions.md`.
+
+The two-master topology (I2S0 mains DAC0 and DAC1, I2S1 sub DAC2, I2S0 enabled then I2S1 from one task on core 1, 100 us skew budget) is the maintainer decision of 2026-12-01 recorded in ADR 0018 and `docs/bench/gate-spike-v4-2026-12-01.md`. Its acceptance, and the lane 1 frame (D-LANE1), are still GATE-ADR. Do not re-open the start method inside a card: the gated start does not work and arm/fire, I2S1-as-slave and private `i2s_ll_*` starts are not pursued.
 
 The ESP32-S3 TRM questions (128-bit frame limit, BCK divider, I2S1 slave clock, shared BCLK/WS pads) are answered in ADR 0015 "TRM check" (TRM v1.8, SOURCE-VERIFIED, not HW-VERIFIED). Do not re-open them inside a card either; if a card finds a conflict, stop and write it to `docs/questions.md`.
 
@@ -177,86 +185,93 @@ The target build evidence comes only from the GitHub Actions run URL. There is n
 
 **Merge order:** this card is red by design until T29b lands. The maintainer decides whether to merge it with T29b in one window, accept a red `main` meanwhile, or keep the job non-required until then (V4).
 
-## T29a — `tdm_pack_4slot` (host-only)
+## T29a — `tdm_pack_4slot` and `tdm_pack_2slot` (host-only)
 
-**State:** blocked on GATE-SPIKE and GATE-ADR.
+**State:** blocked on GATE-ADR (ADR 0018 accepted and D-LANE1 decided).
 
-**Objective:** replace the 8-slot packer with a 4-slot packer used once per lane.
+**Objective:** replace the 8-slot packer with a 4-slot packer for lane 0 and a 2-slot packer for lane 1.
 
 **Files:** `firmware/components/tdmout/internal/tdm_pack.h`, `firmware/components/tdmout/tdm_pack.c`, `host/tests/test_tdm_pack.c`. The header is an internal header (PRIV include dir), so C5 is not triggered.
 
-**Signature (replaces `tdm_pack_8slot`):**
+**Signatures (replace `tdm_pack_8slot`):**
 ```c
-#define TDM_PACK_SLOTS_PER_FRAME 4U  /* 4 x 32-bit words, one lane frame */
+#define TDM_PACK_LANE0_SLOTS 4U  /* 4 x 32-bit words per frame, I2S0 */
+#define TDM_PACK_LANE1_SLOTS 2U  /* 2 x 32-bit words per frame, I2S1 (D-LANE1 = L1-B) */
 int tdm_pack_4slot(const int32_t *const *channels, size_t n_channels,
                    size_t n_frames, int32_t *interleaved, size_t out_words);
+int tdm_pack_2slot(const int32_t *const *channels, size_t n_channels,
+                   size_t n_frames, int32_t *interleaved, size_t out_words);
 ```
-Slot `i < n_channels` takes `channels[i]`; the remaining slots are zero. Lane A passes the four channels of DAC0 and DAC1 (slots 0 and 1 = DAC0 at offset 0 BCK, slots 2 and 3 = DAC1 at offset 64 BCK). Lane B passes the two channels of DAC2 and gets slots 2 and 3 as zero. The channel-to-DAC mapping follows `board_config.h` and ADR 0015.
+Slot `i < n_channels` takes `channels[i]`; the remaining slots are zero. Lane 0 passes the four channels of DAC0 and DAC1 (slots 0 and 1 = DAC0 at offset 0 BCK, slots 2 and 3 = DAC1 at offset 64 BCK). Lane 1 passes the two channels of DAC2. The channel-to-DAC mapping follows `board_config.h` and ADR 0018.
 
-**Accepted:** `n_channels` 1 to 4, all pointers non-NULL, `out_words >= n_frames * 4`, `n_frames == 0` returns 0 without touching the buffer.
-**Rejected (return -1, output buffer not modified):** `n_channels == 0` or `> 4`, `channels == NULL`, any used `channels[i] == NULL`, `interleaved == NULL` with `n_frames > 0`, `n_frames > SIZE_MAX / 4`, `out_words < n_frames * 4`.
+**Accepted:** `tdm_pack_4slot` takes `n_channels` 1 to 4 and `out_words >= n_frames * 4`; `tdm_pack_2slot` takes 1 to 2 and `out_words >= n_frames * 2`. All pointers non-NULL. `n_frames == 0` returns 0 without touching the buffer.
+**Rejected (return -1, output buffer not modified):** `n_channels == 0` or above the slot count, `channels == NULL`, any used `channels[i] == NULL`, `interleaved == NULL` with `n_frames > 0`, `n_frames` above `SIZE_MAX` divided by the slot count, `out_words` too small.
 
-**Expected values (tests first):** `n_channels = 4`, `n_frames = 2`, `ch[c][f] = 0x1000 * (c + 1) + f` gives `{0x1000, 0x2000, 0x3000, 0x4000, 0x1001, 0x2001, 0x3001, 0x4001}`. `n_channels = 2` with the same inputs gives `{0x1000, 0x2000, 0, 0, 0x1001, 0x2001, 0, 0}`. Value tolerance: exact. The existing NULL and size checks from `test_tdm_pack.c` are kept and adapted.
+**Expected values (tests first):** `ch[c][f] = 0x1000 * (c + 1) + f`, `n_frames = 2`.
+- `tdm_pack_4slot`, 4 channels: `{0x1000, 0x2000, 0x3000, 0x4000, 0x1001, 0x2001, 0x3001, 0x4001}`; 2 channels: `{0x1000, 0x2000, 0, 0, 0x1001, 0x2001, 0, 0}`.
+- `tdm_pack_2slot`, 2 channels: `{0x1000, 0x2000, 0x1001, 0x2001}`; 1 channel: `{0x1000, 0, 0x1001, 0}`.
+Value tolerance: exact. The existing NULL and size checks from `test_tdm_pack.c` are kept and adapted.
 
-**Expected baseline:** the new assertions fail to compile or link because `tdm_pack_4slot` does not exist.
+**Expected baseline:** the new assertions fail to compile or link because the two functions do not exist.
 
 **Commands:** `python tools/check.py`; host build; `ctest --test-dir host/build --output-on-failure`; ASan/UBSan suite (`host/build-san`).
 
 **Rules (5):** C1, C2, C4, R1 not applicable (not an `_rt` file), V3.
 
-**Stop:** if the lane mapping in ADR 0015 changes at approval, stop and re-issue this card.
+**Stop:** if D-LANE1 is L1-A, drop `tdm_pack_2slot` and let lane 1 use `tdm_pack_4slot` with 2 channels; re-issue this card. If the lane mapping in ADR 0018 changes at approval, stop and re-issue.
 
-## T29b — `tdmout` two-lane driver and `board_config.h` constants
+## T29b — `tdmout` two-master driver and `board_config.h` constants
 
-**State:** blocked on T28 merged, T29a merged, GATE-SPIKE (ADR 0015 Accepted), GATE-DOUT2.
+**State:** blocked on T28 merged, T29a merged, GATE-ADR (ADR 0018 accepted, D-LANE1 decided), GATE-DOUT2.
 
-**Objective:** `tdmout` runs I2S0 as master with a 4 x 32-bit frame and I2S1 as slave on the shared BCLK/WS, using the stock ESP-IDF clock path.
+**Objective:** `tdmout` runs I2S0 (mains, DAC0 and DAC1) and I2S1 (sub, DAC2) as two TX masters on the stock ESP-IDF clock path, started in the order that the v4 bench run measured (ADR 0018).
 
-**Files:** `firmware/main/board_config.h` (CODEOWNERS), `firmware/components/tdmout/tdmout.c` (CODEOWNERS), `firmware/components/tdmout/include/tdmout.h` if the public signature must change (then C5: ADR note plus `docs/api.md`).
+**Files:** `firmware/main/board_config.h` (CODEOWNERS), `firmware/components/tdmout/tdmout.c` (CODEOWNERS), `firmware/components/tdmout/include/tdmout.h` (the public signature gains a lane argument, so C5: ADR 0018 is the ADR, and `docs/api.md` is updated in the same PR).
 
-**Required inputs from the maintainer (S1, never guessed):** the GPIO for `XOVER_PIN_I2S_DOUT2`, the I2S1 slot mode and slot mask that the spike recorded in `docs/bringup-log.md`, and the spike's result for the shared BCLK/WS pads (the pads are shared with I2S1 unless the spike failed; ADR 0015 TRM check item 5).
+**Required inputs from the maintainer (S1, never guessed):** GPIOs for DOUT2, BCLK1, WS1 and MCLK1 (GATE-DOUT2), and the lane 1 frame (D-LANE1). The ADR 0018 pin numbers are proposals.
 
-**`board_config.h` changes:** `XOVER_TDM_SLOTS_PER_FRAME 4`, `XOVER_TDM_SLOT_MASK 0x0F`, new `XOVER_PIN_I2S_DOUT2` added to every pin check (unusable-pin, strapping and distinct-bit checks), `XOVER_DAC2_TDM_OFFSET_BCK 0` on lane B. The assertion `XOVER_DAC2_TDM_OFFSET_BCK == 4 * XOVER_TDM_SLOT_BITS` must be replaced by a per-lane check: DAC1 offset equals `2 * XOVER_TDM_SLOT_BITS` on lane A, DAC2 offset is 0 on lane B, and every offset is smaller than the lane frame length.
+**`board_config.h` changes:** lane 0: `XOVER_TDM_SLOTS_PER_FRAME 4`, `XOVER_TDM_SLOT_MASK 0x0F`. Lane 1 constants and the four new pins, each added to the unusable-pin, strapping and distinct-bit checks. Under L1-B lane 1 is 2 slots x 32 bit and DAC2 is plain I2S, so `XOVER_DAC2_TDM_OFFSET_BCK` is removed. The assertion `XOVER_DAC2_TDM_OFFSET_BCK == 4 * XOVER_TDM_SLOT_BITS` is replaced by a per-lane check: DAC1 offset equals `2 * XOVER_TDM_SLOT_BITS` on lane 0 and is smaller than the lane 0 frame length.
 
 **`tdmout.c` changes:**
-- Update the four existing `_Static_assert`s to 4 slots and mask `0x0F`; keep the T28 frame-size assert.
-- Delete `tdmout_apply_clock_override`, `TDMOUT_MCLK_DIV_*`, `TDMOUT_BCK_DIV` and every `i2s_ll_*` call. Set `mclk_multiple` to 384, which gives 18.432 MHz MCLK and a master `bclk_div` of 3 on the stock path (ADR 0015). The old override programmed `TX_BCK_DIV_NUM` = 1, which the S3 TRM says must not be configured (ADR 0015 TRM check item 3), so it was invalid on hardware as well.
-- Add the I2S1 slave channel and its DOUT2 pin. Enable I2S1 first, then I2S0, so both begin on the same frame.
-- I2S1 clock source: as a slave, I2S1's internal clock must be at least 8 x BCK = 49.152 MHz (ADR 0015 TRM check item 4), so it must come from the 160 MHz PLL source, not the 40 MHz crystal. Set the clock source explicitly through the public IDF config and do not rely on a default. Read the v5.5.6 source to confirm the slave config takes that source. If the resolved clock is available, fail `tdmout_init` when it is below 8 x BCK.
-- Shared pads: after both channels are enabled, BCLK and WS must have input and output enabled (the TRM shows separate IE and OE on a pad, and the input path needs `IO_MUX_FUN_IE` = 1; ADR 0015 TRM check item 5). Use public ESP-IDF GPIO calls (for example `gpio_input_enable()`), not `gpio_ll_*` or `i2s_ll_*`. The exact call is chosen from the v5.5.6 source and the spike result; I2S0 must keep driving BCLK and WS.
+- Update the existing `_Static_assert`s to 4 slots and mask `0x0F` for lane 0; keep the T28 frame-size assert and add the lane 1 equivalent.
+- Delete `tdmout_apply_clock_override`, `TDMOUT_MCLK_DIV_*`, `TDMOUT_BCK_DIV` and every `i2s_ll_*` call. Set `mclk_multiple` to 384 on both lanes (MCLK 18.432 MHz; `bclk_div` 3 on lane 0, 6 on lane 1 under L1-B), both with `I2S_CLK_SRC_PLL_160M` set explicitly. The old override programmed `TX_BCK_DIV_NUM` = 1, which the S3 TRM says must not be configured (ADR 0015 TRM check item 3).
+- Two master TX channels (`I2S_NUM_0`, `I2S_NUM_1`) with their own MCLK, BCLK, WS and data pins. No slave configuration and no pad fix-up.
+- Start: initialise both, preload both DMA rings with identical silence, then `i2s_channel_enable()` on I2S0 and immediately on I2S1, from one task on core 1 with nothing between the calls. `tdmout_start` documents that it must be called from that one task. Do not add a critical section (the driver takes a mutex) and do not use `i2s_ll_*`.
+- `tdmout_write` takes a lane argument (0 or 1) and the lane's frame size; the caller feeds both lanes (T41).
 - Document in `tdmout.h` that the caller must have ramped output to zero before `tdmout_stop` (AGENTS S7). `tdmout_stop` itself does not ramp.
 
-**Not in this card:** separate I2S1 input pads jumpered to BCLK/WS. The hardware does not require them (ADR 0015). They are the fallback if the spike shows the shared pads fail; that changes the pin map (new GPIOs, S1) and needs a new maintainer decision.
+**Not in this card:** the lane-offset diagnostic (T40), the block feeder (T41), the PCM1808 RX channel (T42), gated or raw starts, I2S1 as a slave.
 
 **Expected baseline:** after T29a and with the constants changed first, the old `tdmout.c` fails to compile on its own asserts. This is the first-fail evidence.
 
-**Acceptance:** four `target-build` jobs green (Actions run URL, C6); `python tools/check.py` PASS; host suite green. Everything about timing, alignment, MCLK value, I2S1 clock and pin behaviour stays UNVERIFIED until a human records scope results in `docs/bringup-log.md` (V1).
+**Acceptance:** four `target-build` jobs green (Actions run URL, C6); `python tools/check.py` PASS; host suite green. Everything about timing, alignment, MCLK value and pin behaviour stays UNVERIFIED until a human records results in `docs/bringup-log.md` (V1).
 
 **Rules (5):** C1, C3, S1, S7, V2.
 
 **Stop:**
-- The spike shows DAC2 data late by one BCLK or more, or the driver reconfigures shared BCLK/WS as input-only and no public-API fix restores I2S0's output: ADR 0015 fails and Option C applies. Do not start this card.
-- The pin number or I2S1 mode is missing: write to `docs/questions.md`, stop.
-- The I2S1 clock source cannot be set to the 160 MHz source through public IDF configuration: write to `docs/questions.md`, stop.
-- The change exceeds 80 production lines: split by file before coding.
+- A pin number or the lane 1 frame is missing: write to `docs/questions.md`, stop.
+- The v5.5.6 `i2s_new_channel` or `i2s_channel_init_tdm_mode` rejects the lane 1 config: write the error to `docs/questions.md`, stop.
+- The change exceeds 80 production lines: split by file before coding (constants and asserts first).
 
-## T29c — `pcm5122_status_is_running_48k_tdm` derives its expectations
+## T29c — PCM5122 init and running check derive their expectations per lane
 
 **State:** blocked on T29b merged.
 
-**Objective:** remove the hard-coded 256 BCK and 256 x fS expectations.
+**Objective:** remove the hard-coded 256 BCK and 256 x fS expectations, and give DAC2 its own format under L1-B.
 
-**Files:** `firmware/components/pcm5122/pcm5122_ctl.c` (CODEOWNERS), `host/tests/test_pcm5122_ctl.c`.
+**Files:** `firmware/components/pcm5122/pcm5122_ctl.c` and `internal/pcm5122_ctl.h` (CODEOWNERS), `host/tests/test_pcm5122_ctl.c`, `docs/hw-verification-notes.md` (the I2S row).
 
-**Contract:** `bck_per_frame` is derived from `XOVER_TDM_SLOT_BITS * XOVER_TDM_SLOTS_PER_FRAME` (128 after T29b). `sck_ratio_code` is derived from the MCLK multiple (384 maps to code `0111`, Reg 0x5B DTSR, SLAS763C Table 104, as recorded in ADR 0015); the function must compare both derived values against the status registers, not constants.
+**Contract:**
+- `pcm5122_status_is_running_48k_tdm` compares `bck_per_frame` and `sck_ratio_code` against values derived from the lane constants in `board_config.h`: lane 0 gives 128 BCK and code `0111` (384 x fS, Reg 0x5B DTSR, SLAS763C Table 104, ADR 0015). Lane 1 under L1-B gives 64 BCK and the same code.
+- Under L1-B add `pcm5122_ctl_init_i2s(bus, addr7)` that writes the I2S format (AFMT = I2S, ALEN = 32 bit). The value is taken from SLAS763C Table 83 and must already be recorded in `docs/hw-verification-notes.md` (add the row in this PR with the table number). If the table cannot be cited, stop (S1).
 
-**Tests first (one case each, exact values):** a status with `bck_per_frame` 128 and `sck_ratio_code` 7 returns running; a status with 256 BCK and code 6 (the old values) returns not running; a status with 128 BCK and code 6 returns not running; a status with 256 BCK and code 7 returns not running.
+**Tests first (one case each, exact values):** lane 0 expectations: (128, 7) running; (256, 6) the old values not running; (128, 6) not running; (256, 7) not running. Lane 1 expectations: (64, 7) running; (128, 7) not running.
 
-**Expected baseline:** the first case fails against the current implementation, which still expects 256 and code 6.
+**Expected baseline:** the (128, 7) lane 0 case fails against the current implementation, which still expects 256 and code 6.
 
 **Rules (5):** C1, C2, C4, S1, V3.
 
-**Stop:** if a register field name or code is not in a cited datasheet section already recorded in `docs/hw-verification-notes.md` or ADR 0015, write it to `docs/questions.md` and stop that case (S1).
+**Stop:** a register field name or code is not in a cited datasheet section recorded in `docs/hw-verification-notes.md` or ADR 0015: write it to `docs/questions.md` and stop that case (S1).
 
 ## T30 — PINWALK bring-up fixes
 
@@ -296,39 +311,116 @@ Slot `i < n_channels` takes `channels[i]`; the remaining slots are zero. Lane A 
 
 **Stop:** datasheet section not supplied.
 
-## T33 — Hardware docs re-baseline for ADR 0015
+## T33 — Hardware docs re-baseline for ADR 0018
 
 **State:** blocked on T29b merged and GATE-DOUT2. Docs only, human review (CODEOWNERS covers `docs/design.md` and `docs/adr/`).
 
-**Objective:** every doc that states 8 slots, 256 BCK or 12.288 MHz MCLK is made consistent with the merged constants.
+**Objective:** every doc that states 8 slots, 256 BCK, 12.288 MHz MCLK, I2S1 as a slave on shared BCLK and WS, or a shared-pad jumper is made consistent with the merged constants and ADR 0018.
 
-**Files:** `docs/hw-pinmap.md` (sections 3 and 4: add DOUT2 to I2S1; I2S1 reads the same BCLK/WS pads as I2S0 unless the spike showed a jumper is needed, ADR 0015 TRM check item 5; section 2 UNVERIFIED note about the GPIO matrix can cite TRM chapter 6, Table 6.11-1), `docs/hw-verification-notes.md` (section 1 row that says 8 slots of 32 bit is right), `docs/prebringup.md`, `docs/bom.md` (jumper wire only if the spike required it), `docs/design.md`, `docs/adr/0009-dsp-timing-boundaries.md` only if it quotes block sizes.
+**Files:** `docs/hw-pinmap.md` (sections 3 and 4: lane 0 pins, lane 1 pins, DAC2 on I2S1), `docs/hw-verification-notes.md` (section 1 row that says 8 slots of 32 bit), `docs/prebringup.md`, `docs/bom.md`, `docs/design.md`, `docs/hardware/header-pin-availability.md`, `docs/hardware/shield-wiring.md`, `docs/hardware/shield-wiring.svg`, `docs/hardware/dac-wiring-two-lane.md`, `docs/hardware/dout2-candidates.md` (mark as historical), `docs/adr/0009-dsp-timing-boundaries.md` only if it quotes block sizes. The two-master shield drawing and the old one-bus drawing: keep one, mark the other historical.
 
-**Contract:** each changed statement cites ADR 0015 or a datasheet section; no number appears that is not in `board_config.h` or a cited datasheet. Every hardware statement keeps the label UNVERIFIED until a human records the check in `docs/bringup-log.md`.
+**Contract:** each changed statement cites ADR 0018 or a datasheet section; no number appears that is not in `board_config.h` or a cited datasheet. Every hardware statement keeps the label UNVERIFIED until a human records the check in `docs/bringup-log.md`.
 
-**Acceptance:** `rg "8 slots|256 BCK|12\.288" docs firmware` returns only historical text that is marked as such; `python tools/check.py` PASS.
+**Acceptance:** `rg "8 slots|256 BCK|12\.288|I2S1 as slave" docs firmware` returns only historical text that is marked as such; `python tools/check.py` PASS.
 
 **Rules (5):** C1, C7, S1, V1, V4.
 
 **Stop:** two docs disagree after the edit; write to `docs/questions.md`.
 
-## GATE-SPIKE — Step 1 bench check (human, about 30 minutes, no DAC)
+## GATE-SPIKE — closed (2026-12-01)
 
-Any ESP32-S3 board, ESP-IDF v5.5.6. Record each result in `docs/bringup-log.md`; the agent never writes HW-VERIFIED.
-
-Narrowed on 2026-11-25 after the TRM check (ADR 0015, TRM v1.8): the TRM confirms the 128-bit frame limit, the invalid divider value 1 and the I2S1 slave clock rule, so the 8 x 32 rejection is no longer a required bench item. Three items remain, all about behaviour that only a board can show.
-
-1. Shared BCLK/WS pads. Initialize I2S0 as TDM master and I2S1 as TDM slave on the same BCLK and WS pads, then enable both. Scope BCLK and WS at the pads: they must keep toggling at 6.144 MHz and one pulse per 128 BCK after I2S1 is initialized. Log the pad state the driver leaves (input-only or input and output). If the pads go input-only, set input and output with public IDF GPIO calls and scope again. Also confirm I2S1's internal clock is on the 160 MHz source (49.152 MHz or more is required).
-2. Frame and start order. 4 slots x 32 bit, mask `0x0F`, `mclk_multiple` 384, I2S1 started before I2S0. Expected: init returns OK with no `bclk_div` warning; MCLK 18.432 MHz, BCLK 6.144 MHz, WS one-BCK pulse every 128 BCK; DOUT0 and DOUT1 begin on the same frame. Optional: also try 8 x 32 once on v5.5.6; it is expected to return `ESP_ERR_INVALID_ARG`. If it succeeds, write that to `docs/questions.md` because it contradicts the TRM and IDF source.
-3. DAC2 data timing. Scope DOUT1 against BCLK (and against DOUT0) at the ESP32 pins first; if a DAC2 board is available, also at its DIN and BCK pads. Record the lag of DOUT1 relative to BCLK in ns and in fractions of one BCLK (163 ns). Compare with the PCM5122 setup and hold times from the SLAS763C timing table; take those figures from the datasheet and write the table number next to them (S1).
-4. Write down the I2S1 slot mode and mask that worked. T29b needs them.
-
-If item 1 cannot be fixed in software, or item 3 shows DOUT1 late by one BCLK or more or outside the PCM5122 setup and hold times: ADR 0015 falls back to Option C (8-channel TDM DAC) or, as a new maintainer decision, separate I2S1 input pads jumpered to BCLK/WS; T29a to T29c and T33 are re-issued.
+The maintainer stopped the spike after the v4 bench run. No further spike builds. Result and decision: `docs/bench/gate-spike-v4-2026-12-01.md`; the ADR text is ADR 0018. The earlier two-lane slave bench plan (shared BCLK and WS pads, DOUT1 timing) is not run: ADR 0015 Option A is replaced by ADR 0018 if that is accepted, and the old kits in `tools/gate-spike/` and `tools/gate-spike-two-master/` stay as reference only.
 
 ## GATE-ADR — ADR decisions (human)
 
-ADR 0015 (TDM feed), 0016 (EQ float32 accepted limit) and 0017 (peak gain cap) are all Proposed. ADR 0015 becomes Accepted only after GATE-SPIKE passes. ADR 0016 and 0017 need an explicit accept or reject by the maintainer; Step 4 of the product plan stays blocked until then.
+ADR 0015 (TDM feed), 0016 (EQ float32 accepted limit), 0017 (peak gain cap) and 0018 (two I2S masters) are all Proposed. The maintainer accepts or rejects each. ADR 0018 needs two explicit choices: the 100 us skew budget, and D-LANE1 (lane 1 as 2 x 32-bit plain I2S at 64 BCK, which the plan assumes, or 4 x 32-bit TDM). ADR 0015 Option A stays Proposed and is superseded in part if 0018 is accepted. Step 4 of the product plan stays blocked until 0016 and 0017 are decided.
 
-## GATE-DOUT2 — DAC2 data pin (human)
+## GATE-DOUT2 — lane 1 pins (human)
 
-`XOVER_PIN_I2S_DOUT2` needs a GPIO number that is not a strapping, flash, PSRAM, USB or console pin and is distinct from every pin in `board_config.h`. It is a pin-map fact (AGENTS S2 authority list, S1), so the agent does not choose it.
+`XOVER_PIN_I2S_DOUT2`, `XOVER_PIN_I2S_BCLK1`, `XOVER_PIN_I2S_WS1`, `XOVER_PIN_I2S_MCLK1` and, under L1-B, the PCM1808 data pin each need a GPIO number that is not a strapping, flash, PSRAM, USB or console pin and is distinct from every pin in `board_config.h`. They are pin-map facts (AGENTS S1), so the agent does not choose them. ADR 0018 lists the proposals (GPIO15, 11, 12, 13, 16). Free pins today: 1, 2, 11 to 18, 47 (`docs/hardware/header-pin-availability.md`).
+
+## GATE-FLASH — product flash size (human)
+
+`firmware/sdkconfig.defaults` sets 8 MB and `firmware/partitions.csv` is laid out for 8 MB. The module is N16R8 (16 MB flash, datasheet) and the v4 boot log shows an image header at 2 MB on a 16 MB chip. The maintainer confirms the size; T39 follows.
+
+## T39 — Product flash size and partition table
+
+**State:** blocked on GATE-FLASH.
+
+**Objective:** `CONFIG_ESPTOOLPY_FLASHSIZE` and `firmware/partitions.csv` match the confirmed flash size.
+
+**Files:** `firmware/sdkconfig.defaults` (human-only fact), `firmware/partitions.csv`, `docs/hw-pinmap.md` section 1 if it states a size. Keep the NVS, OTA and config slot offsets unless the maintainer says otherwise; extra space goes to `storage`.
+
+**Acceptance:** four `target-build` jobs green; the boot log of the next bring-up run (human) shows the matching size. Label UNVERIFIED until then.
+
+**Rules (5):** C1, C3, S1, V1, V2.
+
+**Stop:** the size is not confirmed (S1).
+
+## T40 — Lane-offset diagnostic in the product firmware
+
+**State:** blocked on T29b merged.
+
+**Objective:** a bring-up-only mode measures the WS1 minus WS0 offset once at start, with Wi-Fi and the web UI running, and logs it. It is a diagnostic, not a control loop.
+
+**Files:** `firmware/main/` (new bring-up mode in `Kconfig.projbuild`, one source file), `docs/bringup-log.md` template row, `docs/bench/` for the result (human). Port the MCPWM capture from `task/gate-spike-v4-ws-capture` (not merged; read it as reference, do not merge it).
+
+**Contract:** one MCPWM capture timer at 80 MHz (12.5 ns) with `io_loop_back` so the pads stay driven; log WS1 minus WS0 in ns for each start cycle and a min, mean and max summary. Budget: 100 us (ADR 0018, proposed). Above the budget the card reports and stops; it does not tune the start. The v4 mean was 12.8 us and the repeatability within one run was at most 100 ns, both without Wi-Fi.
+
+**Acceptance:** four `target-build` jobs green plus the new mode builds. The measured result belongs to the maintainer (V1); the agent never writes HW-VERIFIED.
+
+**Rules (5):** C1, C3, R1 not applicable to the bring-up file, S3, V1.
+
+**Stop:** the capture needs a pin that is not in `board_config.h` (S1).
+
+## T41 — Two-ring block feeder
+
+**State:** blocked on T29b merged, the chain runtime contract (not carded yet, see "Not carded" in `06_task_cards_t34_t38.md`) and a T40 result inside the budget.
+
+**Objective:** one block callback in the DSP task produces one block of lane 0 (four channels) and lane 1 (two channels) and writes both rings, so the two lanes never run from different blocks.
+
+**Files:** to be named when the chain runtime contract exists (`tdmout` feed API, DSP task entry). The card is not final until then.
+
+**Rules:** all R rules (the callback is an `_rt` function), S2, S7.
+
+**Stop:** the contract does not exist: do not invent it; write to `docs/questions.md`.
+
+## T42 — PCM1808 aux input on I2S1 RX
+
+**State:** blocked on T29b merged, GATE-ADR with D-LANE1 = L1-B, GATE-DOUT2 and the PCM1808 breakout straps checked by a human.
+
+**Objective:** an RX channel on I2S1 reads the PCM1808 (slave of lane 1: SCKI on MCLK1, BCK and LRCK from BCLK1 and WS1, 64 BCK per frame) into an SPSC ring that the DSP task can read. This is the Wi-Fi-free input for version 1.
+
+**Files:** `firmware/components/tdmout/` or a new `adcin` component (decide in review; a new component needs the usual CMake and test ownership entries), `firmware/main/board_config.h` (the data pin), `docs/hardware/*` (the ADC rows, T33 territory), `host/tests` for the pure parts.
+
+**Contract:** UNVERIFIED items to settle at bring-up, not by this card: IDF full duplex master TX and RX on I2S1 at 64 BCK, the PCM1808 slave-mode synchronisation rule (read SLES177B), shared BCLK1 and WS1 loading by the ADC. The RX data are 24 bit left-aligned in a 32-bit slot; document the conversion in the code and test it on the host. No `i2s_ll_*`. Rate lock is by construction (one MCLK1); the card adds no sample-rate converter.
+
+**Acceptance:** four `target-build` jobs green; host tests for the slot conversion; everything else UNVERIFIED (V1).
+
+**Rules (5):** C1, C2, C4, S1, V1.
+
+**Stop:** the PCM1808 slave strap combination or sync rule cannot be cited from the datasheet (S1); the full-duplex config is rejected by IDF.
+
+## T43 — USB serial provisioning of Wi-Fi credentials
+
+**State:** blocked on the control-plane reissue (T10 to T15 are retired, not reissued).
+
+**Objective:** the native USB port (GPIO19 and 20, already reserved in `board_config.h`) offers a serial command to set the Wi-Fi credentials, so the web UI is reachable on first boot. USB audio is not part of version 1.
+
+**Contract:** credentials go to NVS and never to the repo or the logs (X2). The command interface is separate from the admin-window command (ADR 0014 P3, S4) and never arms it. The USB serial command that arms the admin window stays as specified there.
+
+**Stop:** the card needs a protection-block change (S4); stop and ask.
+
+## Roadmap to version 1 without Wi-Fi streaming
+
+Order of work after this planning PR. Each line is one card and one PR.
+
+1. Maintainer actions: GATE-ADR (ADR 0015 to 0018, D-LANE1, budget), GATE-DOUT2 (lane 1 pins), GATE-FLASH.
+2. Independent of the gates: `WAVDEC` (state open in `task_state.json`) as the host-testable source decoder, and the reconcile PR for the T28 catalog row.
+3. T29a, then T29b, then T29c. T33 follows T29b.
+4. T40 (human run with Wi-Fi and the web UI active), then T39.
+5. Chain runtime contract and DSP task card, then T41.
+6. T42 (aux ADC), T43 (USB provisioning), then the control plane reissue and the bring-up tone through both lanes at -30 dBFS with speakers and amps disconnected (S3).
+7. Step 4 (protection) in parallel once 0016, 0017 and the ADR 0014 gates are decided; the outputs stay muted until the protection block is valid (S2).
+
+Version 1 is not ready until a human has recorded HW-VERIFIED entries for lane start, the lane offset, DAC2 data timing and the aux ADC path in `docs/bringup-log.md`.
