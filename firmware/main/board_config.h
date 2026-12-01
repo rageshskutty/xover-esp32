@@ -2,8 +2,9 @@
  * board_config.h - board facts for the xover-esp32 bring-up hardware.
  *
  * Board: ESP32-S3-WROOM-1-N16R8 dev board with 3 x Adafruit PCM5122 I2S DAC
- * breakouts on one TDM bus. The wiring table and the sources are in
- * docs/hw-pinmap.md.
+ * breakouts on two I2S lanes (ADR 0018). Lane 0 is a 4-slot TDM bus for DAC0 and
+ * DAC1. Lane 1 is a 2-slot I2S bus for DAC2. The wiring table and the sources
+ * are in docs/hw-pinmap.md.
  *
  * Status: PROPOSED from datasheets, UNVERIFIED until a human records the
  * wiring check in docs/bringup-log.md. This file is a CODEOWNERS path.
@@ -11,7 +12,7 @@
 #ifndef BOARD_CONFIG_H
 #define BOARD_CONFIG_H
 
-/* I2S / TDM bus, shared by all three DACs (GPIO numbers). */
+/* Lane 0 I2S / TDM bus, shared by DAC0 and DAC1 (GPIO numbers). */
 #define XOVER_PIN_I2S_MCLK 4
 #define XOVER_PIN_I2S_BCLK 5
 #define XOVER_PIN_I2S_WS 6
@@ -36,20 +37,20 @@
 #define XOVER_PIN_ADMIN_BUTTON 0
 #define XOVER_PIN_ADMIN_LED 21
 
-/* TDM frame: 48 kHz, 8 slots x 32 bit = 256 BCK = 12.288 MHz. Slots 0-5 carry audio. */
+/* Lane 0 TDM frame: 48 kHz, 4 slots x 32 bit = 128 BCK = 6.144 MHz. All 4 slots carry audio. */
 #define XOVER_SAMPLE_RATE_HZ 48000
 #define XOVER_TDM_SLOT_BITS 32
-#define XOVER_TDM_SLOTS_PER_FRAME 8
-#define XOVER_TDM_SLOT_MASK 0x3F
+#define XOVER_TDM_SLOTS_PER_FRAME 4
+#define XOVER_TDM_SLOT_MASK 0x0F
 
-/* DAC boards: 7-bit I2C address and TDM data offset in BCK from the frame start. */
+/* DAC boards: 7-bit I2C address. DAC0 and DAC1 sit on lane 0 with a TDM data
+ * offset in BCK from the frame start. DAC2 is on lane 1 (plain I2S, no offset). */
 #define XOVER_DAC_COUNT 3
 #define XOVER_DAC0_I2C_ADDR 0x4C /* A1 low,  A2 low  */
 #define XOVER_DAC1_I2C_ADDR 0x4D /* A1 high, A2 low  */
 #define XOVER_DAC2_I2C_ADDR 0x4E /* A1 low,  A2 high */
 #define XOVER_DAC0_TDM_OFFSET_BCK 0
 #define XOVER_DAC1_TDM_OFFSET_BCK 64
-#define XOVER_DAC2_TDM_OFFSET_BCK 128
 
 /* ---- Compile-time checks. A missing value or a bad pin fails the build. ---- */
 
@@ -128,12 +129,12 @@
 #error "two signals share one GPIO; see docs/hw-pinmap.md"
 #endif
 
-/* PCM5122 TDM runs up to 48 kHz only with BCK = 128 or 256 x fS (TI SLAS763C, audio-interface table). */
-#if (XOVER_TDM_SLOT_BITS * XOVER_TDM_SLOTS_PER_FRAME) != 256 && (XOVER_TDM_SLOT_BITS * XOVER_TDM_SLOTS_PER_FRAME) != 128
-#error "TDM frame must be 128 or 256 BCK per sample for the PCM5122 at 48 kHz"
+/* Lane 0 frame is 128 BCK per sample: 4 slots x 32 bit (ADR 0018). 8 slots (256 BCK) is not supported. */
+#if (XOVER_TDM_SLOT_BITS * XOVER_TDM_SLOTS_PER_FRAME) != 128
+#error "lane 0 TDM frame must be 128 BCK per sample (4 slots x 32 bit); see ADR 0018"
 #endif
-#if XOVER_DAC1_TDM_OFFSET_BCK != (2 * XOVER_TDM_SLOT_BITS) || XOVER_DAC2_TDM_OFFSET_BCK != (4 * XOVER_TDM_SLOT_BITS)
-#error "DAC TDM offsets must follow two slots per DAC"
+#if XOVER_DAC1_TDM_OFFSET_BCK != (2 * XOVER_TDM_SLOT_BITS)
+#error "DAC1 TDM offset must follow two slots for DAC0"
 #endif
 
 #endif /* BOARD_CONFIG_H */
