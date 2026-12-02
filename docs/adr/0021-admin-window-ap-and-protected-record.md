@@ -1,6 +1,6 @@
 # ADR 0021: Admin window access point and the committed protected-block record
 
-- Status: accepted (maintainer decision 2026-12-03; agent autonomy granted 2026-12-03). Hardware behaviour UNVERIFIED.
+- Status: accepted (maintainer decisions 2026-12-03, and 2026-12-03 03:40 for the open AP; agent autonomy granted 2026-12-03). Hardware behaviour UNVERIFIED.
 - Date: 2026-12-03
 - Task: PROT-STORE (T07b)
 - Amends: ADR 0014 section 6 (P1 committed block, P3 transport and LED).
@@ -17,6 +17,13 @@ access point becomes available. An admin must connect within a few minutes,
 otherwise it times out and the access point is hidden again. The LED shows the
 time window in which an admin can attach to this hidden access point.
 
+Follow-up decision (2026-12-03 03:40, in substance): the access point is open,
+with no Wi-Fi password, because the hardware button and the timeouts are the
+gate. Default SSID `xover-admin-XXXX` (last two bytes of the soft-AP MAC in
+hex), overridable in Kconfig, and logged when the window opens so the admin
+can find the hidden network. Only devices on the admin AP network may reach
+the admin endpoints. The upload token stays required for any commit.
+
 ## Decision
 
 ### 1. Window and access point (implements ADR 0014 P3)
@@ -24,15 +31,29 @@ time window in which an admin can attach to this hidden access point.
   `XOVER_ADMIN_HOLD_MS` = 5000 ms after boot has finished: the window opens.
   Releasing earlier aborts. A press that began before boot finished is ignored
   until it is released (the state machine starts as "held").
-- While the window is open a Wi-Fi access point runs with a hidden SSID, WPA2
-  PSK, at most one station, and an HTTP server. Outside the window the AP and
-  the server do not exist, so admin routes cannot answer at all.
-- The SSID and the WPA2 passphrase are per-device secrets in NVS (namespace
-  `xover_adm`, keys `ap_ssid`, `ap_psk`; X2). The firmware never logs them,
-  never ships defaults and wipes its RAM copies after configuring the AP. If
-  either is missing or out of length (SSID 1..32, passphrase 8..63) the AP does
-  not start and the window closes with reason `ap_fail`. Provisioning is
-  docs/questions.md Q17 (USB serial, T43).
+- While the window is open a Wi-Fi access point runs with a hidden SSID,
+  open authentication (no Wi-Fi password), at most one station, and an HTTP
+  server. Outside the window the AP and the server do not exist, so admin
+  routes cannot answer at all.
+- SSID: `CONFIG_XOVER_ADMIN_AP_SSID` if set (1..32 characters), else
+  `xover-admin-XXXX` with XXXX the last two bytes of the soft-AP MAC in
+  upper-case hex (`adminwin_default_ssid`). The SSID is not a secret and is
+  logged with the channel when the window opens. If it cannot be built the AP
+  does not start and the window closes with reason `ap_fail`.
+- Network scope: the HTTP server answers an admin request only if it arrived
+  on the AP interface (local address = AP address) from a client in the AP
+  subnet (`adminwin_request_on_admin_ap`; IPv4-mapped IPv6 is unwrapped, other
+  IPv6 is refused). A request from any other interface, for example a future
+  station/LAN interface, gets the same answer as an unknown path.
+- What the open AP does and does not change: it removes only the Wi-Fi
+  password. Every commit inside the window still needs the upload token
+  (ADR 0014 P3, AGENTS S4; constant-time compare, 5 failures close the
+  window, one attempt per second). Anyone in radio range can join while the
+  window is open and read plain-HTTP traffic, including the token, so the
+  token protects against a stranger who joins, not against a passive listener
+  during the window; HTTPS for the admin routes stays an open decision
+  (ADR 0014). The exposure is bounded by the physical arm, the 120 s connect
+  timeout, the 300 s window, one station and single use.
 - Connect timeout: if no station associates within
   `CONFIG_XOVER_ADMIN_CONNECT_TIMEOUT_S` (Kconfig, default 120 s, at most the
   window length), the AP is torn down and the window closes
@@ -47,8 +68,8 @@ time window in which an admin can attach to this hidden access point.
 - Outputs stay muted while the window is open (S4): the glue publishes
   "mute required" before it starts the AP and clears it only after the AP is
   down. Unmuting still needs the normal validated path (S2).
-- The upload token check (CTRL-API) uses the constant-time
-  `adminwin_secret_equal`. The admin upload page is CTRL-API/WEB-UI; this ADR
+- The upload token (X2, per-device NVS secret, provisioning T43) is checked
+  by CTRL-API with the constant-time `adminwin_secret_equal`. The admin upload page is CTRL-API/WEB-UI; this ADR
   serves only a placeholder status page at `/`.
 
 ### 2. LED patterns (`XOVER_PIN_ADMIN_LED`, GPIO21)
@@ -95,9 +116,11 @@ in fixed little-endian fields.
 - `main.c` starts the glue in the NONE bring-up mode only.
 - Open: the persistent audit event log size, HTTPS for the admin routes,
   whether the serial arm command stays in production builds (ADR 0014), the
-  button active level and LED polarity in `board_config.h` (Q16), SSID naming,
-  passphrase provisioning, connect timeout and AP channel (Q17).
+  button active level and LED polarity in `board_config.h` (Q16), connect
+  timeout and AP channel (Q17 c, d). SSID naming and the Wi-Fi password were
+  answered by the 03:40 decision (Q17 a, b).
 
 ## Verification
-HOST-VERIFIED: state machine, record store and P1 comparison (host tests).
+HOST-VERIFIED: state machine, default SSID, AP-client predicate, record
+store and P1 comparison (host tests).
 UNVERIFIED: everything on hardware (button, LED, AP, NVS, HTTP).

@@ -289,3 +289,58 @@ int adminwin_secret_equal(const uint8_t *expected, size_t expected_len,
     }
     return (diff == 0U) ? 1 : 0;
 }
+
+size_t adminwin_default_ssid(const uint8_t mac[6], char *out, size_t cap)
+{
+    static const char hex[] = "0123456789ABCDEF";
+    const size_t prefix_len = sizeof(ADMINWIN_SSID_PREFIX) - 1U;
+    if (mac == NULL || out == NULL || cap < ADMINWIN_SSID_DEFAULT_BUF) {
+        return 0U;
+    }
+    for (size_t i = 0U; i < prefix_len; i++) {
+        out[i] = ADMINWIN_SSID_PREFIX[i];
+    }
+    out[prefix_len + 0U] = hex[(mac[4] >> 4) & 0x0FU];
+    out[prefix_len + 1U] = hex[mac[4] & 0x0FU];
+    out[prefix_len + 2U] = hex[(mac[5] >> 4) & 0x0FU];
+    out[prefix_len + 3U] = hex[mac[5] & 0x0FU];
+    out[prefix_len + 4U] = '\0';
+    return prefix_len + 4U;
+}
+
+static bool netmask_contiguous(uint32_t mask)
+{
+    /* Ones from the top, then zeros: ~mask + 1 is a power of two (or 0 for /0). */
+    const uint32_t inv = ~mask;
+    return mask != 0U && (inv & (inv + 1U)) == 0U;
+}
+
+bool adminwin_request_on_admin_ap(uint32_t local_ip, uint32_t peer_ip,
+                                  uint32_t ap_ip, uint32_t ap_netmask)
+{
+    if (ap_ip == 0U || !netmask_contiguous(ap_netmask) || local_ip != ap_ip) {
+        return false;
+    }
+    const uint32_t net = ap_ip & ap_netmask;
+    const uint32_t bcast = net | ~ap_netmask;
+    return (peer_ip & ap_netmask) == net && peer_ip != ap_ip &&
+           peer_ip != net && peer_ip != bcast;
+}
+
+bool adminwin_ipv4_from_mapped(const uint8_t v6[16], uint32_t *ipv4)
+{
+    if (v6 == NULL || ipv4 == NULL) {
+        return false;
+    }
+    for (size_t i = 0U; i < 10U; i++) {
+        if (v6[i] != 0U) {
+            return false;
+        }
+    }
+    if (v6[10] != 0xFFU || v6[11] != 0xFFU) {
+        return false;
+    }
+    *ipv4 = ((uint32_t)v6[12] << 24) | ((uint32_t)v6[13] << 16) |
+            ((uint32_t)v6[14] << 8) | (uint32_t)v6[15];
+    return true;
+}

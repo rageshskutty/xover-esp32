@@ -140,12 +140,45 @@ const char *adminwin_reason_str(adminwin_reason_t r);
 bool adminwin_led_level(adminwin_led_t pattern, uint32_t elapsed_ms);
 
 /*
- * Constant-time secret comparison (X2) for the upload token and the AP
- * passphrase: 1 if both lengths are equal, in 1..max_len, and all bytes
- * match; 0 otherwise. The run time depends only on max_len.
+ * Constant-time secret comparison (X2) for the upload token: 1 if both
+ * lengths are equal, in 1..max_len, and all bytes match; 0 otherwise. The
+ * run time depends only on max_len.
  */
 int adminwin_secret_equal(const uint8_t *expected, size_t expected_len,
                           const uint8_t *provided, size_t provided_len,
                           size_t max_len);
+
+/* ---- Admin access point helpers (ADR 0021, maintainer decision 2026-12-03 03:40) ---- */
+
+#define ADMINWIN_SSID_PREFIX   "xover-admin-"
+#define ADMINWIN_SSID_MAX      32U  /* 802.11 SSID length */
+/* Prefix + 4 hex digits + NUL. */
+#define ADMINWIN_SSID_DEFAULT_BUF (sizeof(ADMINWIN_SSID_PREFIX) + 4U)
+
+/*
+ * Default SSID "xover-admin-XXXX": XXXX = the last two bytes of the soft-AP
+ * MAC in upper-case hex. Returns the length written (without NUL), or 0 if
+ * an argument is NULL or cap < ADMINWIN_SSID_DEFAULT_BUF.
+ */
+size_t adminwin_default_ssid(const uint8_t mac[6], char *out, size_t cap);
+
+/*
+ * IPv4 addresses below are host-order uint32_t (a.b.c.d = a<<24 | ... | d).
+ * True only for a request that arrived on the admin AP interface from a
+ * client of that AP: the local (server) address equals the AP address, the
+ * peer is in the AP subnet, and the peer is neither the AP address itself
+ * nor the subnet's network or broadcast address. A zero AP address or a
+ * netmask that is not contiguous gives false. Any other interface (station,
+ * LAN) is refused, so the admin page is never served there.
+ */
+bool adminwin_request_on_admin_ap(uint32_t local_ip, uint32_t peer_ip,
+                                  uint32_t ap_ip, uint32_t ap_netmask);
+
+/*
+ * Extracts the IPv4 address (host order) of an IPv4-mapped IPv6 address
+ * (::ffff:a.b.c.d, 16 bytes in network order). Returns false for any other
+ * IPv6 address, which the admin routes refuse.
+ */
+bool adminwin_ipv4_from_mapped(const uint8_t v6[16], uint32_t *ipv4);
 
 #endif /* ADMIN_WINDOW_H */

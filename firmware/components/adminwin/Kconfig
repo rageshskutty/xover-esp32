@@ -8,8 +8,18 @@ menu "xover admin window (ADR 0021)"
             After the admin window opens, an admin station must associate
             with the hidden admin access point within this time, otherwise
             the AP is torn down and the window closes. Default 120 s pending
-            maintainer confirmation (docs/questions.md Q17). Must not exceed
+            maintainer confirmation (docs/questions.md Q17 c, d). Must not exceed
             the 300 s window of ADR 0014 P3.
+
+    config XOVER_ADMIN_AP_SSID
+        string "Admin AP SSID override"
+        default ""
+        help
+            Empty (default): the SSID is "xover-admin-XXXX", where XXXX is the
+            last two bytes of the soft-AP MAC in hex. A non-empty value (1 to
+            32 characters) replaces it. The SSID is hidden but not secret; it
+            is logged when the window opens. The AP is open (no Wi-Fi
+            password, ADR 0021); commits still need the upload token.
 
     config XOVER_ADMIN_AP_CHANNEL
         int "Admin AP Wi-Fi channel"
@@ -17,6 +27,6 @@ menu "xover admin window (ADR 0021)"
         default 1
         help
             2.4 GHz channel of the admin access point. Pending maintainer
-            confirmation (docs/questions.md Q17).
+            confirmation (docs/questions.md Q17 c, d).
 
 endmenu

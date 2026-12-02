@@ -379,6 +379,68 @@ static void test_secret_equal(void)
     CHECK(adminwin_secret_equal(a, 8U, b, 8U, 0U) == 0);
 }
 
+#define IP4(a, b, c, d) (((uint32_t)(a) << 24) | ((uint32_t)(b) << 16) | \
+                         ((uint32_t)(c) << 8) | (uint32_t)(d))
+
+static void test_default_ssid(void)
+{
+    const uint8_t mac[6] = { 0x24U, 0x0AU, 0xC4U, 0x12U, 0x0BU, 0xEFU };
+    char buf[ADMINWIN_SSID_DEFAULT_BUF];
+    CHECK(adminwin_default_ssid(mac, buf, sizeof(buf)) == 16U);
+    CHECK(strcmp(buf, "xover-admin-0BEF") == 0);
+    const uint8_t zero[6] = { 0U, 0U, 0U, 0U, 0U, 0U };
+    CHECK(adminwin_default_ssid(zero, buf, sizeof(buf)) == 16U);
+    CHECK(strcmp(buf, "xover-admin-0000") == 0);
+    CHECK(adminwin_default_ssid(mac, buf, sizeof(buf) - 1U) == 0U);
+    CHECK(adminwin_default_ssid(NULL, buf, sizeof(buf)) == 0U);
+    CHECK(adminwin_default_ssid(mac, NULL, sizeof(buf)) == 0U);
+    CHECK(sizeof(buf) - 1U <= ADMINWIN_SSID_MAX);
+}
+
+static void test_request_on_admin_ap(void)
+{
+    const uint32_t ap = IP4(192, 168, 4, 1), mask = IP4(255, 255, 255, 0);
+    /* A client of the admin AP talking to the AP address. */
+    CHECK(adminwin_request_on_admin_ap(ap, IP4(192, 168, 4, 2), ap, mask));
+    CHECK(adminwin_request_on_admin_ap(ap, IP4(192, 168, 4, 254), ap, mask));
+    /* Arrived on another interface (station/LAN address): refused. */
+    CHECK(!adminwin_request_on_admin_ap(IP4(10, 0, 0, 7), IP4(10, 0, 0, 5), ap, mask));
+    CHECK(!adminwin_request_on_admin_ap(IP4(10, 0, 0, 7), IP4(192, 168, 4, 2), ap, mask));
+    /* Right local address but a peer outside the AP subnet (routed/spoofed). */
+    CHECK(!adminwin_request_on_admin_ap(ap, IP4(192, 168, 5, 2), ap, mask));
+    CHECK(!adminwin_request_on_admin_ap(ap, IP4(10, 0, 0, 5), ap, mask));
+    /* Peer is the AP itself, the network or the broadcast address. */
+    CHECK(!adminwin_request_on_admin_ap(ap, ap, ap, mask));
+    CHECK(!adminwin_request_on_admin_ap(ap, IP4(192, 168, 4, 0), ap, mask));
+    CHECK(!adminwin_request_on_admin_ap(ap, IP4(192, 168, 4, 255), ap, mask));
+    /* Loopback is not an AP client. */
+    CHECK(!adminwin_request_on_admin_ap(IP4(127, 0, 0, 1), IP4(127, 0, 0, 1), ap, mask));
+    /* AP not up (0.0.0.0) or a bad netmask: refused. */
+    CHECK(!adminwin_request_on_admin_ap(0U, IP4(192, 168, 4, 2), 0U, mask));
+    CHECK(!adminwin_request_on_admin_ap(ap, IP4(192, 168, 4, 2), ap, 0U));
+    CHECK(!adminwin_request_on_admin_ap(ap, IP4(192, 168, 4, 2), ap, IP4(255, 0, 255, 0)));
+    /* /30 subnet edge. */
+    const uint32_t m30 = IP4(255, 255, 255, 252);
+    CHECK(adminwin_request_on_admin_ap(IP4(10, 1, 1, 1), IP4(10, 1, 1, 2), IP4(10, 1, 1, 1), m30));
+    CHECK(!adminwin_request_on_admin_ap(IP4(10, 1, 1, 1), IP4(10, 1, 1, 3), IP4(10, 1, 1, 1), m30));
+}
+
+static void test_ipv4_mapped(void)
+{
+    uint8_t v6[16] = { 0 };
+    uint32_t ip = 0U;
+    v6[10] = 0xFFU; v6[11] = 0xFFU;
+    v6[12] = 192U; v6[13] = 168U; v6[14] = 4U; v6[15] = 2U;
+    CHECK(adminwin_ipv4_from_mapped(v6, &ip));
+    CHECK(ip == IP4(192, 168, 4, 2));
+    v6[0] = 0xFEU; v6[1] = 0x80U; /* link-local fe80::... */
+    CHECK(!adminwin_ipv4_from_mapped(v6, &ip));
+    v6[0] = 0U; v6[1] = 0U; v6[11] = 0U; /* ::0:a.b.c.d (deprecated compat) */
+    CHECK(!adminwin_ipv4_from_mapped(v6, &ip));
+    CHECK(!adminwin_ipv4_from_mapped(NULL, &ip));
+    CHECK(!adminwin_ipv4_from_mapped(v6, NULL));
+}
+
 int main(void)
 {
     test_cfg();
@@ -395,6 +457,9 @@ int main(void)
     test_led_levels();
     test_reason_str();
     test_secret_equal();
+    test_default_ssid();
+    test_request_on_admin_ap();
+    test_ipv4_mapped();
     if (g_fail != 0) {
         printf("test_admin_window: %d failure(s)\n", g_fail);
         return 1;

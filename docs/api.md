@@ -137,6 +137,11 @@ gives the code name.
 `CONNECTED`), `ap_on`, `mute_required` (true while open), LED pattern
 (`OFF`, `FAST` 5 Hz, `SLOW` 1 Hz), last close reason. Errors `E_PARAM`,
 `E_STATE`. `adminwin_secret_equal` is the constant-time token compare (X2).
+`adminwin_default_ssid(mac, out, cap)` builds `xover-admin-XXXX`;
+`adminwin_request_on_admin_ap(local, peer, ap_ip, ap_mask)` is true only for
+a request received on the AP address from an AP-subnet client (admin routes
+answer others like an unknown path); `adminwin_ipv4_from_mapped` unwraps
+`::ffff:a.b.c.d`.
 `adminwin_idf.h` (target): `adminwin_idf_start`, `adminwin_idf_mute_required`,
 `adminwin_idf_window_open`, and event posts `adminwin_idf_serial_arm`,
 `adminwin_idf_report_auth_fail`, `adminwin_idf_report_commit`.
@@ -227,15 +232,17 @@ apply / commit details.
 No HTTP or network path can modify the committed protection block outside an
 admin window (ADR 0014 P1, P3). The window is armed only by the admin button
 or the USB serial command, and while it is open the device serves its admin
-page only on a hidden-SSID access point (ADR 0021).
+page only to clients of its open, hidden-SSID access point; commits still need
+the upload token (ADR 0021).
 
 ## 5. Persistent storage
 
 - The committed protection block is a versioned two-slot NVS record
   (namespace `xover_prot`, keys `prot_a`/`prot_b`, ADR 0021), written only by
   a commit inside an admin window. Missing or corrupt means muted.
-- The admin AP SSID and WPA2 passphrase are per-device NVS secrets
-  (namespace `xover_adm`, keys `ap_ssid`/`ap_psk`); never logged, no defaults.
+- The admin AP is open and hidden; its SSID is `xover-admin-XXXX` from the
+  soft-AP MAC or the Kconfig `XOVER_ADMIN_AP_SSID` override (ADR 0021). The
+  upload token is a per-device NVS secret (X2, T43).
 - User configuration uses the existing A/B slot concept, with header,
   version, length, and CRC validation.
 - An inactive slot is not considered active merely because it was staged.

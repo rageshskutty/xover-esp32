@@ -2,10 +2,11 @@
  * ESP-IDF glue for the admin window (ADR 0014 P3, ADR 0021). Core 0 only.
  *
  * One task owns the state machine. Other tasks (Wi-Fi event loop, HTTP
- * server, USB serial console) only post events to its queue. The AP SSID
- * and passphrase are per-device secrets read from NVS when the window opens
- * (X2); they are never logged and are wiped from RAM after use.
- * Behaviour on hardware is UNVERIFIED.
+ * server, USB serial console) only post events to its queue. The admin AP is
+ * open (no Wi-Fi password) and hidden; the physical button and the timeouts
+ * are the gate, and every commit still needs the upload token (ADR 0021).
+ * The HTTP server answers only requests that arrive on the AP interface from
+ * an AP client. Behaviour on hardware is UNVERIFIED.
  */
 #include "adminwin_idf.h"
 
@@ -17,13 +18,14 @@
 #include "esp_event.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
+#include "esp_mac.h"
 #include "esp_netif.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
-#include "nvs.h"
+#include "lwip/sockets.h"
 #include "nvs_flash.h"
 #include "sdkconfig.h"
 
@@ -47,12 +49,7 @@
 #define TASK_CORE          0
 #define QUEUE_DEPTH        8U
 #define QUEUE_WAIT_MS      10U
-#define NVS_NAMESPACE      "xover_adm"   /* ADR 0021 */
-#define NVS_KEY_SSID       "ap_ssid"
-#define NVS_KEY_PSK        "ap_psk"
-#define SSID_MAX           32U           /* 802.11 SSID length */
-#define PSK_MIN            8U            /* WPA2 passphrase 8..63 */
-#define PSK_MAX            63U
+#define MAC_BYTES          6U
 #define AP_MAX_STATIONS    1U
 #define MS_PER_S           1000U
 
@@ -72,19 +69,12 @@ static atomic_bool s_window_open = false;
 static bool s_wifi_ready;
 static bool s_ap_running;
 static httpd_handle_t s_httpd;
+static esp_netif_t *s_ap_netif;
 static adminwin_led_t s_last_led = ADMINWIN_LED_OFF;
 
 static uint32_t now_ms(void)
 {
     return (uint32_t)((uint64_t)esp_timer_get_time() / 1000U);
-}
-
-static void wipe(void *p, size_t n)
-{
-    volatile uint8_t *v = p;
-    for (size_t i = 0U; i < n; i++) {
-        v[i] = 0U;
-    }
 }
 
 static esp_err_t post(evt_t e)
@@ -115,10 +105,55 @@ static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     }
 }
 
+/* IPv4 address (host order) of a socket address; IPv4-mapped IPv6 accepted. */
+static bool sockaddr_ipv4(const struct sockaddr_storage *ss, uint32_t *ip)
+{
+    if (ss->ss_family == AF_INET) {
+        const struct sockaddr_in *in = (const struct sockaddr_in *)ss;
+        *ip = lwip_ntohl(in->sin_addr.s_addr);
+        return true;
+    }
+#if LWIP_IPV6
+    if (ss->ss_family == AF_INET6) {
+        const struct sockaddr_in6 *in6 = (const struct sockaddr_in6 *)ss;
+        return adminwin_ipv4_from_mapped(in6->sin6_addr.s6_addr, ip);
+    }
+#endif
+    return false;
+}
+
+/* True only for a request from a client of the admin AP, received on the AP
+ * interface ("only devices in the same network", ADR 0021). */
+static bool request_from_admin_ap(httpd_req_t *req)
+{
+    esp_netif_ip_info_t info;
+    if (s_ap_netif == NULL || esp_netif_get_ip_info(s_ap_netif, &info) != ESP_OK) {
+        return false;
+    }
+    const int fd = httpd_req_to_sockfd(req);
+    struct sockaddr_storage peer;
+    struct sockaddr_storage local;
+    socklen_t peer_len = sizeof(peer);
+    socklen_t local_len = sizeof(local);
+    uint32_t peer_ip = 0U;
+    uint32_t local_ip = 0U;
+    if (fd < 0 || getpeername(fd, (struct sockaddr *)&peer, &peer_len) != 0 ||
+        getsockname(fd, (struct sockaddr *)&local, &local_len) != 0 ||
+        !sockaddr_ipv4(&peer, &peer_ip) || !sockaddr_ipv4(&local, &local_ip)) {
+        return false;
+    }
+    return adminwin_request_on_admin_ap(local_ip, peer_ip, lwip_ntohl(info.ip.addr),
+                                        lwip_ntohl(info.netmask.addr));
+}
+
 /* Placeholder status page. The admin upload page and routes are CTRL-API and
- * WEB-UI; until then the window serves only this text. */
+ * WEB-UI; until then the window serves only this text. A request from any
+ * other interface gets the same answer as an unknown path. */
 static esp_err_t status_get(httpd_req_t *req)
 {
+    if (!request_from_admin_ap(req)) {
+        return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, NULL);
+    }
     static const char body[] =
         "<!doctype html><title>xover admin</title>"
         "<p>Admin window open. Outputs are muted.</p>"
@@ -144,7 +179,8 @@ static esp_err_t wifi_prepare(void)
     if (rc != ESP_OK && rc != ESP_ERR_INVALID_STATE) {
         return rc;
     }
-    if (esp_netif_create_default_wifi_ap() == NULL) {
+    s_ap_netif = esp_netif_create_default_wifi_ap();
+    if (s_ap_netif == NULL) {
         return ESP_FAIL;
     }
     const wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
@@ -154,7 +190,7 @@ static esp_err_t wifi_prepare(void)
     }
     rc = esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL);
     if (rc == ESP_OK) {
-        rc = esp_wifi_set_storage(WIFI_STORAGE_RAM); /* never persist the AP secret by the driver */
+        rc = esp_wifi_set_storage(WIFI_STORAGE_RAM); /* the AP config is rebuilt per window */
     }
     if (rc == ESP_OK) {
         rc = esp_wifi_set_mode(WIFI_MODE_AP);
@@ -163,36 +199,31 @@ static esp_err_t wifi_prepare(void)
     return rc;
 }
 
-/* Reads SSID and passphrase from NVS into cfg. No value is logged. */
-static esp_err_t load_ap_secret(wifi_config_t *cfg)
+/* SSID: Kconfig override, else "xover-admin-XXXX" from the soft-AP MAC.
+ * Not a secret: it is logged so the admin can find the hidden network. */
+static esp_err_t ap_ssid(wifi_config_t *cfg)
 {
-    nvs_handle_t h;
-    esp_err_t rc = nvs_open(NVS_NAMESPACE, NVS_READONLY, &h);
-    if (rc != ESP_OK) {
-        return rc;
+    const char *override = CONFIG_XOVER_ADMIN_AP_SSID;
+    char derived[ADMINWIN_SSID_DEFAULT_BUF];
+    const char *ssid = override;
+    size_t len = strlen(override);
+    if (len == 0U) {
+        uint8_t mac[MAC_BYTES];
+        const esp_err_t rc = esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
+        if (rc != ESP_OK) {
+            return rc;
+        }
+        len = adminwin_default_ssid(mac, derived, sizeof(derived));
+        ssid = derived;
     }
-    char ssid[SSID_MAX + 1U];
-    char psk[PSK_MAX + 1U];
-    size_t ssid_len = sizeof(ssid);
-    size_t psk_len = sizeof(psk);
-    rc = nvs_get_str(h, NVS_KEY_SSID, ssid, &ssid_len);
-    if (rc == ESP_OK) {
-        rc = nvs_get_str(h, NVS_KEY_PSK, psk, &psk_len);
+    if (len == 0U || len > ADMINWIN_SSID_MAX) {
+        return ESP_ERR_INVALID_SIZE;
     }
-    nvs_close(h);
-    /* nvs_get_str lengths include the terminating NUL. */
-    if (rc == ESP_OK && (ssid_len < 2U || ssid_len > SSID_MAX + 1U ||
-                         psk_len < PSK_MIN + 1U || psk_len > PSK_MAX + 1U)) {
-        rc = ESP_ERR_INVALID_SIZE;
-    }
-    if (rc == ESP_OK) {
-        memcpy(cfg->ap.ssid, ssid, ssid_len - 1U);
-        cfg->ap.ssid_len = (uint8_t)(ssid_len - 1U);
-        memcpy(cfg->ap.password, psk, psk_len - 1U);
-    }
-    wipe(ssid, sizeof(ssid));
-    wipe(psk, sizeof(psk));
-    return rc;
+    memcpy(cfg->ap.ssid, ssid, len);
+    cfg->ap.ssid_len = (uint8_t)len;
+    ESP_LOGI(TAG, "admin AP (hidden, open): SSID \"%.*s\", channel %d", (int)len, ssid,
+             CONFIG_XOVER_ADMIN_AP_CHANNEL);
+    return ESP_OK;
 }
 
 static esp_err_t ap_start(void)
@@ -203,15 +234,14 @@ static esp_err_t ap_start(void)
     }
     wifi_config_t cfg;
     memset(&cfg, 0, sizeof(cfg));
-    rc = load_ap_secret(&cfg);
+    rc = ap_ssid(&cfg);
     if (rc == ESP_OK) {
         cfg.ap.channel = (uint8_t)CONFIG_XOVER_ADMIN_AP_CHANNEL;
-        cfg.ap.authmode = WIFI_AUTH_WPA2_PSK;
+        cfg.ap.authmode = WIFI_AUTH_OPEN; /* maintainer decision 2026-12-03, ADR 0021 */
         cfg.ap.ssid_hidden = 1U;
         cfg.ap.max_connection = (uint8_t)AP_MAX_STATIONS;
         rc = esp_wifi_set_config(WIFI_IF_AP, &cfg);
     }
-    wipe(&cfg, sizeof(cfg));
     if (rc == ESP_OK) {
         rc = esp_wifi_start();
     }
@@ -348,10 +378,11 @@ esp_err_t adminwin_idf_start(void)
     if (s_queue != NULL) {
         return ESP_ERR_INVALID_STATE;
     }
-    /* NVS holds the protection record: never erase it here, fail closed instead. */
+    /* NVS holds the protection record and Wi-Fi calibration: never erase it
+     * here; a failed init makes the AP start fail, which closes the window. */
     esp_err_t rc = nvs_flash_init();
     if (rc != ESP_OK) {
-        ESP_LOGE(TAG, "nvs_flash_init: %s; admin AP will not start", esp_err_to_name(rc));
+        ESP_LOGE(TAG, "nvs_flash_init: %s", esp_err_to_name(rc));
     }
     const gpio_config_t btn = {
         .pin_bit_mask = 1ULL << XOVER_PIN_ADMIN_BUTTON,
