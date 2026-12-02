@@ -55,12 +55,15 @@ endif()
 add_library(dspchain STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/dspchain_build.c
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/dspchain_design.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/dspchain_rt.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/dspengine_rt.c
 )
 target_include_directories(dspchain PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/include
 )
 target_include_directories(dspchain PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspblocks/internal
 )
 target_link_libraries(dspchain PUBLIC dspblocks)
 
@@ -240,3 +243,20 @@ if(NOT MSVC)
 endif()
 add_test(NAME test_dspchain_design COMMAND test_dspchain_design)
 
+
+add_executable(test_dspchain_proc tests/test_dspchain_proc.c)
+target_link_libraries(test_dspchain_proc PRIVATE dspchain)
+if(NOT MSVC)
+    target_link_libraries(test_dspchain_proc PRIVATE m)
+endif()
+add_test(NAME test_dspchain_proc COMMAND test_dspchain_proc)
+
+add_executable(test_dspengine tests/test_dspengine.c)
+target_include_directories(test_dspengine PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspblocks/internal
+)
+target_link_libraries(test_dspengine PRIVATE dspchain)
+if(NOT MSVC)
+    target_link_libraries(test_dspengine PRIVATE m)
+endif()
+add_test(NAME test_dspengine COMMAND test_dspengine)
