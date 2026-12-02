@@ -323,3 +323,21 @@ if(NOT MSVC)
     target_link_libraries(test_dspprot PRIVATE m)
 endif()
 add_test(NAME test_dspprot COMMAND test_dspprot)
+
+# PROT-DSP: device JSON protection block to dspprot_cfg_t (ADR 0021).
+add_library(dspprot_cfg STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/dspprot_cfg.c
+)
+target_link_libraries(dspprot_cfg PUBLIC dspprot dspchain_cfg cjson)
+target_include_directories(dspprot_cfg PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/include
+)
+add_executable(test_dspprot_cfg tests/test_dspprot_cfg.c)
+target_compile_definitions(test_dspprot_cfg PRIVATE
+    CONFIGS_DIR="${CMAKE_CURRENT_LIST_DIR}/../configs"
+)
+target_link_libraries(test_dspprot_cfg PRIVATE dspprot_cfg)
+if(NOT MSVC)
+    target_link_libraries(test_dspprot_cfg PRIVATE m)
+endif()
+add_test(NAME test_dspprot_cfg COMMAND test_dspprot_cfg)

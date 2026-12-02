@@ -112,9 +112,22 @@ Engine (`dspengine_t`, one instance for all six slots):
 
 The builder must append mandatory protection stages and system-owned output
 stages. User JSON cannot remove, reorder, or bypass them. See ADRs 0012,
-0013 and 0019. The limiter and detectors are section 2.2a (ADR 0021).
+0013 and 0019. The limiter and detectors are section 2.2b (ADR 0021).
 
-### 2.2a dspprot (ADR 0021)
+### 2.2a dspchain_cfg (ADR 0020)
+
+`dspchain_cfg.h`: `dspchain_cfg_parse(json, len, &cfg)` turns a configuration
+body into `dspchain_cfg_t` (core 0, pinned cJSON). Accepts exactly what
+`configs/schema.json` plus the chain rules of `tools/check.py` accept; adds
+the hardware bound of 6 outputs on slots 0..5. Codes: `E_PARAM` (NULL),
+`E_SCHEMA` (size above 32768, depth above 8, bad JSON, trailing data,
+duplicate key, schema or chain-semantic violation), `E_RESOURCE` (more than 96
+biquads over pre, output and weighting filters; more outputs or slots than
+the DACs). On failure the output struct is zeroed. Protection and links are
+schema-checked only; their semantics are PROT-STATIC. `dspchain_cfg_err_str`
+gives the code name.
+
+### 2.2b dspprot (ADR 0021)
 
 Component `firmware/components/dspprot`, public header `dspprot.h`, no
 ESP-IDF includes. Implements ADR 0014 section 3 from abstract designer
@@ -131,6 +144,12 @@ Core 0:
   ranges, thermal tau strictly increasing), `E_UNSTABLE`, `E_NOMEM`.
 - `dspprot_slot_mask(p)`, `dspprot_ceilings(p, ceil[6])` (for
   `dspengine_set_protect`), `dspprot_reset(p)` (engine MUTED or FAULT only).
+- `dspprot_cfg_from_json(json, len, &cfg)` (`dspprot_cfg.h`): runs
+  `dspchain_cfg_parse`, then joins protection records to outputs by id (slot)
+  and link ids to slots. `E_SCHEMA`/`E_RESOURCE` from the chain parser,
+  `E_UNPROVISIONED` without a protection block (outputs stay muted),
+  `E_PROTECT` for the check.py protection and link rules; the peak-gain cap
+  is PROT-STATIC.
 
 RT:
 - `dspprot_process(ctx, buf[6], slot_mask, n_frames)` is the
@@ -138,19 +157,6 @@ RT:
   and moving average, release, link-group minimum, 576-sample delay, clamp to
   the ceiling. Other slots are not touched; 0 or more than 64 frames zero the
   covered buffers.
-
-### 2.2a dspchain_cfg (ADR 0020)
-
-`dspchain_cfg.h`: `dspchain_cfg_parse(json, len, &cfg)` turns a configuration
-body into `dspchain_cfg_t` (core 0, pinned cJSON). Accepts exactly what
-`configs/schema.json` plus the chain rules of `tools/check.py` accept; adds
-the hardware bound of 6 outputs on slots 0..5. Codes: `E_PARAM` (NULL),
-`E_SCHEMA` (size above 32768, depth above 8, bad JSON, trailing data,
-duplicate key, schema or chain-semantic violation), `E_RESOURCE` (more than 96
-biquads over pre, output and weighting filters; more outputs or slots than
-the DACs). On failure the output struct is zeroed. Protection and links are
-schema-checked only; their semantics are PROT-STATIC. `dspchain_cfg_err_str`
-gives the code name.
 
 ### 2.3 audiosrc
 
