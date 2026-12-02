@@ -194,6 +194,9 @@ target_include_directories(pcm5122_ctl PUBLIC
 target_link_libraries(pcm5122_ctl PUBLIC pcm5122_regs)
 
 add_executable(test_pcm5122_ctl tests/test_pcm5122_ctl.c)
+target_include_directories(test_pcm5122_ctl PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/main
+)
 target_link_libraries(test_pcm5122_ctl PRIVATE pcm5122_ctl)
 add_test(NAME test_pcm5122_ctl COMMAND test_pcm5122_ctl)
 

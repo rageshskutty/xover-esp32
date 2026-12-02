@@ -1,8 +1,13 @@
+#include "board_config.h"
 #include "pcm5122_ctl.h"
 
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+/* Expected BCK per frame derived from the lane constants in board_config.h (ADR 0018). */
+#define LANE0_BCK ((uint16_t)(XOVER_TDM_SLOT_BITS * XOVER_TDM_SLOTS_PER_FRAME))
+#define LANE1_BCK ((uint16_t)(XOVER_I2S1_SLOT_BITS * XOVER_I2S1_SLOTS_PER_FRAME))
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); return 1; } } while (0)
 
@@ -44,9 +49,9 @@ static void reset(mock_t *m)
 
 static void running(mock_t *m)
 {
-    m->regs[0x5B] = 0x36U; /* DTFS = 3 (32-48 kHz), DTSR = 6 (SCK = 256 fS) */
-    m->regs[0x5C] = 0x01U; /* DTBR[8] */
-    m->regs[0x5D] = 0x00U; /* DTBR[7:0]: BCK ratio 256 */
+    m->regs[0x5B] = 0x37U; /* DTFS = 3 (32-48 kHz), DTSR = 7 (SCK = 384 fS, ADR 0015) */
+    m->regs[0x5C] = 0x00U; /* DTBR[8] */
+    m->regs[0x5D] = 0x80U; /* DTBR[7:0]: BCK ratio 128 (lane 0) */
     m->regs[0x5F] = 0x00U;
     m->regs[0x76] = 0x85U; /* BOTM = 1, PSTM = 5 (run) */
     m->regs[0x72] = 0x03U; /* MTST = 11: XSMT at or above 0.7 VDD */
@@ -94,9 +99,29 @@ int main(void)
     CHECK(m.n_rd == 6U && m.n_wr == 0U);
     CHECK(m.rd_reg[0] == 0x5BU && m.rd_reg[1] == 0x5CU && m.rd_reg[2] == 0x5DU);
     CHECK(m.rd_reg[3] == 0x5FU && m.rd_reg[4] == 0x76U && m.rd_reg[5] == 0x72U);
-    CHECK(st.fs_class == 3U && st.sck_ratio_code == 6U && st.bck_per_frame == 256U);
+    CHECK(st.fs_class == 3U && st.sck_ratio_code == 7U && st.bck_per_frame == 128U);
     CHECK(st.clock_error == 0U && st.power_state == 5U && st.xsmt_level == 3U);
-    CHECK(pcm5122_status_is_running_48k_tdm(&st) == 1);
+    CHECK(pcm5122_status_is_running_48k_tdm(&st, LANE0_BCK) == 1);
+
+    /* Lane expectations come from board_config.h: lane 0 = 128 BCK, lane 1 = 64 BCK. */
+    CHECK(LANE0_BCK == 128U && LANE1_BCK == 64U);
+    {
+        /* (bck_per_frame, sck_ratio_code, expected BCK, running) - exact T29c cases. */
+        static const struct { uint16_t bck; uint8_t code; uint16_t lane_bck; int run; } cases[] = {
+            {128U, 7U, LANE0_BCK, 1}, /* lane 0 running */
+            {256U, 6U, LANE0_BCK, 0}, /* the old 8-slot / 256 fS values */
+            {128U, 6U, LANE0_BCK, 0},
+            {256U, 7U, LANE0_BCK, 0},
+            {64U,  7U, LANE1_BCK, 1}, /* lane 1 running */
+            {128U, 7U, LANE1_BCK, 0},
+        };
+        for (size_t i = 0U; i < sizeof cases / sizeof cases[0]; i++) {
+            pcm5122_status_t c = st;
+            c.bck_per_frame = cases[i].bck;
+            c.sck_ratio_code = cases[i].code;
+            CHECK(pcm5122_status_is_running_48k_tdm(&c, cases[i].lane_bck) == cases[i].run);
+        }
+    }
 
     /* Field masks: reserved bits do not leak in. */
     reset(&m);
@@ -129,12 +154,12 @@ int main(void)
     CHECK(pcm5122_ctl_read_status(&bus, 0x4CU, &st) == 0);
     {
         pcm5122_status_t bad;
-        bad = st; bad.fs_class = 4U;        CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
-        bad = st; bad.sck_ratio_code = 5U;  CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
-        bad = st; bad.bck_per_frame = 128U; CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
-        bad = st; bad.clock_error = 1U;     CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
-        bad = st; bad.power_state = 4U;     CHECK(pcm5122_status_is_running_48k_tdm(&bad) == 0);
-        CHECK(pcm5122_status_is_running_48k_tdm(NULL) == 0);
+        bad = st; bad.fs_class = 4U;        CHECK(pcm5122_status_is_running_48k_tdm(&bad, LANE0_BCK) == 0);
+        bad = st; bad.sck_ratio_code = 5U;  CHECK(pcm5122_status_is_running_48k_tdm(&bad, LANE0_BCK) == 0);
+        bad = st; bad.bck_per_frame = 256U; CHECK(pcm5122_status_is_running_48k_tdm(&bad, LANE0_BCK) == 0);
+        bad = st; bad.clock_error = 1U;     CHECK(pcm5122_status_is_running_48k_tdm(&bad, LANE0_BCK) == 0);
+        bad = st; bad.power_state = 4U;     CHECK(pcm5122_status_is_running_48k_tdm(&bad, LANE0_BCK) == 0);
+        CHECK(pcm5122_status_is_running_48k_tdm(NULL, LANE0_BCK) == 0);
     }
 
     /* A failed read returns -1 and leaves the output untouched. */

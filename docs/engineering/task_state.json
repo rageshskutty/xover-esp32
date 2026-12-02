@@ -159,7 +159,7 @@
     {
       "id": "T29c",
       "title": "PCM5122 running check derives expected values per lane",
-      "state": "blocked",
+      "state": "merged",
       "inferred": false,
       "tests": []
     },
