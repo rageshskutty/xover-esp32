@@ -307,10 +307,14 @@
     },
     {
       "id": "PROT-STORE",
-      "title": "Protected-block storage and provisioning (T07b, human-blocked)",
-      "state": "blocked",
-      "inferred": true,
-      "tests": []
+      "title": "Protected-block record, P1 lock and admin window (T07b, ADR 0021)",
+      "state": "review",
+      "inferred": false,
+      "tests": [
+        "test_admin_window",
+        "test_prot_store",
+        "test_prot_lock"
+      ]
     },
     {
       "id": "CFG-LIFECYCLE",

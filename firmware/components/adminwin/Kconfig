@@ -1,0 +1,22 @@
+menu "xover admin window (ADR 0021)"
+
+    config XOVER_ADMIN_CONNECT_TIMEOUT_S
+        int "Admin AP connect timeout (s)"
+        range 10 300
+        default 120
+        help
+            After the admin window opens, an admin station must associate
+            with the hidden admin access point within this time, otherwise
+            the AP is torn down and the window closes. Default 120 s pending
+            maintainer confirmation (docs/questions.md Q17). Must not exceed
+            the 300 s window of ADR 0014 P3.
+
+    config XOVER_ADMIN_AP_CHANNEL
+        int "Admin AP Wi-Fi channel"
+        range 1 13
+        default 1
+        help
+            2.4 GHz channel of the admin access point. Pending maintainer
+            confirmation (docs/questions.md Q17).
+
+endmenu

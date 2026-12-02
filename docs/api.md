@@ -22,6 +22,7 @@ The following semantic categories remain relevant to the new chain loader:
 | E_VAR_UNDEFINED | undefined variable, if retained by the final schema |
 | E_LIMIT | requested value outside declared operating limits |
 | E_PROTECT | static response or protected-block violation |
+| E_PROTECT_LOCKED | network upload outside an admin window whose protection block differs from the committed record, or no record (ADR 0014 P1) |
 | E_RESOURCE | too many stages, sections, or required bytes |
 | E_UNSUPPORTED | valid but unsupported stage or protected driver model |
 | E_AUTH | missing or wrong write token |
@@ -127,6 +128,30 @@ the DACs). On failure the output struct is zeroed. Protection and links are
 schema-checked only; their semantics are PROT-STATIC. `dspchain_cfg_err_str`
 gives the code name.
 
+### 2.2b adminwin and protstore (ADR 0021)
+
+`admin_window.h` (pure, host-tested): admin window state machine. Inputs:
+`adminwin_button(pressed, t)`, `adminwin_boot_finished`, `adminwin_serial_arm`,
+`adminwin_station(associated)`, `adminwin_ap_failed`, `adminwin_auth_fail`,
+`adminwin_commit`, `adminwin_tick`. Outputs: state (`CLOSED`, `WAIT_STATION`,
+`CONNECTED`), `ap_on`, `mute_required` (true while open), LED pattern
+(`OFF`, `FAST` 5 Hz, `SLOW` 1 Hz), last close reason. Errors `E_PARAM`,
+`E_STATE`. `adminwin_secret_equal` is the constant-time token compare (X2).
+`adminwin_idf.h` (target): `adminwin_idf_start`, `adminwin_idf_mute_required`,
+`adminwin_idf_window_open`, and event posts `adminwin_idf_serial_arm`,
+`adminwin_idf_report_auth_fail`, `adminwin_idf_report_commit`.
+
+`prot_block.h`: `prot_block_from_json(json, len, &blk)` extracts the
+protection block of a document that passed `dspchain_cfg_parse`
+(`E_ABSENT`, `E_SCHEMA`); `prot_block_check_locked(committed, candidate)`
+is ADR 0014 P1, exact equality per output id, `E_PROTECT_LOCKED` on any
+difference or a NULL committed block. `prot_store.h`: two-slot NVS record
+with header, schema version, sequence and CRC-32; `prot_store_load` gives
+`E_NONE` for missing, corrupt or ambiguous records (stay muted);
+`prot_store_save` writes the inactive slot, reads it back (`E_IO`,
+`E_VERIFY` leave the old record active). `prot_store_nvs.h` is the NVS backend.
+No function logs protection values or secrets.
+
 ### 2.3 audiosrc
 
 The existing component boundary is retained. Its exact implementation and
@@ -199,13 +224,18 @@ proposed 250 ms acknowledgement timeout is provisional and requires human
 approval. See ADR 0011 for the transaction ordering and unresolved preview /
 apply / commit details.
 
-No HTTP or network path can modify protected data or provisioned limit curves.
+No HTTP or network path can modify the committed protection block outside an
+admin window (ADR 0014 P1, P3). The window is armed only by the admin button
+or the USB serial command, and while it is open the device serves its admin
+page only on a hidden-SSID access point (ADR 0021).
 
 ## 5. Persistent storage
 
-- The `drv`, `amp`, and `supply` protected block is stored separately
-  from ordinary user configuration and is writable only through the
-  owner-controlled provisioning process.
+- The committed protection block is a versioned two-slot NVS record
+  (namespace `xover_prot`, keys `prot_a`/`prot_b`, ADR 0021), written only by
+  a commit inside an admin window. Missing or corrupt means muted.
+- The admin AP SSID and WPA2 passphrase are per-device NVS secrets
+  (namespace `xover_adm`, keys `ap_ssid`/`ap_psk`); never logged, no defaults.
 - User configuration uses the existing A/B slot concept, with header,
   version, length, and CRC validation.
 - An inactive slot is not considered active merely because it was staged.
@@ -228,6 +258,7 @@ the selected module.
   remains separate from the chain architecture.
 - ADR 0019: dspchain runtime contract (proposed).
 - ADR 0020: dspchain configuration parser.
+- ADR 0021: admin window access point, LED patterns and the protected-block record.
 
 On conflict between this document, an ADR, source headers, or a task bundle,
 stop and escalate. No implementation task may infer a missing signature or
