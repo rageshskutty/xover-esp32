@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "basis_commit": "4129d9d71497e869c697c294807112ab8b1085b8",
   "note": "Task ids for tests were inferred from docs/PLAN.md and docs/engineering/03_task_catalog.md; the maintainer must confirm entries marked inferred=true.",
   "tasks": [
@@ -36,7 +36,16 @@
     {"id": "T40", "title": "Lane-offset diagnostic in product firmware (MCPWM WS capture, Wi-Fi and web UI active)", "state": "blocked", "inferred": false, "tests": []},
     {"id": "T41", "title": "Two-ring block feeder: one block callback fills both lane rings", "state": "blocked", "inferred": false, "tests": []},
     {"id": "T42", "title": "PCM1808 aux input on I2S1 RX (lane 1 as 2 x 32-bit I2S, slave ADC)", "state": "blocked", "inferred": false, "tests": []},
-    {"id": "T43", "title": "USB serial provisioning of Wi-Fi credentials", "state": "blocked", "inferred": false, "tests": []}
+    {"id": "T43", "title": "USB serial provisioning of Wi-Fi credentials", "state": "blocked", "inferred": false, "tests": []},
+    {"id": "STATE-SYNC", "title": "Reconcile task_state.json with main (T27, T29a, T29b, WAVDEC)", "state": "open", "inferred": true, "tests": []},
+    {"id": "CHAIN-RT", "title": "dspchain component: filter expansion, builder, RT processor, engine (ADR 0019)", "state": "blocked", "inferred": true, "tests": []},
+    {"id": "CFG-PARSE", "title": "JSON to dspchain_cfg_t parser matching schema.json and check.py chain rules", "state": "blocked", "inferred": true, "tests": []},
+    {"id": "PROT-STATIC", "title": "Static response and peak-gain protection check in C (stub, STEP4)", "state": "blocked", "inferred": true, "tests": []},
+    {"id": "PROT-DSP", "title": "Protection detectors, thermal stages, limiter, link-min (stub, STEP4)", "state": "blocked", "inferred": true, "tests": []},
+    {"id": "PROT-STORE", "title": "Protected-block storage and provisioning (T07b, human-blocked)", "state": "blocked", "inferred": true, "tests": []},
+    {"id": "CFG-LIFECYCLE", "title": "Configuration transaction, persistence and activation (stub)", "state": "blocked", "inferred": true, "tests": []},
+    {"id": "CTRL-API", "title": "HTTP control plane reissue of T10-T15 (stub)", "state": "blocked", "inferred": true, "tests": []},
+    {"id": "WEB-UI", "title": "Web UI front end on xoweb (stub)", "state": "blocked", "inferred": true, "tests": []}
   ],
   "deferred_tests": [
     {"path": "host/tests/test_app_state_machine.c", "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."},
@@ -47,6 +56,6 @@
   "blocked": [
     {"id": "STEP4", "reason": "PRESTEP4-4 numerical-contract approval, target memory/interface freeze, protected-block provisioning evidence, human safety/CODEOWNERS review (ADR 0014)."},
     {"id": "ADR0015", "reason": "Proposed. Its I2S1-slave part is replaced by ADR 0018, accepted 2026-12-01. The ESP32-S3 TRM v1.8 check (frame limit, BCK divider, I2S1 slave clock, shared pads) stays recorded in ADR 0015 and is SOURCE-VERIFIED only."},
-    {"id": "GATE-ADR", "reason": "ADR 0018 was accepted by the maintainer on 2026-12-01 (D-LANE1 = L1-B, skew budget 100 us). ADR 0015, 0016 and 0017 are still Proposed; maintainer accept or reject. Blocks the Step 4 unblock."}
+    {"id": "GATE-ADR", "reason": "ADR 0018 was accepted by the maintainer on 2026-12-01 (D-LANE1 = L1-B, skew budget 100 us). ADR 0015, 0016 and 0017 are still Proposed; maintainer accept or reject. Blocks the Step 4 unblock. ADR 0019 (dspchain runtime contract) is Proposed; maintainer answers its questions Q1 to Q5 before CHAIN-RT starts."}
   ]
 }
