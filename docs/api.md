@@ -112,7 +112,32 @@ Engine (`dspengine_t`, one instance for all six slots):
 
 The builder must append mandatory protection stages and system-owned output
 stages. User JSON cannot remove, reorder, or bypass them. See ADRs 0012,
-0013 and 0019. The limiter and detectors are not part of this contract.
+0013 and 0019. The limiter and detectors are section 2.2a (ADR 0021).
+
+### 2.2a dspprot (ADR 0021)
+
+Component `firmware/components/dspprot`, public header `dspprot.h`, no
+ESP-IDF includes. Implements ADR 0014 section 3 from abstract designer
+parameters only (guide: `docs/protection-parameters.md`). Constants:
+`XOVER_LIMITER_LOOKAHEAD_SAMPLES` 576, `XOVER_LIMITER_ATTACK_SAMPLES` 96,
+minimum hold L - A + 1 = 481 samples.
+
+Core 0:
+- `dspprot_size(cfg, &bytes)`, `dspprot_size_max()`, `dspprot_build(cfg,
+  arena, bytes, &p, &used)`: `dspprot_cfg_t` holds per slot the weighting
+  filters (`dspchain_filter_t`, at most 4), peak threshold, hold, 1-2 thermal
+  stages, release, ceiling, plus up to 4 link groups of slots. All-or-nothing,
+  8-byte aligned caller arena; `E_PARAM` structure, `E_RANGE` numbers (schema
+  ranges, thermal tau strictly increasing), `E_UNSTABLE`, `E_NOMEM`.
+- `dspprot_slot_mask(p)`, `dspprot_ceilings(p, ceil[6])` (for
+  `dspengine_set_protect`), `dspprot_reset(p)` (engine MUTED or FAULT only).
+
+RT:
+- `dspprot_process(ctx, buf[6], slot_mask, n_frames)` is the
+  `dspengine_protect_fn`: weighted peak with hold, RMS stages, attack minimum
+  and moving average, release, link-group minimum, 576-sample delay, clamp to
+  the ceiling. Other slots are not touched; 0 or more than 64 frames zero the
+  covered buffers.
 
 ### 2.2a dspchain_cfg (ADR 0020)
 
@@ -228,6 +253,7 @@ the selected module.
   remains separate from the chain architecture.
 - ADR 0019: dspchain runtime contract (proposed).
 - ADR 0020: dspchain configuration parser.
+- ADR 0021: dspprot protection DSP (proposed).
 
 On conflict between this document, an ADR, source headers, or a task bundle,
 stop and escalate. No implementation task may infer a missing signature or
