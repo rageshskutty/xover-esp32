@@ -180,7 +180,7 @@
     {
       "id": "T33",
       "title": "Hardware docs re-baseline for ADR 0018",
-      "state": "blocked",
+      "state": "review",
       "inferred": false,
       "tests": []
     },

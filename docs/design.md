@@ -12,17 +12,21 @@ and protection boundary.
 | Sample rate | 48 kHz | v1 product requirement |
 | Initial system | 2.1, stereo input, six output channels | product requirement |
 | Future layout | 5.1 and other multichannel layouts | architecture requirement |
-| TDM frame | 8 slots x 32 bit | design choice; VERIFY hardware |
-| BCLK | 48000 x 8 x 32 = 12.288 MHz | arithmetic, conditional on TDM format |
-| MCLK | 256 x fs = 12.288 MHz | design choice; VERIFY PCM5122 clocking |
+| I2S output | two I2S masters: lane 0 = I2S0 (DAC0, DAC1), lane 1 = I2S1 (DAC2) | ADR 0018 (Accepted); UNVERIFIED on hardware |
+| Lane 0 frame | TDM, 4 slots x 32 bit = 128 BCK; BCLK 48000 x 128 = 6.144 MHz | `board_config.h`, ADR 0018; UNVERIFIED on hardware |
+| Lane 1 frame | plain I2S, 2 slots x 32 bit = 64 BCK; BCLK 48000 x 64 = 3.072 MHz | `board_config.h`, ADR 0018 (D-LANE1 = L1-B); UNVERIFIED on hardware |
+| MCLK | 384 x fs = 18.432 MHz on both lanes | ADR 0018 decision 3; PCM5122 384 fS per ADR 0015 "Datasheet check"; UNVERIFIED on hardware |
+| Lane start skew | constant offset, budget 100 us | ADR 0018 decision 6; measured in product firmware by T40 |
 | DSP block | 64 frames = 1.333 ms | provisional design choice |
 | DSP core | core 1; control/network work on core 0 | design choice |
 | FPU | single precision in hardware; double is software | ESP32-S3 platform property |
 | Audio source | ESP32-audioI2S hook candidate | dependency/version/license VERIFY |
 
 The six initial outputs are left woofer, left tweeter, right woofer, right
-tweeter, sub A, and sub B. Exact physical slot assignment remains a hardware
-bring-up item.
+tweeter, sub A, and sub B. Four of them go to the lane 0 slots (DAC0, DAC1)
+and two to lane 1 (DAC2). Channels that share a crossover above about 300 Hz,
+and any stereo pair, stay on one lane (ADR 0018 decision 2). Exact physical slot
+assignment remains a hardware bring-up item.
 
 ## 2. Signal path and chain execution
 
@@ -37,7 +41,7 @@ Input L/R
   -> global supply power budget
   -> final clamp
   -> system ramp / mute
-  -> TDM output
+  -> I2S output (lane 0 TDM, lane 1 plain I2S; ADR 0018)
 ```
 
 There is no user-authored DAG, edge list, topological sort, or general-purpose
@@ -257,7 +261,8 @@ full-block service, and deadline margin must be reported separately.
 - PCM5122 serial audio port TDM/DSP mode and data offset register must be
   verified from the exact board and datasheet before use.
 - Three DACs need distinct I2C addresses or an approved I2C mux; verify straps.
-- MCLK source and clock configuration must be verified.
+- MCLK source and clock configuration must be verified (proposed: 384 x fS
+  from each I2S master, ADR 0018; `docs/hw-pinmap.md` section 4).
 - Exact ESP32-S3 module, flash/PSRAM, GPIO map, DAC slot mapping, amplifier
   mute behavior, and power-supply limits are human-owned.
 - Startup keeps DAC soft-mute and amplifier mute asserted, starts I2S with

@@ -6,7 +6,7 @@ close GATE-DOUT2. The maintainer closes the gate by approving GPIO15 below in
 review, or by naming another pin; a later task PR then edits the CODEOWNERS
 files.
 
-> **Update 2026-12-01:** ADR 0018 (Proposed) replaces the shared BCLK and WS idea in this note. If it is accepted, lane 1 runs from its own pins and, under decision D-LANE1 = L1-B, a PCM1808 aux ADC becomes a slave of lane 1 at 64 BCK on `GPIO16` (data) with no BCK or LRCK pins of its own. The tables below are not yet updated; T33 does that. Nothing here is accepted.
+> **Update 2026-12-03 (T33):** ADR 0018 was accepted on 2026-12-01 with D-LANE1 = L1-B, and GATE-DOUT2 is closed. Lane 1 is an I2S1 master on its own pins (MCLK1 GPIO13, BCLK1 GPIO11, WS1 GPIO12, DOUT2 GPIO15), and the PCM1808 aux ADC is a slave of lane 1 at 64 BCK with only its data on `GPIO16`. GPIO17 and GPIO18 are released. Sections 2 and 3 below are updated to that. Sections 4 (ADC as master), 4a and 7 are kept as HISTORICAL analysis of the ADR 0015 plan; each is marked. The pins are in `firmware/main/board_config.h`; nothing here is HW-VERIFIED.
 
 Sources: photo of the bring-up board (seller photo, ESP32-S3-WROOM-1 N16R8,
 two USB-C ports), supplied 2026-11-28 (PHOTO-OBSERVED); ESP32-S3-WROOM-1
@@ -31,7 +31,9 @@ GPIO26 to 32 (flash) are not on the header at all.
 | GPIO | Status | Reason |
 |---|---|---|
 | 0 | in use | admin button (BOOT); strapping |
-| 4, 5, 6, 7 | in use | I2S MCLK, BCLK, WS, DOUT (lane 0) |
+| 4, 5, 6, 7 | in use | I2S0 MCLK, BCLK, WS, DOUT (lane 0) |
+| 11, 12, 13, 15 | in use | I2S1 BCLK1, WS1, MCLK1, DOUT2 (lane 1, ADR 0018) |
+| 16 | in use | PCM1808 data into I2S1 RX (ADR 0018, T42) |
 | 8, 9 | in use | I2C SDA, SCL |
 | 10 | in use | DAC mute |
 | 21 | in use | admin LED |
@@ -41,42 +43,39 @@ GPIO26 to 32 (flash) are not on the header at all.
 | 43, 44 | excluded | UART0 console (TXD0, RXD0, Figure 9-1 JP1) |
 | 38, 48 | excluded | possible RGB LED data; the board does not label it |
 | 39, 40, 41, 42 | excluded for now | default JTAG pins (Figure 9-1 JP2: TCK, TDO, TDI, TMS) |
-| 1, 2, 11, 12, 13, 14, 15, 16, 17, 18, 47 | free | plain GPIO |
+| 1, 2, 14, 17, 18, 47 | free | plain GPIO |
 
 GPIO47: the note under Figure 9-1 puts IO47 and IO48 in the 1.8 V domain only
 for the -N16R16V modules. The photo shows N16R8, so 47 should be 3.3 V. Confirm
 the module marking before using it.
 
-## 3. Proposed assignment
+## 3. Assignment (ADR 0018, in `board_config.h`)
 
-All audio wires leave from one contiguous block of the left header:
-4, 5, 6, 7, 15, 16, 17, 18. SDA (8) follows it; SCL (9) is further on, past
-GPIO3 and GPIO46 (strapping, never wire to them).
+The pins below were approved by the maintainer on 2026-12-01 (ADR 0018) and are
+the values in `firmware/main/board_config.h`. UNVERIFIED on hardware.
 
 | Signal | ESP32 direction | GPIO | Connects to | Status |
 |---|---|---:|---|---|
-| I2S MCLK | out | 4 | DAC0, DAC1, DAC2 MCK and ADC SCKI | existing; gains one load |
-| I2S BCLK | out | 5 | DAC0, DAC1, DAC2 BCK | existing |
-| I2S WS | out | 6 | DAC0, DAC1, DAC2 WSEL | existing |
-| I2S DOUT0 (lane 0) | out | 7 | DAC0 and DAC1 DIN | existing |
-| I2S DOUT2 (lane 1) | out | 15 | DAC2 DIN only | proposed, closes GATE-DOUT2 |
-| ADC DOUT | in | 16 | PCM1808 DOUT | proposed |
-| ADC BCK | in | 17 | PCM1808 BCK (ADC is master) | proposed |
-| ADC LRCK | in | 18 | PCM1808 LRCK (ADC is master) | proposed |
-| Left free | | 1, 2, 11, 12, 13, 14, 47 | | spare |
+| Lane 0 MCLK | out | 4 | DAC0, DAC1 MCK | in `board_config.h` |
+| Lane 0 BCLK | out | 5 | DAC0, DAC1 BCK | in `board_config.h` |
+| Lane 0 WS | out | 6 | DAC0, DAC1 WSEL | in `board_config.h` |
+| Lane 0 DOUT0 | out | 7 | DAC0 and DAC1 DIN | in `board_config.h` |
+| Lane 1 MCLK1 | out | 13 | DAC2 MCK, PCM1808 SCKI | in `board_config.h` |
+| Lane 1 BCLK1 | out | 11 | DAC2 BCK, PCM1808 BCK | in `board_config.h` |
+| Lane 1 WS1 | out | 12 | DAC2 WSEL, PCM1808 LRCK | in `board_config.h` |
+| Lane 1 DOUT2 | out | 15 | DAC2 DIN only | in `board_config.h` |
+| ADC DOUT | in | 16 | PCM1808 DOUT | in `board_config.h` (T42) |
+| Left free | | 1, 2, 14, 17, 18, 47 | | spare |
 
-Why GPIO15 is for I2S: ADR 0015 splits the six DAC channels over two TDM data
-lanes that share one BCLK and WS. Each lane is 4 slots x 32 bit = 128 BCK per
-frame (an 8 x 32 bit frame, 256 BCK, exceeds the ESP32-S3 limit of 128 BCK).
-Lane 0 (GPIO7) carries DAC0 in slots 0 and 1 and DAC1 in slots 2 and 3. Lane 1
-(GPIO15) carries DAC2 only, in slots 0 and 1 (offset 0); slots 2 and 3 are
-unused. So GPIO15 is a transmit pin to one board, not two. It was found by
-elimination: of the header GPIOs, 9 are in use, 16 are excluded (table in
-section 2), which leaves 11 free pins. Electrically any of them works; 15 was
-picked for position only, because it is the next header pin after GPIO7, so the
-I2S wires form one bundle. GPIO16 is equally good.
+Lane 0 is I2S0, TDM, 4 slots x 32 bit = 128 BCK: DAC0 in slots 0 and 1 and DAC1
+in slots 2 and 3. Lane 1 is I2S1, plain I2S, 2 slots x 32 bit = 64 BCK: DAC2
+only. Both lanes use MCLK = 384 x fS = 18.432 MHz (ADR 0018 decision 3). GPIO15
+was picked for position: it is the next header pin after GPIO7, so the I2S
+wires form one bundle. GPIO11, 12 and 13 follow GPIO10 on the left header.
 
 ## 4. PCM1808 ADC: what the datasheet forces (TI SLES177B)
+
+> **HISTORICAL in part.** The datasheet facts in the table stand. The consequences that make the ADC a master on GPIO17 and GPIO18 belong to the ADR 0015 plan, where the DAC bus ran at 128 BCK. Under ADR 0018 L1-B lane 1 runs at 64 BCK, one of the slave frames listed here, so the ADC is a slave of lane 1 (MD1 low, MD0 low, FMT low) with SCKI on MCLK1 and only its data on GPIO16 (`shield-wiring.md`).
 
 | Fact | Consequence |
 |---|---|
@@ -94,7 +93,9 @@ same. Master mode is proposed because the ADC then derives BCK and LRCK from
 SCKI, so ADC and DAC rates are locked by construction; the ESP32-driven pair
 needs the RX and TX clock dividers to match exactly, which is not checked.
 
-## 4a. Why the DAC bus is not 64 BCK per frame
+## 4a. Why the DAC bus is not 64 BCK per frame (HISTORICAL)
+
+> **HISTORICAL.** This was the argument for one shared lane-0 clock under ADR 0015. ADR 0018 L1-B uses the second controller as its own 64 BCK plain-I2S master for DAC2, the option the first bullet below describes, and keeps lane 0 at 128 BCK for DAC0 and DAC1.
 
 Each PCM5122 board is one two-channel, 32-bit DAC, so one board fits a 64 BCK
 frame (plain I2S). Three boards do not:
@@ -103,7 +104,7 @@ frame (plain I2S). Three boards do not:
   shows one data line per TX channel and the ESP32-S3 has two controllers, so
   plain I2S drives two boards (4 channels), not three.
 - Putting three boards on fewer lines needs TDM, and the PCM5122 allows TDM at
-  48 kHz only with 128 or 256 BCK per frame (TI SLAS763C, as cited in
+  48 kHz only with BCK = 128 x fS or 256 x fS per frame (TI SLAS763C, as cited in
   `board_config.h`). The ESP32-S3 caps a frame at 128.
 - So the DAC bus stays at 128 BCK and the ADC gets its own 64 BCK clock pair.
 
@@ -115,13 +116,14 @@ share BCLK and WS with the ADC. The 2.1 plan needs six outputs (slots 0 to 5).
 The numbers below are engineering estimates, not datasheet values, except the
 20 pF. Confirm with a scope and record it in `docs/bringup-log.md`.
 
-- ADC outputs (BCK, LRCK, DOUT): the datasheet limits the load to 20 pF. Loose
-  hookup wire is roughly 50 to 100 pF per metre (assumed), so keep each of
-  these at 10 cm or less, with a ground wire beside it.
-- DAC bus (MCLK, BCLK, WS, DOUT0, DOUT2): the edge rate sets the limit, not the
-  6.144 or 18.432 MHz frequency. With an assumed 3 ns edge and 5.5 ns per metre
+- ADC output (DOUT only under ADR 0018; BCK and LRCK are now inputs from lane 1):
+  the datasheet limits the load to 20 pF. Loose hookup wire is roughly 50 to
+  100 pF per metre (assumed), so keep it at 10 cm or less, with a ground wire
+  beside it.
+- DAC lanes (lane 0 MCLK, BCLK, WS, DOUT0; lane 1 MCLK1, BCLK1, WS1, DOUT2): the
+  edge rate sets the limit, not the 3.072, 6.144 or 18.432 MHz frequency. With an assumed 3 ns edge and 5.5 ns per metre
   in the wire, a wire acts as lumped up to about 3 / 6 / 5.5 = 9 cm. Keep each
-  branch at about 10 cm or less, route all five as one bundle with a ground wire
+  branch at about 10 cm or less, route each lane as one bundle with a ground wire
   in it, and keep the 33 ohm series resistor at the ESP32 end.
 - Place the three DAC boards and the ADC board next to the left header block,
   so the bundle is the same short length to every board.
@@ -137,7 +139,9 @@ PCM5122 does TDM only in software control (`docs/hw-pinmap.md` section 3), so
 every register, including the TDM offset, is written over this bus. The PCM1808
 is not on I2C.
 
-## 7. Open items (need the ESP32-S3 TRM, not decided here)
+## 7. Open items (HISTORICAL, ADR 0015 plan)
+
+> **HISTORICAL.** Item 1 describes the ADR 0015 topology. Under ADR 0018 I2S1 is a master, and the ADC receive path is I2S1 RX on the lane 1 clocks (T42); the open points are listed in ADR 0018 "Open items". Item 2 (pin-matrix routing) stays open as in `docs/hw-pinmap.md` section 2.
 
 1. ADR 0015 uses I2S0 as TX master (DAC0, DAC1) and I2S1 as TX slave reading the
    DAC bus BCLK and WS (DAC2). The ADC receive path needs an RX channel that takes
@@ -151,7 +155,7 @@ is not on I2C.
 2. Routing I2S signals, including MCLK, to GPIO15 to 18 through the pin matrix
    (already open in `docs/hw-pinmap.md` section 2).
 
-## 8. What this PR does not do
+## 8. What the original PR did not do (HISTORICAL)
 
 - It does not edit `board_config.h` or `hw-pinmap.md` (human-owned).
 - It does not accept ADR 0015 or clear GATE-SPIKE.

@@ -1,5 +1,12 @@
 # GATE-DOUT2 candidate analysis (DAC2 data pin)
 
+> **HISTORICAL (T33, 2026-12-03).** GATE-DOUT2 is closed: the maintainer approved
+> DOUT2 = GPIO15 and the other lane 1 pins (BCLK1 GPIO11, WS1 GPIO12, MCLK1 GPIO13,
+> PCM1808 data GPIO16) on 2026-12-01 (ADR 0018), and they are in
+> `firmware/main/board_config.h`. This note is the candidate analysis that led to
+> that choice. Its "pins already used" list and its open questions are as of
+> before ADR 0018; the current pin map is `docs/hw-pinmap.md`.
+
 Status: PROPOSED. This note does not close GATE-DOUT2 and does not change
 `firmware/main/board_config.h` or `docs/hw-pinmap.md`. The maintainer picks the
 pin; nothing here is HW-VERIFIED.

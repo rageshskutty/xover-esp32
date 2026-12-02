@@ -15,7 +15,7 @@ These cards are retained in Git history only. They specify graph-era APIs and de
 **State:** carried by PROT-STORE (`07_task_cards_chain_runtime_v1.md`, ADR 0021, in review). Runtime must remain muted with missing/corrupt records.
 
 ## T08 — Board and DAC integration
-**State:** split into micro-cards T23–T27. The pin map is merged (`docs/hw-pinmap.md`) and PCM5122 register values are taken from cited datasheet sections (`docs/hw-verification-notes.md`); neither is hardware-verified. T23, T24, T25 and T26 are merged; T27 implements the tdmout ESP-IDF TDM driver with the 12.288 MHz MCLK/BCLK register override. T27 is now `needs_rework`: the single 8 x 32-bit frame is not possible on the ESP32-S3 (ADR 0015, Proposed), and the rework is carried by T28, T29a–T29c, T30, T30b and T33 below. Procedure for the human bring-up is `docs/prebringup.md`; results go only in `docs/bringup-log.md`.
+**State:** split into micro-cards T23–T27. The pin map is merged (`docs/hw-pinmap.md`) and PCM5122 register values are taken from cited datasheet sections (`docs/hw-verification-notes.md`); neither is hardware-verified. T23, T24, T25 and T26 are merged; T27 implemented the tdmout ESP-IDF TDM driver with a 12.288 MHz MCLK/BCLK register override (HISTORICAL; replaced by the two-master `tdmout` of T29b, ADR 0018). T27 is now `needs_rework`: the single 8 x 32-bit frame is not possible on the ESP32-S3 (ADR 0015, Proposed), and the rework is carried by T28, T29a–T29c, T30, T30b and T33 below. Procedure for the human bring-up is `docs/prebringup.md`; results go only in `docs/bringup-log.md`.
 
 ## T09 — Graph runtime (retired)
 
@@ -92,7 +92,9 @@ build, CTest, sanitizers, and coverage; record command output.
 
 # Target-layer rework cards (T28–T33), authored 2026-11-24
 
-**Authority:** ADR 0018 (two I2S masters, I2S0 mains and I2S1 sub; Proposed, replaces the I2S1-slave part of ADR 0015 if accepted), ADR 0015 (TDM feed; Proposed), `docs/review/2026-11-24-correction-plan.md` (findings B1, H2, H4, M2, M3; Steps 3, 4, 5, 7), AGENTS C1, C3, S1, V1–V4. Sources for every number below are named in the card that uses it.
+**Historical wording (T33, 2026-12-03):** card text in this section that quotes 8 slots, 256 BCK, 256 x fS or 12.288 MHz names the pre-ADR 0018 values that a card removes, rejects or replaces. Those quotes are HISTORICAL; the current values are in `firmware/main/board_config.h` and `docs/hw-pinmap.md` section 4.
+
+**Authority:** ADR 0018 (two I2S masters, I2S0 mains and I2S1 sub; accepted 2026-12-01, replaces the I2S1-slave part of ADR 0015), ADR 0015 (TDM feed; Proposed), `docs/review/2026-11-24-correction-plan.md` (findings B1, H2, H4, M2, M3; Steps 3, 4, 5, 7), AGENTS C1, C3, S1, V1–V4. Sources for every number below are named in the card that uses it.
 
 **Order and gates**
 
@@ -121,7 +123,7 @@ The two-master topology (I2S0 mains DAC0 and DAC1, I2S1 sub DAC2, I2S0 enabled t
 
 The ESP32-S3 TRM questions (128-bit frame limit, BCK divider, I2S1 slave clock, shared BCLK/WS pads) are answered in ADR 0015 "TRM check" (TRM v1.8, SOURCE-VERIFIED, not HW-VERIFIED). Do not re-open them inside a card either; if a card finds a conflict, stop and write it to `docs/questions.md`.
 
-T29 from the plan is split into T29a–T29c because it exceeds the 80-line card size. `board_config.h` constants move from the plan's Step 3 into T29b: `tdmout.c` asserts 8 slots today, so the 4-slot constants and the tdmout rework have to compile together. This is a deviation from the plan order and is stated in the PR that introduces these cards (V4).
+T29 from the plan is split into T29a–T29c because it exceeds the 80-line card size. `board_config.h` constants move from the plan's Step 3 into T29b: `tdmout.c` asserted 8 slots at the time (HISTORICAL; T29b replaced it), so the 4-slot constants and the tdmout rework have to compile together. This is a deviation from the plan order and is stated in the PR that introduces these cards (V4).
 
 Test ownership: `tools/check.py` fails if two tasks own the same test. `test_tdm_pack` and `test_pcm5122_ctl` stay with T27 and T25 in `task_state.json`; T29a and T29c add assertions to those files and do not claim them.
 
@@ -313,7 +315,7 @@ Value tolerance: exact. The existing NULL and size checks from `test_tdm_pack.c`
 
 ## T33 — Hardware docs re-baseline for ADR 0018
 
-**State:** blocked on T29b merged. Docs only, human review (CODEOWNERS covers `docs/design.md` and `docs/adr/`).
+**State:** review (branch `task/T33-hw-docs-adr0018`, PR draft `docs/pr-drafts/T33.md`). Docs only, human review (CODEOWNERS covers `docs/design.md` and `docs/adr/`). Unresolved items: `docs/questions.md` Q14 (DAC2 Reg 0x28 I2S code) and Q15.
 
 **Objective:** every doc that states 8 slots, 256 BCK, 12.288 MHz MCLK, I2S1 as a slave on shared BCLK and WS, or a shared-pad jumper is made consistent with the merged constants and ADR 0018.
 
