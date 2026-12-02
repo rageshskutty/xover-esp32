@@ -13,7 +13,7 @@ Branch `task/PROT-STORE`, base `origin/main` e3a96fd. Card: `docs/engineering/07
   - `prot_store.c`: versioned record (magic, schema 1, seq, length, CRC-32) in two slots; write inactive slot, read back, compare; newest valid seq wins (wrap-safe); missing, corrupt or ambiguous = `E_NONE` (stay muted).
   - `prot_store_nvs.c`: NVS backend (`xover_prot`, `prot_a`/`prot_b`), commit before return.
 - `firmware/main/main.c`: starts the glue in NONE mode only (logs and continues on error; mute pin untouched).
-- Docs: `docs/api.md` (2.2b, `E_PROTECT_LOCKED`, sections 4 and 5), `docs/design.md` (sections 6 and 10, replacing the stale drv/amp/supply text), `docs/questions.md` Q16, Q17, task card, `03_task_catalog.md` T07b, `task_state.json` (PROT-STORE `review`, owns the three tests), `tools/check.py` adds `review` to the task states (same line as T33).
+- Docs: `docs/api.md` (2.2b, `E_PROTECT_LOCKED`, sections 4 and 5), `docs/design.md` (sections 6 and 10, replacing the stale drv/amp/supply text), `docs/questions.md` Q16, Q17, task card, `03_task_catalog.md` T07b, `task_state.json` (PROT-STORE `review`, owns the three tests).
 
 ## Evidence (HOST-VERIFIED, Windows MinGW gcc + Ninja, local-only `-Wno-error=float-conversion` for MinGW's `isfinite`)
 ```
@@ -35,7 +35,13 @@ $ host/build-gcc/test_prot_lock.exe
 invalid fixtures: 35; parse 35, absent 0, extract 0, locked 0, accepted 0
 PASS: protection lock (ADR 0014 P1) and S6 rejection
 ```
-Target build (ESP-IDF 5.5.6, `none` mode, `-DXOVER_WERROR=ON`, `adminwin` and `protstore` added to the -Werror list): TARGET_BUILD_RESULT
+Target build (ESP-IDF 5.5.6, `none` mode, `-DXOVER_WERROR=ON`, `adminwin` and `protstore` added to the -Werror list): 
+```
+EXIT 0
+xover_esp32.bin binary size 0xc50d0 bytes. Smallest app partition is 0x300000 bytes. 0x23af30 bytes (74%) free.
+Project build complete.
+```
+(firmware tree identical before and after the docs-only merge of origin/main 0e963a6)
 
 ## Tests
 - `test_admin_window`: config validation; full hold opens at exactly 5000 ms and acts once per press; early release and a one-sample glitch abort; hold from before boot ignored (three variants); serial arm before boot refused; connect timeout at exactly 120 000 ms, restarted when the station leaves; window timeout at exactly 300 000 ms (also across a uint32 wrap), commit after timeout refused; 5 failures close, 1 s rate limit, count resets per window; single use; second hold closes and does not reopen; AP failure closes; LED levels and duty; constant-time compare cases.
@@ -51,7 +57,7 @@ Target build (ESP-IDF 5.5.6, `none` mode, `-DXOVER_WERROR=ON`, `adminwin` and `p
 - The serial console command is not implemented (T43); the glue exposes `adminwin_idf_serial_arm()` for it.
 - The persistent audit log (ADR 0014 P3) is not implemented; arm and close (with reason) and auth failures go to the serial log only.
 - `adminwin_secret_equal` is new; the deferred `test_token_auth.c` (`xoweb_token_equal`, CTRL-API) is untouched.
-- Questions numbered Q16 and Q17 because T33 (not merged) uses Q15.
+- Branch merged with `origin/main` 0e963a6 (T33, PR #118) without conflicts; T33 already added `review` to the check.py task states, so that line is no longer part of this diff.
 - No sanitizer run (MinGW has no ASan); CI runs it.
 
 ## Labels
