@@ -145,14 +145,14 @@
     {
       "id": "T29a",
       "title": "tdm_pack_4slot and tdm_pack_2slot (host-only)",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": []
     },
     {
       "id": "T29b",
       "title": "tdmout two-master driver (I2S0 mains, I2S1 sub) and board_config.h constants",
-      "state": "blocked",
+      "state": "merged",
       "inferred": false,
       "tests": []
     },
