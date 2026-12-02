@@ -229,7 +229,7 @@
     {
       "id": "T39",
       "title": "Product flash size and partition table to 16 MB",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": []
     },
