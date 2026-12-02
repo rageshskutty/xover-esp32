@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "basis_commit": "4129d9d71497e869c697c294807112ab8b1085b8",
   "note": "Task ids for tests were inferred from docs/PLAN.md and docs/engineering/03_task_catalog.md; the maintainer must confirm entries marked inferred=true.",
   "tasks": [
@@ -273,7 +273,7 @@
     {
       "id": "CHAIN-RT",
       "title": "dspchain component: filter expansion, builder, RT processor, engine (ADR 0019)",
-      "state": "blocked",
+      "state": "merged",
       "inferred": true,
       "tests": [
         "test_dspchain_design",
@@ -285,9 +285,11 @@
     {
       "id": "CFG-PARSE",
       "title": "JSON to dspchain_cfg_t parser matching schema.json and check.py chain rules",
-      "state": "blocked",
+      "state": "merged",
       "inferred": true,
-      "tests": []
+      "tests": [
+        "test_dspchain_cfg"
+      ]
     },
     {
       "id": "PROT-STATIC",
