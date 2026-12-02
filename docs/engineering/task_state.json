@@ -273,7 +273,7 @@
     {
       "id": "CHAIN-RT",
       "title": "dspchain component: filter expansion, builder, RT processor, engine (ADR 0019)",
-      "state": "blocked",
+      "state": "merged",
       "inferred": true,
       "tests": [
         "test_dspchain_design",
@@ -285,9 +285,11 @@
     {
       "id": "CFG-PARSE",
       "title": "JSON to dspchain_cfg_t parser matching schema.json and check.py chain rules",
-      "state": "blocked",
+      "state": "merged",
       "inferred": true,
-      "tests": []
+      "tests": [
+        "test_dspchain_cfg"
+      ]
     },
     {
       "id": "PROT-STATIC",
