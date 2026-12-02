@@ -109,7 +109,7 @@ build, CTest, sanitizers, and coverage; record command output.
 | GATE-FLASH | closed | 16 MB confirmed by the maintainer 2026-12-01; T39 |
 | T29a | open | nothing (ADR 0018 accepted) |
 | T29b | blocked | T29a merged |
-| T29c | blocked | T29b merged |
+| T29c | merged | running check per lane; `pcm5122_ctl_init_i2s` deferred to Q14 (I2S AFMT code not cited) |
 | T33 | blocked | T29b merged |
 | T39 | merged | PR #102; boot log check UNVERIFIED |
 | T40 | blocked | T29b merged |
@@ -257,7 +257,7 @@ Value tolerance: exact. The existing NULL and size checks from `test_tdm_pack.c`
 
 ## T29c — PCM5122 init and running check derive their expectations per lane
 
-**State:** blocked on T29b merged.
+**State:** merged by the T29c PR (branch `task/T29c-pcm5122-per-lane`). The running check takes the lane BCK per frame and expects DTSR 0111. `pcm5122_ctl_init_i2s` is not implemented: the Table 83 AFMT code for I2S is not cited in the repo (S1, `docs/questions.md` Q14).
 
 **Objective:** remove the hard-coded 256 BCK and 256 x fS expectations, and give DAC2 its own format under L1-B.
 

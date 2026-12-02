@@ -114,6 +114,19 @@ The builder must append mandatory protection stages and system-owned output
 stages. User JSON cannot remove, reorder, or bypass them. See ADRs 0012,
 0013 and 0019. The limiter and detectors are not part of this contract.
 
+### 2.2a dspchain_cfg (ADR 0020)
+
+`dspchain_cfg.h`: `dspchain_cfg_parse(json, len, &cfg)` turns a configuration
+body into `dspchain_cfg_t` (core 0, pinned cJSON). Accepts exactly what
+`configs/schema.json` plus the chain rules of `tools/check.py` accept; adds
+the hardware bound of 6 outputs on slots 0..5. Codes: `E_PARAM` (NULL),
+`E_SCHEMA` (size above 32768, depth above 8, bad JSON, trailing data,
+duplicate key, schema or chain-semantic violation), `E_RESOURCE` (more than 96
+biquads over pre, output and weighting filters; more outputs or slots than
+the DACs). On failure the output struct is zeroed. Protection and links are
+schema-checked only; their semantics are PROT-STATIC. `dspchain_cfg_err_str`
+gives the code name.
+
 ### 2.3 audiosrc
 
 The existing component boundary is retained. Its exact implementation and
@@ -214,6 +227,7 @@ the selected module.
 - ADR 0009 timing material, if present in the approved planning baseline,
   remains separate from the chain architecture.
 - ADR 0019: dspchain runtime contract (proposed).
+- ADR 0020: dspchain configuration parser.
 
 On conflict between this document, an ADR, source headers, or a task bundle,
 stop and escalate. No implementation task may infer a missing signature or
