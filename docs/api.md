@@ -2,8 +2,9 @@
 
 Status: existing `dspblocks` APIs remain frozen. The former `dspgraph`
 build/process API and graph JSON format are retired for the product
-architecture. The replacement `dspchain` API, configuration schema, and
-HTTP commit contract are pending the planned implementation-contract work.
+architecture. The replacement `dspchain` build/process API is section 2.2
+(ADR 0019, proposed); the configuration loader and HTTP commit contract are
+pending the planned implementation-contract work.
 Public header changes require an ADR, this document update, and CODEOWNERS
 review.
 
@@ -74,23 +75,44 @@ those in the existing public header. Core-0-only design/evaluation and
 real-time restrictions in AGENTS.md remain in force. Existing golden vectors
 must not be regenerated to make a new implementation pass.
 
-### 2.2 dspchain (replacement component; contract pending)
+### 2.2 dspchain (ADR 0019)
 
-The `dspchain` component replaces the graph-oriented build/execute role.
-Its builder will validate and compile optional per-input pre-chains and
-ordered per-output tables. Each table entry contains a precompiled stage
-function, immutable parameters, and allocated state. The DSP task executes
-each output table in declared order.
+Component `firmware/components/dspchain`, public header `dspchain.h`, no
+ESP-IDF includes. The input is a validated `dspchain_cfg_t`, not JSON; the
+JSON loader is the separate CFG-PARSE card. Constants: 64 frames per block,
+6 inputs (L R C LFE SL SR), 6 output slots (lane 0 slots 0-3, lane 1 slots
+4-5), at most 16 filters per list and 96 sections in total.
 
-The exact public C types, stage descriptor, builder/loader API, memory
-ownership, maximum capacities, response API, and statistics snapshot are
-not frozen here. They are specified in the dedicated `dspchain` contract
-and task cards. Do not reuse `dspg_*` signatures or invent a new API while
-implementing an unrelated card.
+Core 0:
+- `dspchain_design_filter(f, out)`: validates `f_hz` in [20, 21600), `q` in
+  [0.1, 20], `gain_db` in [-24, 12] (exactly 0 unless PEQ or shelf) and
+  expands one filter to one biquad (`dsp_sos_t`).
+- `dspchain_size(cfg, &bytes)`, `dspchain_build(cfg, arena, bytes, &chain,
+  &used)`: all-or-nothing, caller-owned 8-byte aligned arena, `used == bytes`.
+  Structural errors return `E_PARAM`, numeric `E_RANGE`, more than 96
+  filters `E_RESOURCE`, a small arena `E_NOMEM`.
+- `dspchain_slot_mask(c)`, `dspchain_section_count(c)`.
+
+RT:
+- `dspchain_process(c, in[6], out[6], n_frames)`, 1..64 frames. Per configured
+  output: mix -> filters -> trim (gain x polarity) -> delay. Inputs are never
+  written; `out` of unconfigured slots is untouched.
+
+Engine (`dspengine_t`, one instance for all six slots):
+- `dspengine_set_protect(e, fn, ctx, covered_mask, ceiling_lin[6])` (core 0,
+  MUTED only) installs the single block-level protection hook
+  `fn(ctx, buf[6], slot_mask, n_frames)` and the per-slot ceilings.
+- `dspengine_request_activate` / `dspengine_request_stop`: atomic requests
+  acted on at the end of a block; `E_PROTECT` if the chain uses a slot the
+  hook does not cover, `E_BUSY` while a request is pending or in FAULT.
+- `dspengine_process` (RT, once per block): 1000-frame ramps, hook, NaN/Inf
+  fault latch, clamp to ceiling, system ramp.
+- `dspengine_take_retired`, `dspengine_clear_fault` (core 0);
+  `dspengine_float_to_i32` (RT, saturating, truncating Q31).
 
 The builder must append mandatory protection stages and system-owned output
-stages. User JSON cannot remove, reorder, or bypass them. See ADRs 0012 and
-0013.
+stages. User JSON cannot remove, reorder, or bypass them. See ADRs 0012,
+0013 and 0019. The limiter and detectors are not part of this contract.
 
 ### 2.3 audiosrc
 
@@ -191,6 +213,7 @@ the selected module.
 - ADR 0011: configuration mutation, explicit commit, and response ownership.
 - ADR 0009 timing material, if present in the approved planning baseline,
   remains separate from the chain architecture.
+- ADR 0019: dspchain runtime contract (proposed).
 
 On conflict between this document, an ADR, source headers, or a task bundle,
 stop and escalate. No implementation task may infer a missing signature or
