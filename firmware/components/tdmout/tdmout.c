@@ -134,8 +134,8 @@ esp_err_t tdmout_init(void)
 
     /* Lane 1 is allocated as a TX + RX pair in one call: T42's PCM1808 RX
      * channel must share BCLK1/WS1 with this TX channel and ESP-IDF requires
-     * both to be allocated together. The RX handle stays unused and
-     * uninitialised here. */
+     * both to be allocated together. The RX channel is initialised below,
+     * after the lane 1 TX channel. */
     i2s_chan_config_t chan_cfg1 = tdmout_make_chan_cfg(I2S_NUM_1);
     ret = i2s_new_channel(&chan_cfg1, &s_tx_chan[TDMOUT_LANE1], &s_rx_chan1);
     if (ret != ESP_OK) {
@@ -197,6 +197,24 @@ esp_err_t tdmout_init(void)
         return ret;
     }
 
+    /* T42: initialise the I2S1 RX half of the full-duplex pair with the same
+     * clock and slot configuration as lane 1 TX, so both share one
+     * BCLK/WS/MCLK domain. Only the data pins differ: the PCM1808 data out
+     * is the RX data in, and the TX data out is not used by RX.
+     *
+     * Full-duplex master RX+TX on I2S1 at 64 BCK is UNVERIFIED (ADR 0018,
+     * ADR 0020). If the driver rejects this configuration, init fails
+     * cleanly; do not bypass the driver. */
+    i2s_std_config_t rx_cfg = std_cfg;
+    rx_cfg.gpio_cfg.din = (gpio_num_t)XOVER_PIN_PCM1808_DOUT;
+    rx_cfg.gpio_cfg.dout = I2S_GPIO_UNUSED;
+
+    ret = i2s_channel_init_std_mode(s_rx_chan1, &rx_cfg);
+    if (ret != ESP_OK) {
+        tdmout_release_handles();
+        return ret;
+    }
+
     s_initialized = true;
     s_running = false;
     return ESP_OK;
@@ -230,6 +248,15 @@ esp_err_t tdmout_start(void)
         return ret;
     }
 
+    /* T42: enable RX only after both TX channels generate clocks, so the
+     * PCM1808 (I2S slave) sees live BCLK/WS/MCLK from the start. */
+    ret = i2s_channel_enable(s_rx_chan1);
+    if (ret != ESP_OK) {
+        (void)i2s_channel_disable(s_tx_chan[TDMOUT_LANE1]); /* best-effort rollback */
+        (void)i2s_channel_disable(s_tx_chan[TDMOUT_LANE0]);
+        return ret;
+    }
+
     s_running = true;
     return ESP_OK;
 }
@@ -240,7 +267,12 @@ esp_err_t tdmout_stop(void)
         return ESP_ERR_INVALID_STATE;
     }
 
-    esp_err_t first_err = i2s_channel_disable(s_tx_chan[TDMOUT_LANE0]);
+    /* RX first, so the ADC stops being read before its clocks go away. */
+    esp_err_t first_err = i2s_channel_disable(s_rx_chan1);
+    esp_err_t lane0_err = i2s_channel_disable(s_tx_chan[TDMOUT_LANE0]);
+    if (first_err == ESP_OK) {
+        first_err = lane0_err;
+    }
     esp_err_t lane1_err = i2s_channel_disable(s_tx_chan[TDMOUT_LANE1]);
     if (first_err == ESP_OK) {
         first_err = lane1_err;
@@ -307,4 +339,22 @@ esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes, size_t
      * PR note. */
     const TickType_t ticks = (timeout_ms == UINT32_MAX) ? portMAX_DELAY : pdMS_TO_TICKS(timeout_ms);
     return i2s_channel_write(s_tx_chan[lane], src, size_bytes, bytes_written, ticks);
+}
+
+esp_err_t tdmout_lane1_rx_read(void *dst, size_t max_bytes, size_t *bytes_read, uint32_t timeout_ms)
+{
+    if (bytes_read != NULL) {
+        *bytes_read = 0U;
+    }
+    if (dst == NULL || bytes_read == NULL || max_bytes == 0U || (max_bytes % sizeof(int32_t)) != 0U ||
+        (((uintptr_t)dst) % sizeof(int32_t)) != 0U) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    if (!s_initialized || !s_running) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    /* ESP-IDF v5.5 i2s_channel_read takes milliseconds and converts to ticks
+     * itself, so timeout_ms is passed as is (unlike tdmout_write above). */
+    return i2s_channel_read(s_rx_chan1, dst, max_bytes, bytes_read, timeout_ms);
 }

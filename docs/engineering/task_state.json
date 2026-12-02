@@ -252,7 +252,9 @@
       "title": "PCM1808 aux input on I2S1 RX (lane 1 as 2 x 32-bit I2S, slave ADC)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [
+        "test_pcm1808_convert"
+      ]
     },
     {
       "id": "T43",

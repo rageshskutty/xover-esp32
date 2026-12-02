@@ -30,14 +30,16 @@ extern "C" {
 #define TDMOUT_LANE1_FRAME_BYTES 8U
 
 /*
- * Initialize both I2S master TX lanes.
+ * Initialize both I2S master TX lanes and the I2S1 RX channel.
  *
  * Lane 0 (I2S0): 4-slot TDM, 4 x 32 bit = 128 BCK per frame, MCLK 18.432 MHz
  * (384 x fS, UNVERIFIED), BCLK 6.144 MHz (UNVERIFIED). Carries DAC0 + DAC1.
  * Lane 1 (I2S1): plain I2S (Philips), 2 slots x 32 bit = 64 BCK per frame,
  * MCLK 18.432 MHz (384 x fS, UNVERIFIED), BCLK 3.072 MHz (UNVERIFIED).
- * Carries DAC2. The I2S1 RX channel is allocated as a TX+RX pair but left
- * uninitialised and unused (reserved for T42).
+ * Carries DAC2. The I2S1 RX channel is allocated as a TX+RX pair with lane 1
+ * TX and initialised with the same clock and slot configuration; its data in
+ * pin is XOVER_PIN_PCM1808_DOUT (T42, PCM1808 aux ADC as I2S slave). Full
+ * duplex master RX+TX on I2S1 at 64 BCK is UNVERIFIED (ADR 0018, ADR 0020).
  *
  * Both lanes must be started (see tdmout_start) before writing.
  * May be called from any task; only one caller may hold the module.
@@ -48,25 +50,28 @@ extern "C" {
 esp_err_t tdmout_init(void);
 
 /*
- * Start both I2S TX channels.
+ * Start both I2S TX channels, then the I2S1 RX channel.
  *
  * Preloads both TX DMA rings with silence, then enables lane 0 (I2S0) and
- * immediately lane 1 (I2S1) with nothing in between. Must be called from the
- * single DSP task on core 1; the caller must have the output ramped to zero
- * before the call (AGENTS S7). This function does not ramp and does not check
- * the calling core or task.
- * Returns ESP_OK when both lanes are running, ESP_ERR_INVALID_STATE if not
- * initialized or already running, or the first ESP-IDF error encountered.
+ * immediately lane 1 (I2S1) with nothing in between. Only after both TX
+ * channels run is the I2S1 RX channel enabled, so the ADC sees live clocks.
+ * Must be called from the single DSP task on core 1; the caller must have the
+ * output ramped to zero before the call (AGENTS S7). This function does not
+ * ramp and does not check the calling core or task.
+ * Returns ESP_OK when all channels are running, ESP_ERR_INVALID_STATE if not
+ * initialized or already running, or the first ESP-IDF error encountered (a
+ * failed RX enable disables both TX channels again).
  */
 esp_err_t tdmout_start(void);
 
 /*
- * Stop both I2S TX channels (lane 0 then lane 1; both are attempted).
+ * Stop the I2S1 RX channel, then both I2S TX channels (lane 0 then lane 1;
+ * all are attempted).
  *
  * The caller must have the output ramped to zero before the call (AGENTS S7);
  * this function does not ramp. Must be called from the single DSP task on
- * core 1.
- * Returns ESP_OK when both lanes stopped, ESP_ERR_INVALID_STATE if not
+ * core 1. Stop the audiosrc producer first (audiosrc_stop).
+ * Returns ESP_OK when all channels stopped, ESP_ERR_INVALID_STATE if not
  * initialized or not running, or the first ESP-IDF error (in which case the
  * module remains in the running state so the caller may retry).
  */
@@ -94,6 +99,26 @@ esp_err_t tdmout_deinit(void);
  */
 esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes, size_t *bytes_written,
                        uint32_t timeout_ms);
+
+/*
+ * Read raw 32-bit I2S slots from the I2S1 RX channel (T42, PCM1808).
+ *
+ * Each slot holds 24-bit signed PCM in bits 31:8 and padding in bits 7:0;
+ * slots alternate left, right. Convert with pcm1808_slot_to_s32() (audiosrc).
+ * The I2S handle stays private to this component.
+ *
+ * dst must be 4-byte aligned and max_bytes a non-zero multiple of 4. The call
+ * blocks up to timeout_ms milliseconds (passed to the driver as is; do not
+ * pass UINT32_MAX). On ESP_ERR_TIMEOUT *bytes_read may still be non-zero: that
+ * data is valid and the caller must use it. *bytes_read is set to 0 on entry.
+ * Intended for the audiosrc producer task on core 0; it must not run on the
+ * DSP task. No heap use.
+ *
+ * Returns ESP_OK, ESP_ERR_INVALID_ARG (NULL pointer, bad size or alignment),
+ * ESP_ERR_INVALID_STATE (not initialized or not running), ESP_ERR_TIMEOUT, or
+ * an I2S driver error.
+ */
+esp_err_t tdmout_lane1_rx_read(void *dst, size_t max_bytes, size_t *bytes_read, uint32_t timeout_ms);
 
 #ifdef __cplusplus
 }

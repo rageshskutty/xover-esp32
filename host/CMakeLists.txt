@@ -229,6 +229,13 @@ add_executable(test_wavdec tests/test_wavdec.c)
 target_link_libraries(test_wavdec PRIVATE wavdec)
 add_test(NAME test_wavdec COMMAND test_wavdec)
 
+# T42: pure header-only converter, no ESP-IDF headers.
+add_executable(test_pcm1808_convert tests/test_pcm1808_convert.c)
+target_include_directories(test_pcm1808_convert PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/audiosrc/internal
+)
+add_test(NAME test_pcm1808_convert COMMAND test_pcm1808_convert)
+
 add_executable(test_dspchain_build tests/test_dspchain_build.c)
 target_link_libraries(test_dspchain_build PRIVATE dspchain)
 if(NOT MSVC)
