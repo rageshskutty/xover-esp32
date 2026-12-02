@@ -112,7 +112,7 @@ build, CTest, sanitizers, and coverage; record command output.
 | T29c | merged | running check per lane; `pcm5122_ctl_init_i2s` deferred to Q14 (I2S AFMT code not cited) |
 | T33 | blocked | T29b merged |
 | T39 | merged | PR #102; boot log check UNVERIFIED |
-| T40 | blocked | T29b merged |
+| T40 | review | T29b merged |
 | T41 | blocked | T29b merged, chain runtime contract (not carded yet), T40 result inside the budget |
 | T42 | blocked | T29b merged |
 | T43 | blocked | control-plane reissue (T10 to T15 not reissued) |
@@ -361,7 +361,7 @@ The maintainer confirmed on 2026-12-01 that the board has 16 MB flash (N16R8 dat
 
 ## T40 — Lane-offset diagnostic in the product firmware
 
-**State:** blocked on T29b merged.
+**State:** review (branch `task/T40-lane-offset-diag`, mode `XOVER_BRINGUP_MODE_LANEOFFSET`, file `firmware/main/bringup_laneoffset.c`). The measurement itself is the maintainer's (V1).
 
 **Objective:** a bring-up-only mode measures the WS1 minus WS0 offset once at start, with Wi-Fi and the web UI running, and logs it. It is a diagnostic, not a control loop.
 

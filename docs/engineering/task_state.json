@@ -236,7 +236,7 @@
     {
       "id": "T40",
       "title": "Lane-offset diagnostic in product firmware (MCPWM WS capture, Wi-Fi and web UI active)",
-      "state": "blocked",
+      "state": "review",
       "inferred": false,
       "tests": []
     },
