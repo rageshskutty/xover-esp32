@@ -276,7 +276,8 @@
       "tests": [
         "test_dspchain_design",
         "test_dspchain_build",
-        "test_dspchain_proc"
+        "test_dspchain_proc",
+        "test_dspengine"
       ]
     },
     {
