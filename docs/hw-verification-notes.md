@@ -12,6 +12,7 @@ This note answers the UNVERIFIED lists in `docs/hw-pinmap.md` sections 2 and 4. 
 |---|---|---|
 | TDM at 48 kHz needs 128 or 256 BCK per frame | Confirmed. TDM/DSP rows: up to 48 kHz, BCK = 128 or 256 x fS. 192 BCK is not allowed, so 8 slots of 32 bit (256 BCK) is right | SLAS763C 8.3.2.1, Table 4 |
 | Register 0x28 value | AFMT bits 5:4 = 01 (TDM/DSP), ALEN bits 1:0 = 11 (32 bit), so 0x13 | Table 83 |
+| Register 0x28 for DAC2 on lane 1 (plain I2S, ADR 0018 L1-B) | NOT RECORDED. The AFMT code for I2S is not cited from Table 83 anywhere in this repo, so `pcm5122_ctl_init_i2s` is not implemented (T29c, docs/questions.md Q14) | — |
 | Register 0x29 meaning | AOFS (8 bit) is the number of BCK from the start (MSB) of the audio frame to the start of the wanted sample. Offsets 0, 64 and 128 are valid values | Table 84 |
 | Frame start | Rising edge of LRCK is the frame start; LRCK high time must be at least one BCK | 8.3.2.2 note |
 | Clock registers | None needed. In software mode, with a valid SCK, BCK and LRCK, the device auto-configures its clock tree and PLL. 48 kHz with SCK = 256 x fS = 12.288 MHz is a listed combination. Clock auto-set is on by default (Reg 0x25 DCAS = 0) | 8.3.6.2, Table 32, Table 82 |
@@ -55,11 +56,16 @@ answers on I2C.
 
 All are read-only I2C reads on page 0. They show what the DAC actually sees.
 
-| Reg | Field | Expect (fS = 48 kHz, 256 BCK, SCK 256 fS) |
+Updated by T29c for the two-lane design (ADR 0015, ADR 0018): MCLK is 384 x fS on both
+lanes, lane 0 (DAC0, DAC1) is 4-slot TDM and lane 1 (DAC2) is plain I2S. The expected
+BCK per frame is derived in code from the lane constants in `firmware/main/board_config.h`
+and passed to `pcm5122_status_is_running_48k_tdm`.
+
+| Reg | Field | Expect (fS = 48 kHz, SCK 384 fS) |
 |---|---|---|
 | 0x5B (91) | DTFS | 011 (32 to 48 kHz) |
-| 0x5B (91) | DTSR | 0110 (SCK = 256 fS) |
-| 0x5C and 0x5D | DTBR | 256 (BCK per frame) |
+| 0x5B (91) | DTSR | 0111 (SCK = 384 fS; SLAS763C Table 104, ADR 0015) |
+| 0x5C and 0x5D | DTBR | 128 on lane 0 (DAC0, DAC1); 64 on lane 1 (DAC2) |
 | 0x5E (94) | clock status bits | all zero (valid) |
 | 0x5F (95) | CERF | 0 (no clock error) |
 | 0x76 (118) | PSTM | 0101 (Run) once clocks run and un-muted |
