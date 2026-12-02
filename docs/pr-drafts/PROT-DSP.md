@@ -8,20 +8,22 @@
 - `dspprot.h` (C5, ADR 0021): `dspprot_out_cfg_t` mirrors schema `protectedOutput` (weighting `dspchain_filter_t[4]`, peak threshold, hold, 1-2 thermal stages, release, ceiling), `dspprot_link_t` groups of slots, `dspprot_size/size_max/build/slot_mask/ceilings/reset` (core 0) and `dspprot_process` (RT, a `dspengine_protect_fn`). `XOVER_LIMITER_LOOKAHEAD_SAMPLES` 576 and `XOVER_LIMITER_ATTACK_SAMPLES` 96 are defined once there.
 - `dspprot_build.c` (core 0): validation against the schema ranges, filter design with `dspchain_design_filter`, dB/ms to linear/per-sample conversion in double, all-or-nothing arena build.
 - `dspprot_rt.c` (RT, float only, no heap/log/locks/libm): weighting biquads on a detector copy, bucketed peak hold, decimated one-pole mean-square stages with a Newton reciprocal square root, attack-window minimum (monotonic queue) and exact Q24 moving average, one-pole release on the attenuation depth, link-group minimum, 576-sample delay line, ceiling clamp.
+- `dspprot_cfg.h` / `dspprot_cfg.c` (core 0): `dspprot_cfg_from_json` runs `dspchain_cfg_parse` (ADR 0020), then joins each `protection.outputs[]` record to its output by id (slot) and turns `links` ids into slots; `E_UNPROVISIONED` without a protection block, `E_PROTECT` for the check.py protection/link rules. `host/tests/test_dspprot_cfg.c` checks `configs/example_2way_sub.json` field by field and builds it, a two-filter/two-stage body, the three unprovisioned examples, and all 33 invalid fixtures against their `_expect` code (the two peak-gain-cap fixtures are PROT-STATIC and skipped).
 - `tools/protection_dsp_ref.py`: float64 model of the same algorithm; `--write` regenerates `tools/protection_dsp_vectors.json` (6 vectors: sine below threshold, LP2-weighted burst, DC, two-stage RMS long tone, linked pair plus independent slot, impulse hold/release). `tools/test_protection_dsp_ref.py` (11 tests) checks analytic properties, header constants and that the committed vectors reproduce; added to CI.
 - `host/tests/test_dspprot.c` (16 groups): validation codes and arena rules, worst-case size, exact identity below threshold, flat weighting never above threshold, never above ceiling, DC and thermal steady state, hold time, release time constant, 5 s release back to exactly unity, link minimum, slot-mask and bad-call behaviour, NaN/Inf then reset, segmentation invariance, engine integration, golden vectors.
-- Docs: ADR 0021, `docs/api.md` section 2.2a, `docs/design.md` section 8 budget row, `docs/protection-parameters.md` (designer guide), `docs/questions.md` Q16 to Q18.
-- ESP-IDF: `firmware/components/dspprot/CMakeLists.txt`, `firmware/components/dspchain/CMakeLists.txt` (dspchain had none on main), both added to the `XOVER_WERROR` list.
+- Docs: ADR 0021, `docs/api.md` section 2.2b, `docs/design.md` section 8 budget row, `docs/protection-parameters.md` (designer guide), `docs/questions.md` Q16 to Q18.
+- ESP-IDF: `firmware/components/dspprot/CMakeLists.txt` (`REQUIRES dspblocks dspchain`, `PRIV_REQUIRES cjson`), added to the `XOVER_WERROR` list.
 
 ## Acceptance criteria and evidence
 | Criterion | Evidence | Status |
 |---|---|---|
 | Tests first | Before the sources existed: `cmake -S host ...` gave `CMake Error at CMakeLists.txt:272 (add_library): Cannot find source file` | HOST-VERIFIED |
-| Host suite green | `ctest --test-dir host/build-gcc`: `100% tests passed out of 20` (MinGW gcc 15, Ninja, local `-Wno-error=float-conversion` for the MinGW isfinite quirk only) | HOST-VERIFIED |
+| Host suite green | `ctest --test-dir host/build-gcc`: `100% tests passed out of 22` on the rebased branch (MinGW gcc, Ninja, local `-Wno-error=float-conversion` for the MinGW isfinite quirk only) | HOST-VERIFIED |
 | Golden vectors within tolerance | see `test_dspprot` output below; worst 4.610e-05 against 1e-4 | HOST-VERIFIED |
+| JSON converter | `test_dspprot_cfg`: `33 invalid fixtures, 7 of them E_PROTECT` ... `ALL PASS (0 failed)` | HOST-VERIFIED |
 | Reference model tests | `python tools/test_protection_dsp_ref.py`: `Ran 11 tests ... OK` | HOST-VERIFIED |
 | `python tools/check.py` | `scanned 5 real-time file(s)` ... `PASS` | HOST-VERIFIED |
-| Target build | see Evidence | see Evidence |
+| Target build | ESP-IDF 5.5.6 esp32s3 mode none, -Werror: `EXIT 0` (see Evidence) | HOST-VERIFIED (compile only) |
 | Arena (R3) | worst case 25584 bytes for 6 slots on the x86-64 host build (target size not printed) | HOST-VERIFIED |
 | WCET (R5) | not measured; budget 200 us per block recorded in design.md section 8 | UNVERIFIED |
 | Protection on real drivers | none | UNVERIFIED |
@@ -60,9 +62,9 @@ ALL PASS (0 failed)
 ```
 Tolerance origin: replacing the float64 biquad of the reference by an emulation of the float32 `dsp_sos_process` recursion moves the `sine_burst_above_threshold` output (lp2 weighting at 50 Hz) by `4.617887210045524e-05`, the same as the C difference; flat-weighting vectors agree to 1e-10..1e-7.
 
-`python tools/check.py`: `[real-time scan] scanned 5 real-time file(s)`, `[todo task ids] scanned 42 firmware source file(s)`, `PASS`.
+`python tools/check.py`: `[real-time scan] scanned 5 real-time file(s)`, `[todo task ids] scanned 49 firmware source file(s)`, `PASS`.
 
-Target build (ESP-IDF 5.5.6, esp32s3, mode none, `-DXOVER_WERROR=ON`): TARGET_BUILD_RESULT
+Target build (ESP-IDF 5.5.6, esp32s3, mode none, `-DXOVER_WERROR=ON`): `EXIT 0`; log shows `Building C object esp-idf/dspprot/CMakeFiles/__idf_dspprot.dir/dspprot_build.c.obj`, `.../dspprot_rt.c.obj`, `.../dspprot_cfg.c.obj`, `xover_esp32.bin binary size 0x30180 bytes`, `Project build complete`. (dspprot is compiled with -Werror; no firmware code calls it yet, so it is not linked into the image.)
 
 ## Safety and hard-rule review
 - [x] No hardware facts guessed (the designer guide uses symbols and a labelled synthetic example only)
@@ -77,9 +79,9 @@ Target build (ESP-IDF 5.5.6, esp32s3, mode none, `-DXOVER_WERROR=ON`): TARGET_BU
 - **Release runs on the attenuation depth e = 1 - g.** A float32 one-pole on g stalls up to 0.7 % short of unity for a 5 s release; the depth form is the same recursion and returns exactly to 1 (`long_release_reaches_unity`).
 - **Thermal shares the gain computer and release (Q17).** ADR 0014 says thermal has no separate release; here it gets the common release (longer attenuation only).
 - **Bucketed peak hold.** Sliding maximum over 8 buckets: never shorter than the configured hold, at most 1/8 longer.
-- **Link groups hold at most 6 slots** (6 outputs exist; the schema allows 8 ids, Q17). Links name slots; JSON ids to slots is the follow-up after CFG-PARSE merges.
+- **Link groups hold at most 6 slots** (6 outputs exist; the schema allows 8 ids, Q18). Links name slots; `dspprot_cfg_from_json` maps JSON ids to slots.
 - **Golden tolerance 1e-4** chosen with the measurement above (no earlier gate existed).
-- **Merge conflicts expected with `task/CFG-PARSE`:** both add `firmware/components/dspchain/CMakeLists.txt` and edit the `XOVER_WERROR` list in `firmware/CMakeLists.txt`. Resolution: take CFG-PARSE's dspchain CMakeLists (it adds `dspchain_cfg.c` and cjson) and the union of both component lists (`main audiosrc dspblocks dspchain dspprot pcm5122 tdmout wavdec xoweb`). `task_state.json` and `docs/api.md` edits are in different places. `docs/questions.md` uses Q16 to Q18 because `task/T29c-pcm5122-per-lane` adds Q14.
+- **Rebased onto `main` 0e963a6** (CFG-PARSE, T29c and T33 merged meanwhile). `dspchain` already has its ESP-IDF CMakeLists there, so this branch only adds `dspprot` to the component and `XOVER_WERROR` lists. `docs/questions.md` uses Q16 to Q18 (Q14 and Q15 came from T29c and T33). The JSON to `dspprot_cfg_t` converter is included (`dspprot_cfg_from_json`); the peak-gain cap check and the P1 comparison with the committed block are still PROT-STATIC and CFG-LIFECYCLE.
 - **Not run locally:** sanitizer and coverage builds (MinGW has no ASan); CI runs them.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
