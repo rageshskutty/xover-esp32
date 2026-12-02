@@ -1,5 +1,7 @@
 # Review of main @ e16d25d and step-by-step correction plan (rev. 3)
 
+> **HISTORICAL (T33, 2026-12-03).** A dated review of `main` as of 2026-11-24. Hardware statements in it (one 8-slot frame, 256 BCK, 12.288 MHz, I2S1 as slave on shared BCLK and WS) describe the repo at that date or plans since superseded by ADR 0018. Current values: `firmware/main/board_config.h`, `docs/hw-pinmap.md` section 4.
+
 Date: 2026-11-24. Reviewer: Claude (agent). Scope: full clone of `main` (284 commits, T01-T27 merged).
 Rev. 2: second pass that re-checked every finding against the code on `main` (8a01f53), ESP-IDF v5.5.1 source and docs, and a numeric re-run of the EQ error figures.
 Rev. 3: maintainer decisions D1-D4 recorded (2026-11-24); see section 4. Changes from earlier revisions are listed in section 5.

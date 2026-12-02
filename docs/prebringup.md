@@ -69,10 +69,10 @@ Needs Gate 0 for steps P2.4 and P2.5 (they use pin numbers).
 
 | ID | Step | Pass criterion |
 |---|---|---|
-| P4.1 | Fit 33 ohm resistors at the ESP32 end of GPIO4, 5, 6, 7 | Four resistors, on the signal side before the bus |
+| P4.1 | Fit 33 ohm resistors at the ESP32 end of lane 0 (GPIO4, 5, 6, 7) and lane 1 (GPIO13, 11, 12, 15) (ADR 0018, `hw-pinmap.md` section 3) | Eight resistors, on the signal side before each lane |
 | P4.2 | Fit one 470 ohm resistor from the shared GPIO10/MUTE net to GND (see `hw-pinmap.md` section 6.1) | One resistor; do not fit one per DAC |
 | P4.3 | Fit the LED with 470 ohm in series on GPIO21 | LED polarity correct, other end to GND |
-| P4.4 | Wire the bus: GPIO4 to MCK, 5 to BCK, 6 to WSEL, 7 to DIN, 8 to SDA, 9 to SCL, GPIO10 to the shared MUTE net on all three boards. Fit the single 470 ohm pull-down per `hw-pinmap.md` section 6.1. Check pins 3 and 46 are not used for I2C | Continuity from each ESP32 pin to the same pad on each DAC board; no series device or inverter in the MUTE path unless separately reviewed and documented |
+| P4.4 | Wire the two I2S lanes (ADR 0018, `hw-pinmap.md` section 3): lane 0 GPIO4 to MCK, 5 to BCK, 6 to WSEL, 7 to DIN on DAC0 and DAC1 only; lane 1 GPIO13 to MCK, 11 to BCK, 12 to WSEL, 15 to DIN on DAC2 only. No pad is shared between the lanes. Then 8 to SDA, 9 to SCL and GPIO10 to the shared MUTE net on all three boards. Fit the single 470 ohm pull-down per `hw-pinmap.md` section 6.1. Check pins 3 and 46 are not used for I2C | Continuity from each ESP32 pin to the same pad on each DAC board of that lane, and none to the other lane's boards; no series device or inverter in the MUTE path unless separately reviewed and documented |
 | P4.5 | Wiring rules: clock and data wires 10 cm or shorter, a ground wire beside each clock line, star ground, both GND pads on the audio side | Done and photographed |
 | P4.6 | Do not fit external I2C pull-ups. Do not enable ESP32 internal pull-ups | None fitted |
 | P4.7 | Continuity: 3V3 to GND, and each signal to GND and to 3V3 | No shorts; each signal reads only the 470 ohm path where expected |
@@ -96,10 +96,10 @@ Needs Gate 0 for steps P2.4 and P2.5 (they use pin numbers).
 Entry criteria for the six-tone test (G1): Gate 0 and P0 to P5 all pass and are logged.
 Then follow `hw-pinmap.md` section 7:
 
-1. Scope BCK = 12.288 MHz, MCLK = 12.288 MHz, sync pulse one BCK wide.
+1. Scope (`hw-pinmap.md` section 4, ADR 0018): MCLK = 18.432 MHz on GPIO4 and GPIO13; lane 0 BCK = 6.144 MHz with a sync pulse one BCK wide; lane 1 BCK = 3.072 MHz; WS = 48 kHz on both lanes.
 2. Settle the two remaining UNVERIFIED TDM items (`hw-verification-notes.md` section 2): right sample position, and the one-BCK offset ambiguity.
-3. With clocks running, read back the detected-clock registers (`hw-verification-notes.md` section 4): 48 kHz detected, SCK 256 x fS, BCK 256 per frame, no clock error.
-4. Six distinct tones, one per slot, at no more than -30 dBFS (Kconfig `XOVER_BRINGUP_MAX_DBFS`, AGENTS S3), captured on the audio interface, amplifiers and speakers disconnected.
+3. With clocks running, read back the detected-clock registers (`hw-verification-notes.md` section 4): 48 kHz detected, SCK 384 x fS, BCK 128 per frame on DAC0 and DAC1 and 64 per frame on DAC2, no clock error.
+4. Six distinct tones, one per output (four lane 0 slots, two lane 1 channels), at no more than -30 dBFS (Kconfig `XOVER_BRINGUP_MAX_DBFS`, AGENTS S3), captured on the audio interface, amplifiers and speakers disconnected.
 
 ## Open items that block this checklist
 

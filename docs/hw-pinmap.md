@@ -28,10 +28,15 @@ but they cannot be used on this module. The RGB LED data pin is not labelled
 
 | Signal | GPIO | Module pin | Why this pin |
 |---|---:|---:|---|
-| I2S MCLK | 4 | 4 | plain GPIO, next to the other I2S pins |
-| I2S BCLK | 5 | 5 | same |
-| I2S WS (frame sync) | 6 | 6 | same |
-| I2S DOUT | 7 | 7 | same |
+| Lane 0 (I2S0) MCLK | 4 | 4 | plain GPIO, next to the other I2S pins |
+| Lane 0 (I2S0) BCLK | 5 | 5 | same |
+| Lane 0 (I2S0) WS (frame sync) | 6 | 6 | same |
+| Lane 0 (I2S0) DOUT ("DOUT0") | 7 | 7 | same |
+| Lane 1 (I2S1) MCLK ("MCLK1") | 13 | not recorded | approved by the maintainer 2026-12-01 (ADR 0018) |
+| Lane 1 (I2S1) BCLK ("BCLK1") | 11 | not recorded | same |
+| Lane 1 (I2S1) WS ("WS1") | 12 | not recorded | same |
+| Lane 1 (I2S1) DOUT ("DOUT2") | 15 | not recorded | same; next header pin after GPIO7 |
+| PCM1808 ADC data in (I2S1 RX) | 16 | not recorded | same (task T42) |
 | I2C SDA | 8 | 12 | Arduino default for the S3 |
 | I2C SCL | 9 | 17 | Arduino default for the S3 |
 | DAC mute (low = muted) | 10 | 18 | plain GPIO, one line to all three DACs |
@@ -43,6 +48,12 @@ Avoided: 0 (except the button), 3, 45, 46 strapping; 19, 20 native USB;
 GPIO3 and GPIO46 sit between 8 and 9 on the left header, so check the labels
 when wiring I2C.
 
+The lane 0 and lane 1 GPIO numbers are the values in
+`firmware/main/board_config.h` (`XOVER_PIN_I2S_*`, `XOVER_PIN_I2S1_*`,
+`XOVER_PIN_PCM1808_DOUT`). The module pin numbers of GPIO11 to 16 are not
+recorded in this repo; take them from the WROOM-1 datasheet pin table, not from
+this map. UNVERIFIED: no wiring check is recorded in `docs/bringup-log.md`.
+
 UNVERIFIED: the ESP32-S3 can route I2S signals to any GPIO through its pin
 matrix, but this datasheet defers that to the Technical Reference Manual, which
 has not been checked. Confirm in the TRM chapters "IO MUX and GPIO Matrix" and
@@ -50,19 +61,31 @@ has not been checked. Confirm in the TRM chapters "IO MUX and GPIO Matrix" and
 
 ## 3. Wiring to each DAC board
 
-All three DAC boards are wired in parallel to the same bus signals.
+Two I2S masters (ADR 0018). Lane 0 (I2S0) feeds DAC0 and DAC1; lane 1 (I2S1)
+feeds DAC2 and clocks the PCM1808 aux ADC. DAC2 takes its clocks only from the
+lane 1 pins; no pad is shared between the lanes and there is no jumper between
+them. I2C, MUTE, power and ground are common to all three boards. The full
+shield netlist, with the ADC, is `docs/hardware/shield-wiring.md`.
 
-| ESP32 | DAC pad | Notes |
-|---|---|---|
-| GPIO4 | MCK | 33 ohm series resistor at the ESP32 end |
-| GPIO5 | BCK | 33 ohm series resistor at the ESP32 end |
-| GPIO6 | WSEL | 33 ohm series resistor at the ESP32 end |
-| GPIO7 | DIN | 33 ohm series resistor at the ESP32 end |
-| GPIO8 | SDA | no external pull-up (section 6) |
-| GPIO9 | SCL | no external pull-up (section 6) |
-| GPIO10 | MUTE | 470 ohm pull-down to GND (section 6) |
-| 3V3 | VIN | feed all boards from the 3V3 pin |
-| GND | GND | star ground; use both GND pads for the audio side |
+| ESP32 | DAC0 pad | DAC1 pad | DAC2 pad | Notes |
+|---|---|---|---|---|
+| GPIO4 (MCLK, lane 0) | MCK | MCK | | 33 ohm series resistor at the ESP32 end |
+| GPIO5 (BCLK, lane 0) | BCK | BCK | | 33 ohm series resistor at the ESP32 end |
+| GPIO6 (WS, lane 0) | WSEL | WSEL | | 33 ohm series resistor at the ESP32 end |
+| GPIO7 (DOUT0, lane 0) | DIN | DIN | | 33 ohm series resistor at the ESP32 end |
+| GPIO13 (MCLK1, lane 1) | | | MCK | 33 ohm series resistor at the ESP32 end; also the PCM1808 SCKI |
+| GPIO11 (BCLK1, lane 1) | | | BCK | 33 ohm series resistor at the ESP32 end; also the PCM1808 BCK |
+| GPIO12 (WS1, lane 1) | | | WSEL | 33 ohm series resistor at the ESP32 end; also the PCM1808 LRCK |
+| GPIO15 (DOUT2, lane 1) | | | DIN | 33 ohm series resistor at the ESP32 end |
+| GPIO8 | SDA | SDA | SDA | no external pull-up (section 6) |
+| GPIO9 | SCL | SCL | SCL | no external pull-up (section 6) |
+| GPIO10 | MUTE | MUTE | MUTE | 470 ohm pull-down to GND (section 6) |
+| 3V3 | VIN | VIN | VIN | feed all boards from the 3V3 pin |
+| GND | GND | GND | GND | star ground; use both GND pads for the audio side |
+
+DAC2's DIN must not be connected to GPIO7, and DAC2's MCK, BCK and WSEL must not
+be connected to GPIO4, 5 or 6. The 33 ohm value and its position are the rule in
+section 6. Status: PROPOSED, UNVERIFIED.
 
 Straps on each board (the guide says an unconnected strap pad is low):
 
@@ -73,32 +96,54 @@ Straps on each board (the guide says an unconnected strap pad is low):
 | DAC 2 | open | 3V3 | open | 3V3 | 0x4E |
 
 MOD1 low and MOD2 high selects I2C control; TDM is available only in software
-control. Tie A1, A2 and MOD2 to the ESP32 3V3 pin, not to VIN, so that the
+control. DAC2 uses plain I2S, but it keeps the same straps so that all three
+boards are configured over I2C the same way. Tie A1, A2 and MOD2 to the ESP32 3V3 pin, not to VIN, so that the
 levels stay at 3.3 V even if VIN is ever moved to 5 V. Leave FMT, AGN, ATT0,
 FILT and DEEM unconnected. The "CLK Dir Sel" jumper on the back stays open, so
 each board takes its clock from the ESP32. The line outputs need a load of
 1 kohm or more.
 
-## 4. TDM frame and slot plan
+## 4. Frame and slot plan (two lanes, ADR 0018)
 
-48 kHz, 8 slots of 32 bit = 256 BCK per frame, so BCK = MCLK = 12.288 MHz. Eight
-slots are needed, not six: the PCM5122 allows TDM at 48 kHz only with
-128 or 256 BCK per sample (TDM/DSP rows of the datasheet's audio-interface table), and 6 x 32 = 192 is not allowed.
+Source for every number in this section: `firmware/main/board_config.h` and
+ADR 0018 (decision 3 and D-LANE1 = L1-B). The ESP32-S3 caps a TDM frame at
+128 BCK (ADR 0015, TRM check), so the six outputs are split over two I2S
+masters. Both lanes run at 48 kHz with MCLK = 384 x fS = 18.432 MHz
+(`mclk_multiple` 384, 160 MHz PLL source). The PCM5122 accepts SCK = 384 x fS at
+48 kHz (SLAS763C Table 32 and Table 104, as recorded in ADR 0015 "Datasheet check").
 
-| DAC | Address | Slots | Offset (Reg 0x29) | Output assignment (from the earlier placeholder, to be confirmed) |
-|---|---|---|---:|---|
-| DAC 0 | 0x4C | 0, 1 | 0 | left low / left high |
-| DAC 1 | 0x4D | 2, 3 | 64 | right low / right high |
-| DAC 2 | 0x4E | 4, 5 | 128 | sub channels |
-| none | | 6, 7 | | silent |
+| Lane | Controller | Format | Frame | BCK | `bclk_div` |
+|---|---|---|---|---|---:|
+| 0 | I2S0 master | TDM, PCM short frame sync | 4 slots x 32 bit = 128 BCK (`XOVER_TDM_SLOTS_PER_FRAME`, `XOVER_TDM_SLOT_BITS`) | 6.144 MHz | 3 |
+| 1 | I2S1 master | plain I2S (Philips) | 2 slots x 32 bit = 64 BCK (`XOVER_I2S1_SLOTS_PER_FRAME`, `XOVER_I2S1_SLOT_BITS`) | 3.072 MHz | 6 |
+
+The PCM5122 allows TDM at 48 kHz only with BCK = 128 x fS or 256 x fS (TDM/DSP
+rows of the datasheet's audio-interface table), so lane 0 uses 128. In plain
+I2S one board needs only 64 BCK, which is inside the PCM5122 BCK range of
+32 x fS to 256 x fS (`docs/hw-verification-notes.md` section 1, Table 82).
+
+| DAC | Address | Lane | Slots | Offset (Reg 0x29) | Output assignment (from the earlier placeholder, to be confirmed) |
+|---|---|---:|---|---:|---|
+| DAC 0 | 0x4C | 0 | 0, 1 | 0 (`XOVER_DAC0_TDM_OFFSET_BCK`) | left low / left high |
+| DAC 1 | 0x4D | 0 | 2, 3 | 64 (`XOVER_DAC1_TDM_OFFSET_BCK`) | right low / right high |
+| DAC 2 | 0x4E | 1 | I2S left, right | not set (plain I2S; `docs/questions.md` Q14) | sub channels |
+
+All four lane 0 slots carry audio (`XOVER_TDM_SLOT_MASK` 0x0F).
 
 PCM5122 registers, Page 0 (datasheet tables 83 and 84):
-Reg 0x28 AFMT = 01 (TDM/DSP) and ALEN = 11 (32 bit), which is 0x13 if the
-reserved bits are written as 0; Reg 0x29 AOFS = offset in BCK from the frame start.
+- DAC0 and DAC1: Reg 0x28 AFMT = 01 (TDM/DSP) and ALEN = 11 (32 bit), which is
+  0x13 if the reserved bits are written as 0; Reg 0x29 AOFS = offset in BCK from
+  the frame start.
+- DAC2: Reg 0x28 needs AFMT = I2S and ALEN = 32 bit. The Table 83 code for I2S is
+  not recorded in this repo yet (`docs/questions.md` Q14), so no value is given here.
 
-ESP32 side (intent for T08, not built): I2S TDM master, PCM short frame sync
-(the datasheet needs the sync to be at least 1 BCK wide, rising edge = frame
-start), 32 bit slots, `total_slot` = 8, slot mask 0x3F, MCLK = 256 x fS.
+ESP32 side (T29b `tdmout`, ADR 0018 decision 4): lane 0 is an I2S0 TDM master,
+PCM short frame sync (the datasheet needs the sync to be at least 1 BCK wide,
+rising edge = frame start), 32 bit slots, 4 slots, slot mask 0x0F. Lane 1 is an
+I2S1 standard-mode master, 2 x 32 bit. Both use `mclk_multiple` 384. Both DMA
+rings are preloaded with silence and `i2s_channel_enable()` is called for I2S0
+and then I2S1 back to back from one task on core 1. The constant start offset
+between the lanes has a 100 us budget (ADR 0018 decision 6; checked by T40).
 
 UNVERIFIED, to be settled at bring-up:
 - whether each DAC's right sample follows its left sample immediately (the
@@ -119,7 +164,7 @@ Read from the Adafruit Eagle schematic/netlist in `adafruit/Adafruit-PCM5122-I2S
 | Item | Finding | What to do |
 |---|---|---|
 | I2C pull-ups | each DAC board pulls SDA and SCL up to its 3.3 V (about 10 kohm; three boards in parallel are about 3.3 kohm) | add none; do not enable the ESP32 internal pull-ups; start at 100 kHz, try 400 kHz after a scope check |
-| I2S lines | 12.288 MHz clocks over jumper wires to three loads | 33 ohm series resistor at the ESP32 end of MCLK, BCLK, WS and DOUT; keep wires short, with a ground wire beside each clock; tune on a scope |
+| I2S lines | Two lanes over hookup wires (section 4): MCLK 18.432 MHz on both, BCK 6.144 MHz on lane 0 (two DAC loads) and 3.072 MHz on lane 1 (DAC2 and the PCM1808) | 33 ohm series resistor at the ESP32 end of MCLK, BCLK, WS and DOUT on each lane (GPIO4 to 7 and GPIO11, 12, 13, 15); keep wires short, with a ground wire beside each clock; tune on a scope |
 | MUTE | Each board has a 10 kΩ pull-up from 3.3 V to MUTE (Adafruit schematic R1, gate G$4); MUTE connects directly to XSMT pin 25 with no inverter. XSMT is active-low: low = mute, high = unmute. | Keep the proposed 470 Ω pull-down from GPIO10 to GND for muted-at-boot behaviour; with three 10 kΩ pull-ups in parallel (about 3.33 kΩ), the shared line is about 0.41 V. GPIO10 high must override this pull-down to unmute; verify the actual high level/current on the assembled system before releasing the safety gate. |
 | MUTE note | The schematic's text annotation “LOW = Mute Off / HIGH = Mute On” is incorrect. The TI datasheet, Adafruit guide and schematic netlist agree: MUTE is directly connected to active-low XSMT, with an onboard 10 kΩ pull-up. | Do not reverse the project's polarity or swap the 470 Ω pull-down. Verify the assembled idle voltage and that GPIO10 low mutes / high unmutes; if the measurement disagrees, stop and inspect the board revision/wiring rather than assuming an inverter. |
 | Strap pins | MOD1, MOD2, A1 and A2 are pulled to ground on the board | tie to 3V3 only where section 3 says |
@@ -194,8 +239,8 @@ stop and update the human-owned pin map before changing firmware.
 
 1. Multimeter: assembled MUTE idle voltage and GPIO10 low/high levels, SDA/SCL pull-up voltage, strap pad levels, 3V3 at each VIN.
 2. I2C scan finds 0x4C, 0x4D and 0x4E and nothing else.
-3. Scope: BCK = 12.288 MHz, MCLK = 12.288 MHz, sync pulse one BCK wide.
-4. Six distinct tones, one per slot, at no more than -30 dBFS with amplifiers and speakers disconnected (gate G1).
+3. Scope (section 4): MCLK = 18.432 MHz on GPIO4 and GPIO13; lane 0 BCK (GPIO5) = 6.144 MHz with a sync pulse one BCK wide; lane 1 BCK (GPIO11) = 3.072 MHz; WS = 48 kHz on GPIO6 and GPIO12.
+4. Six distinct tones, one per output (four lane 0 slots, two lane 1 channels), at no more than -30 dBFS with amplifiers and speakers disconnected (gate G1).
 5. Record results in `docs/bringup-log.md`.
 
 ## 8. Not decided here

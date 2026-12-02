@@ -103,7 +103,7 @@ Rules, each returning one message string on failure:
 - B2: the two values are equal.
 - B3: `is_ancestor(sha)` is True. False → "basis_commit is not an ancestor of HEAD". None → "cannot verify basis_commit; full history needed (git fetch --unshallow)". The rule never skips silently.
 - B4: `set(repo_files["paths"]) == tree_paths(sha)`, and `repo_files["paths"]` has no duplicates. Report at most 5 differing paths in the message.
-- B5: every task `state` is one of `open`, `blocked`, `merged`, `needs_rework`.
+- B5: every task `state` is one of `open`, `blocked`, `review`, `merged`, `needs_rework`. `review` means the work is pushed and waits for the maintainer's PR and merge (added by T33, 2026-12-03).
 
 Git helpers use `subprocess.run([...], check=False)` with a list argv (no shell): `git merge-base --is-ancestor <sha> HEAD` (exit 0 → True, 1 → False, anything else → None) and `git ls-tree -r --full-tree <sha>` filtered to lines whose object type is `blob`. Wire the function into `check_planning()` after the existing `planning_errors` call. Add the selftest to `selftest_planning()` in the same style as the existing cases.
 
