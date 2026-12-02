@@ -5,7 +5,7 @@ ESP32-S3 + 3x PCM5122 over I2S TDM. DSP runs on core 1 at 48 kHz.
 
 Precompiled DSP blocks live in firmware. A JSON config wires blocks together and sets parameters, so changing speakers does not require rebuilding firmware.
 
-See docs/requirements.md, docs/architecture.md, docs/audio-source.md, and docs/hw-pinmap.md. The 8 MB partition layout in firmware/partitions.csv is provisional: verify the actual module flash size before flashing.
+See docs/requirements.md, docs/architecture.md, docs/audio-source.md, and docs/hw-pinmap.md. firmware/partitions.csv is a 16 MB layout for the ESP32-S3-WROOM-1-N16R8; the flash size reported by the product firmware boot log is UNVERIFIED (T39).
 
 ## Status
 The architecture is chain-per-output (ADR 0012 and ADR 0014; both are Proposed).

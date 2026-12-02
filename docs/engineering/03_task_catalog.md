@@ -109,7 +109,7 @@ build, CTest, sanitizers, and coverage; record command output.
 | T29b | blocked | T29a merged |
 | T29c | blocked | T29b merged |
 | T33 | blocked | T29b merged |
-| T39 | open | nothing |
+| T39 | merged | PR #102; boot log check UNVERIFIED |
 | T40 | blocked | T29b merged |
 | T41 | blocked | T29b merged, chain runtime contract (not carded yet), T40 result inside the budget |
 | T42 | blocked | T29b merged |
@@ -345,7 +345,7 @@ The maintainer confirmed on 2026-12-01 that the board has 16 MB flash (N16R8 dat
 
 ## T39 — Product flash size and partition table
 
-**State:** open. No dependency (16 MB confirmed).
+**State:** merged (PR #102). The boot log check on the board is UNVERIFIED until a human records it.
 
 **Objective:** `CONFIG_ESPTOOLPY_FLASHSIZE` and `firmware/partitions.csv` match the confirmed flash size.
 
@@ -417,7 +417,7 @@ Order of work after this planning PR. Each line is one card and one PR.
 
 1. Maintainer actions still open: ADR 0015, 0016 and 0017 (Step 4 only). Done 2026-12-01: ADR 0018, D-LANE1 = L1-B, the 100 us budget, the lane 1 pins and 16 MB flash.
 2. Independent of the gates: `WAVDEC` (state open in `task_state.json`) as the host-testable source decoder, and the reconcile PR for the T28 catalog row.
-3. T29a, then T29b, then T29c. T33 follows T29b. T39 is independent and open now.
+3. T29a, then T29b, then T29c. T33 follows T29b. T39 is merged (PR #102).
 4. T40 (human run with Wi-Fi and the web UI active).
 5. Chain runtime contract and DSP task card, then T41.
 6. T42 (aux ADC), T43 (USB provisioning), then the control plane reissue and the bring-up tone through both lanes at -30 dBFS with speakers and amps disconnected (S3).

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "basis_commit": "4129d9d71497e869c697c294807112ab8b1085b8",
   "note": "Task ids for tests were inferred from docs/PLAN.md and docs/engineering/03_task_catalog.md; the maintainer must confirm entries marked inferred=true.",
   "tasks": [
@@ -229,7 +229,7 @@
     {
       "id": "T39",
       "title": "Product flash size and partition table to 16 MB",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": []
     },
