@@ -297,3 +297,47 @@ add_executable(test_dspchain_cfg tests/test_dspchain_cfg.c)
 target_include_directories(test_dspchain_cfg PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(test_dspchain_cfg PRIVATE dspchain_cfg)
 add_test(NAME test_dspchain_cfg COMMAND test_dspchain_cfg)
+
+# PROT-DSP (ADR 0021): protection detectors, thermal stages, limiter, link-min.
+add_library(dspprot STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/dspprot_build.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/dspprot_rt.c
+)
+target_include_directories(dspprot PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/include
+)
+target_include_directories(dspprot PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot
+)
+target_link_libraries(dspprot PUBLIC dspchain)
+if(NOT MSVC)
+    target_link_libraries(dspprot PRIVATE m)
+endif()
+
+add_executable(test_dspprot tests/test_dspprot.c)
+target_compile_definitions(test_dspprot PRIVATE
+    DSPPROT_VECTORS_PATH="${CMAKE_CURRENT_LIST_DIR}/../tools/protection_dsp_vectors.json"
+)
+target_link_libraries(test_dspprot PRIVATE dspprot cjson)
+if(NOT MSVC)
+    target_link_libraries(test_dspprot PRIVATE m)
+endif()
+add_test(NAME test_dspprot COMMAND test_dspprot)
+
+# PROT-DSP: device JSON protection block to dspprot_cfg_t (ADR 0021).
+add_library(dspprot_cfg STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/dspprot_cfg.c
+)
+target_link_libraries(dspprot_cfg PUBLIC dspprot dspchain_cfg cjson)
+target_include_directories(dspprot_cfg PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/include
+)
+add_executable(test_dspprot_cfg tests/test_dspprot_cfg.c)
+target_compile_definitions(test_dspprot_cfg PRIVATE
+    CONFIGS_DIR="${CMAKE_CURRENT_LIST_DIR}/../configs"
+)
+target_link_libraries(test_dspprot_cfg PRIVATE dspprot_cfg)
+if(NOT MSVC)
+    target_link_libraries(test_dspprot_cfg PRIVATE m)
+endif()
+add_test(NAME test_dspprot_cfg COMMAND test_dspprot_cfg)

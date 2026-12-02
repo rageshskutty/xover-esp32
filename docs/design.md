@@ -243,6 +243,7 @@ fresh validation; this is provisional and requires human safety review.
 | DSP noise floor | <= -110 dBFS unweighted 20 Hz-20 kHz target |
 | Swap click | no step above -60 dBFS target |
 | Allowed blocking calls in RT | I2S write and documented ring read |
+| `dspprot_process` (ADR 0021) | budget 200 us per 64-frame block for 6 slots with 4 weighting filters each; UNVERIFIED, to be measured by the T40/bench timing assertions |
 
 The 96-section cap and timing targets are not measured feasibility claims.
 The target report must record worst-case per-output chain cost, cycles,

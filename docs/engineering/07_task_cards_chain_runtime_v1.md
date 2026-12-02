@@ -15,7 +15,7 @@
 | CFG-PARSE | blocked | CHAIN-RT merged | 600 | 500 |
 | T41 (addendum) | blocked | T29b merged, CHAIN-RT merged, T40 result | 300 | 100 |
 | PROT-STATIC | blocked | STEP4 gates, numerical contract | 500 | 400 |
-| PROT-DSP | blocked | STEP4 gates, CHAIN-RT merged | 600 | 600 |
+| PROT-DSP | open (in review, branch `task/PROT-DSP`) | CHAIN-RT merged | 600 | 600 |
 | PROT-STORE (T07b) | blocked | human facts | 400 | 250 |
 | CFG-LIFECYCLE | blocked | CHAIN-RT, CFG-PARSE, PROT-STORE | 500 | 400 |
 | CTRL-API | blocked | CFG-LIFECYCLE, maintainer decisions | 800 | 400 |
@@ -75,7 +75,7 @@ Already carded elsewhere (not repeated): T29c, T33, T39 (`03_task_catalog.md`), 
 **Rules (5):** C1, C5, S1, S4, V3.
 
 ## PROT-DSP — detectors, thermal stages, limiter, link-min
-**State:** blocked on STEP4 (as above) and CHAIN-RT merged.
+**State:** open. Unblocked by the maintainer on 2026-12-03: the ESP implements generic protection blocks driven only by abstract designer-exported parameters from the JSON (weighting filters and peak threshold model Xmax, RMS stages model thermal, the ceiling models clipping); nothing speaker-specific is hardcoded (ADR 0014 section 1). Contract: ADR 0021; designer guide: `docs/protection-parameters.md`.
 **Scope:** implement ADR 0014 section 3 reference algorithm (weighting filter, peak detector with hold and release, 1 to 2 thermal RMS stages, link-min across `links` groups, fixed-lookahead limiter) behind `dspengine_protect_fn` of ADR 0019. The block-level hook lets a linked group take the minimum gain of its members.
 **Normative sources:** ADR 0014 section 3, `tools/protection_oracle.py` for detector and limiter vectors.
 **Missing before a card can be written:** the numerical-contract approval, per-output state layout and memory budget on target (R3), and the lookahead and latency decision (the schema fixes `lookahead_ms` to 0).
