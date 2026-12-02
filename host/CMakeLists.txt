@@ -52,6 +52,18 @@ if(NOT MSVC)
     target_link_libraries(dspblocks_eval PRIVATE m)
 endif()
 
+add_library(dspchain STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/dspchain_build.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/dspchain_design.c
+)
+target_include_directories(dspchain PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/include
+)
+target_include_directories(dspchain PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain
+)
+target_link_libraries(dspchain PUBLIC dspblocks)
+
 enable_testing()
 
 add_executable(test_sos
@@ -213,3 +225,18 @@ target_include_directories(wavdec PUBLIC
 add_executable(test_wavdec tests/test_wavdec.c)
 target_link_libraries(test_wavdec PRIVATE wavdec)
 add_test(NAME test_wavdec COMMAND test_wavdec)
+
+add_executable(test_dspchain_build tests/test_dspchain_build.c)
+target_link_libraries(test_dspchain_build PRIVATE dspchain)
+if(NOT MSVC)
+    target_link_libraries(test_dspchain_build PRIVATE m)
+endif()
+add_test(NAME test_dspchain_build COMMAND test_dspchain_build)
+
+add_executable(test_dspchain_design tests/test_dspchain_design.c)
+target_link_libraries(test_dspchain_design PRIVATE dspchain)
+if(NOT MSVC)
+    target_link_libraries(test_dspchain_design PRIVATE m)
+endif()
+add_test(NAME test_dspchain_design COMMAND test_dspchain_design)
+
