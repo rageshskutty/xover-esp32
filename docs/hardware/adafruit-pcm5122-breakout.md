@@ -166,7 +166,7 @@ The clock-ignore register is not a way to make invalid clocks acceptable. Defaul
 
 The official Adafruit guide is organized into Overview, Pinouts, CircuitPython Hardware Mode, CircuitPython I²C Mode, Arduino Hardware Mode, Arduino I²C Mode, Raspberry Pi and Downloads. Its Overview establishes the simplest three-signal I²S path and the optional-MCLK behaviour; Pinouts is the authority for the pad functions, mode-dependent pin reuse, address straps and clock-direction jumper. The code/example sections are useful for basic stereo bring-up and software-control patterns, but they do not demonstrate this project's ESP32-S3 multi-board TDM implementation.
 
-These examples help bring up a basic stereo breakout and software-control interface. They do **not** prove the project's ESP32-S3 two-lane TDM arrangement, eight-slot framing, three-DAC synchronisation, clock integrity or output-slot mapping. Those remain separate integration/bench tasks.
+These examples help bring up a basic stereo breakout and software-control interface. They do **not** prove the project's ESP32-S3 two-master arrangement (ADR 0018: lane 0 TDM, lane 1 plain I2S), per-lane framing, three-DAC synchronisation, clock integrity or output-slot mapping. Those remain separate integration/bench tasks.
 
 ## 9. Project wiring crosswalk
 
@@ -193,7 +193,7 @@ The visible breakout pad set has no pads labelled GPIO1–GPIO6. Do not plan a P
 
 ### 10.1 Proposed DAC signal to ESP32-S3 signal path
 
-The current proposal in `docs/hw-pinmap.md` / `firmware/main/board_config.h` assigns GPIO4–7 to the shared DAC serial bus. TRM Chapter 6, Table 6.11-1 (printed pages 483–484) identifies the I2S0 output signals available through the GPIO matrix. These are peripheral signal names, not fixed GPIO numbers.
+The current proposal in `docs/hw-pinmap.md` / `firmware/main/board_config.h` assigns GPIO4–7 to lane 0 (I2S0, DAC0 and DAC1) and GPIO13, 11, 12 and 15 to lane 1 (I2S1, DAC2; ADR 0018). The table below covers lane 0 only; the I2S1 signal numbers from Table 6.11-1 are not recorded in this note. TRM Chapter 6, Table 6.11-1 (printed pages 483–484) identifies the I2S0 output signals available through the GPIO matrix. These are peripheral signal names, not fixed GPIO numbers.
 
 | Project signal | ESP32-S3 GPIO proposal | I2S0 peripheral output in TRM Table 6.11-1 | Adafruit pad | TI PCM5122 pin |
 |---|---:|---|---|---|
@@ -226,7 +226,7 @@ TRM Chapter 28 (I2S Controller):
 - `I2S_TX_CLKM_CONF_REG`, offset `0x0034`: TX clock source/divider configuration (Register 28.14, printed page 1070).
 - Chapter 28 also defines the TX TDM channel control register and DMA/FIFO path. Consult the exact field definitions for the silicon revision before configuring slot masks/channel count.
 
-For the project's 48-kHz, eight-slot, 32-bit proposal, the frame has 256 BCK per sample and a 12.288-MHz BCK. The corresponding intended I2S TX setup is TDM enabled, 32 valid bits per channel/slot and eight total slots. The exact WS pulse width, MSB shift, BCK divider and clock-source values must be derived together from the TRM, ESP-IDF version and PCM5122 timing diagrams; they are not finalized by this cross-reference. Do not translate the descriptive target into raw register constants without a dedicated review and waveform test.
+For the project's current plan (ADR 0018, `firmware/main/board_config.h`), lane 0 is an I2S0 TDM master at 48 kHz with 4 slots x 32 bit = 128 BCK per sample (BCK 6.144 MHz), and lane 1 is an I2S1 plain-I2S master with 2 slots x 32 bit = 64 BCK (BCK 3.072 MHz); both use MCLK = 384 x fS = 18.432 MHz. The ESP32-S3 caps a TDM frame at 128 BCK (ADR 0015, TRM check), which rules out the earlier single eight-slot frame (HISTORICAL). The exact WS pulse width, MSB shift, BCK divider and clock-source values come from the ESP-IDF driver configuration in `tdmout` (T29b) and the PCM5122 timing diagrams; they are not finalized by this cross-reference. Do not translate the descriptive target into raw register constants without a dedicated review and waveform test.
 
 ### 10.4 I2C controller cross-reference
 
@@ -240,7 +240,7 @@ The ESP32-S3 TRM Table 4.3-3 places I2C0 at `0x6001_3000` and I2C1 at `0x6002_70
 | GPIO8/9 available as proposed I2C pads | TRM + module-pin-map sourced | Confirm board header wiring and I2C scan |
 | GPIO10 as mute output | TRM + board pin-map proposal; MUTE-to-XSMT polarity and onboard pull-up are schematic/datasheet sourced | Measure the assembled shared-line voltage with the external 470 Ω pull-down and verify GPIO10 low=mute / high=unmute |
 | I2S0 TDM TX capability and control fields | TRM-SOURCED | Confirm ESP-IDF release, exact driver semantics and selected clock/framing values |
-| 48 kHz × 8 × 32-bit target = 12.288 MHz BCK | Calculated from proposal | Scope-verify clock and frame |
+| Lane 0: 48 kHz × 4 × 32 bit = 6.144 MHz BCK; lane 1: 48 kHz × 2 × 32 bit = 3.072 MHz BCK; MCLK 384 × fS = 18.432 MHz (ADR 0018) | Calculated from `board_config.h` | Scope-verify clocks and frames on both lanes |
 | Three DACs receive correct slots/offsets | PROPOSED | Bench-test with low-level unique slot tones, amps/speakers disconnected |
 | Register configuration values and GPIO matrix routing in firmware | NOT YET VERIFIED HERE | Trace actual firmware/ESP-IDF driver implementation and compare to TRM |
 

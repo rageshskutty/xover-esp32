@@ -10,8 +10,9 @@ bench test passes. This note does not change `firmware/main/board_config.h`,
 > (I2S1, GPIO13, 11, 12, 15) feeds DAC2. The PCM1808 ADC is a slave of lane 1 at
 > 64 BCK: its SCKI, BCK and LRCK come from MCLK1, BCLK1 and WS1, and only its data
 > goes to the ESP32, on `GPIO16`. GPIO17 and GPIO18 are released. The earlier
-> one-bus drawing (ADR 0015 Option A, shared BCLK and WS) was deleted; it is in
-> the git history.
+> one-bus drawing (ADR 0015 Option A, shared BCLK and WS), `shield-wiring.svg`,
+> is kept only as a historical record and is marked HISTORICAL in the drawing
+> itself; do not wire from it. The current drawing is `shield-wiring-two-master.svg`.
 
 The shield is a perfboard that sits on the ESP32-S3 dev board header, with the
 three DAC boards and the ADC board mounted on top of it.
@@ -92,6 +93,8 @@ PCM1808 module for resistors of its own before fitting R6.
   rule, and the shared BCLK1 and WS1 loading with the ADC.
 - GPIO15 (DOUT2), GPIO11, 12, 13 and GPIO16 were approved by the maintainer on
   2026-12-01 (ADR 0018). GATE-DOUT2 is closed.
-- No firmware that builds exists yet for this shield: every `target-build`
-  fails on the `_Static_assert` in `tdmout.c` until T29b lands. A test-only
-  build is needed for the bench test.
+- Clock rates on the shield (`hw-pinmap.md` section 4, ADR 0018): MCLK0 and
+  MCLK1 18.432 MHz, BCLK0 6.144 MHz, BCLK1 3.072 MHz, WS0 and WS1 48 kHz.
+  UNVERIFIED.
+- T29b (two-master `tdmout`) is merged; no bench run of it on this shield is
+  recorded in `docs/bringup-log.md`.

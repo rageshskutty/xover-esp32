@@ -4,6 +4,7 @@
 - Date: 2026-11-24
 - Amended: 2026-11-25 (S3 TRM v1.8 check added, docs only; the decision is unchanged)
 - Note 2026-12-01: ADR 0018 (Proposed) replaces the I2S1-slave part of Option A with two I2S masters, after the GATE-SPIKE v4 bench run. If 0018 is accepted this ADR stays as the record of the 128-bit frame limit and the PCM5122 SCK check.
+- HISTORICAL in part (T33, 2026-12-03): ADR 0018 was accepted on 2026-12-01. Statements below about the earlier single 8-slot frame (256 BCK, 256 x fS MCLK) describe the repo before this ADR, and the I2S1-slave sections (Option A, shared BCLK and WS pads, jumper fallback) are superseded. The 128-bit frame limit, the 384 x fS MCLK and the PCM5122 datasheet check remain current.
 - Task: review correction plan Steps 1-5 (Q6)
 
 ## Context
