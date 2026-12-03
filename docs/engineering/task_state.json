@@ -645,9 +645,11 @@
     {
       "id": "V2-02",
       "title": "BLE-PROV provisioning boot mode",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xoprov"
+      ],
       "model": "sonnet"
     },
     {

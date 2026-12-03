@@ -12,6 +12,7 @@
 #include "adminwin_idf.h"
 #include "xocons.h"
 #include "xocons_parse.h"
+#include "xoprov.h"
 #include "xosec.h"
 #include "xosec_nvs.h"
 
@@ -145,6 +146,36 @@ static void cons_token_gen(void)
     cons_wipe(buf, sizeof(buf));
 }
 
+static void cons_prov_start(void)
+{
+    const esp_err_t e = xoprov_request();
+    if (e != ESP_OK) {
+        cons_reply_esp(e, "OK");
+        return;
+    }
+    cons_reply("OK rebooting into provisioning mode");
+    vTaskDelay(pdMS_TO_TICKS(CONS_REBOOT_MS));
+    esp_restart();
+}
+
+static void cons_prov_show(void)
+{
+    char secret[XOPROV_POP_CAP];
+    char buf[CONS_REPLY_CAP];
+    const esp_err_t e = xoprov_pop_get(secret);
+    if (e != ESP_OK) {
+        cons_wipe(secret, sizeof(secret));
+        cons_reply_esp(e, "OK");
+        return;
+    }
+    buf[0] = '\0';
+    (void)strncat(buf, "OK ", sizeof(buf) - 1U);
+    (void)strncat(buf, secret, sizeof(buf) - strlen(buf) - 1U);
+    cons_wipe(secret, sizeof(secret));
+    cons_reply(buf);
+    cons_wipe(buf, sizeof(buf));
+}
+
 static void cons_status(void)
 {
     char buf[CONS_STATUS_CAP];
@@ -189,6 +220,12 @@ static void cons_handle_line(const char *line, size_t len)
         break;
     case XOCONS_CMD_ADMIN_ARM:
         cons_reply_esp(adminwin_idf_serial_arm(), "OK");
+        break;
+    case XOCONS_CMD_PROV_START:
+        cons_prov_start();
+        break;
+    case XOCONS_CMD_PROV_POP:
+        cons_prov_show();
         break;
     case XOCONS_CMD_REBOOT:
         cons_reply("OK");
