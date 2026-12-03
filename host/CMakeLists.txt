@@ -147,6 +147,9 @@ target_include_directories(dspfeed PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspfeed/include
 )
 target_link_libraries(dspfeed PUBLIC dspchain tdm_pack)
+if(NOT MSVC)
+    target_link_libraries(dspfeed PUBLIC m)
+endif()
 
 add_executable(test_sos_response tests/test_sos_response.c)
 target_link_libraries(test_sos_response PRIVATE dspblocks)
