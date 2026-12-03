@@ -1,9 +1,9 @@
 # V2 task cards: user controls (ADR 0028)
 
-All four cards wait for the maintainer to approve ADR 0028 (Q24).
+ADR 0028 was approved by the maintainer on 2026-12-03 (Q24). V2-04 is open; the others follow in order.
 
 ## V2-04 SRC-CLICK: source button and click detector
-- **Sonnet, depends on ADR 0028 approval and V2-01. Branch `task/V2-04-src-click`. Est. 100 LOC + 150 LOC tests.**
+- **Sonnet, ADR 0028 approved, depends on V2-01 (merged). Branch `task/V2-04-src-click`. Est. 100 LOC + 150 LOC tests.**
 - **Read only:** `firmware/components/adminwin/include/admin_window.h`, `prov_gesture.h` and the `admin_task` loop in `adminwin_idf.c` (sampling and masking order); ADR 0027; ADR 0028 decisions 1 and 2.
 - **Create:**
   - `firmware/components/adminwin/include/src_click.h`, `src_click.c` (pure C);

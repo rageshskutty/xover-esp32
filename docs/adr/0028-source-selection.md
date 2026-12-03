@@ -1,7 +1,7 @@
 # ADR 0028: user controls (source, EQ, volume) by button, user access point and web page
 
-Status: Proposed (V2-00b). Adds a user control and puts prompt audio on the outputs. Needs the
-maintainer's approval (docs/questions.md Q24) before cards V2-04 to V2-07 start.
+Status: Accepted. The maintainer approved it as drafted on 2026-12-03 (docs/questions.md Q24).
+Cards V2-04 to V2-07 may start in order.
 
 ## Context
 V1 has one input, the PCM1808 AUX ADC (`audiosrc`, ADR 0020). Nothing selects between sources.

@@ -650,8 +650,8 @@
     },
     {
       "id": "V2-04",
-      "title": "SRC-CLICK source button and click detector (waits for ADR-0028)",
-      "state": "blocked",
+      "title": "SRC-CLICK source button and click detector",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
