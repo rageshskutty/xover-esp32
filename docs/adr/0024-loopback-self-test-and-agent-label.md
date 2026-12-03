@@ -40,3 +40,26 @@ the serial log itself.
 - tdmout is a CODEOWNERS path. The loopback change is compiled only into
   LOOPBACK builds, and CI builds that mode in the target matrix.
 - AGENTS.md V1 is amended to name the new label and its limits.
+
+## Amendment: LOOPBACK-DSP (V1-31)
+
+A second self-test mode, `CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP`, runs a validated
+configuration through the real path and reads the result back through the same
+internal loopback: tone producer, `dsptask` on core 1, `dspfeed_process_block`,
+engine and protection, `tdm_pack`, `tdmout`, readers on core 0. Decisions:
+
+- D1 `dsptask` is used unchanged. Its source is `audiosrc`, so in this mode
+  `audiosrc_start()` creates a tone producer (core 0, priority 5, one tick per
+  fill, keeps 768 frames queued) instead of the PCM1808 RX producer. Lane 1 RX
+  reads lane 1 TX here, so the RX producer would feed the output back into the
+  input.
+- D2 Public contract added in `audiosrc_tone.h`: `audiosrc_tone_fill`
+  (pure, host-tested) and `audiosrc_tone_set` (this mode only). The tone is
+  capped at -30 dBFS (AGENTS S3); the DAC mute pin is never touched (S2).
+- D3 The loopback paths in `tdmout.c` are enabled for LOOPBACK and
+  LOOPBACK-DSP through one local macro; LOOPBACK behaviour is unchanged.
+- Fixture `configs/examples/loopback_dsp.json` is synthetic and may be
+  committed. Expected levels are `-30 + dspprot_static_bound_db`, proved on the
+  host by `test_loopback_dsp_model`. PASS rules and result lines are those of
+  card V1-31. The label HW-VERIFIED (agent, loopback) covers the digital chain
+  output only, as in item 4 above.

@@ -19,6 +19,13 @@
 #include "board_config.h"
 #include "tdm_pack.h"
 
+/* ADR 0024: internal loopback (din equals dout) in LOOPBACK and LOOPBACK-DSP builds. */
+#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK) || defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
+#define TDMOUT_LOOPBACK 1
+#else
+#define TDMOUT_LOOPBACK 0
+#endif
+
 _Static_assert(XOVER_SAMPLE_RATE_HZ == 48000, "sample rate must be 48 kHz");
 
 _Static_assert(XOVER_TDM_SLOT_BITS == 32, "lane 0 slot bits must be 32");
@@ -63,7 +70,7 @@ _Static_assert(TDMOUT_DMA_FRAME_NUM > 0U, "DMA frame count must be positive");
 
 static i2s_chan_handle_t s_tx_chan[TDMOUT_LANE_COUNT] = {NULL, NULL};
 static i2s_chan_handle_t s_rx_chan1 = NULL;
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
 static i2s_chan_handle_t s_rx_chan0 = NULL;
 #endif
 static bool s_initialized = false;
@@ -90,7 +97,7 @@ static void tdmout_release_handles(void)
         (void)i2s_del_channel(s_rx_chan1);
         s_rx_chan1 = NULL;
     }
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
     if (s_rx_chan0 != NULL) {
         (void)i2s_del_channel(s_rx_chan0);
         s_rx_chan0 = NULL;
@@ -135,7 +142,7 @@ esp_err_t tdmout_init(void)
     }
 
     i2s_chan_config_t chan_cfg0 = tdmout_make_chan_cfg(I2S_NUM_0);
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
     /* ADR 0024: lane 0 is a TX + RX pair so its data out can be read back. */
     esp_err_t ret = i2s_new_channel(&chan_cfg0, &s_tx_chan[TDMOUT_LANE0], &s_rx_chan0);
 #else
@@ -143,7 +150,7 @@ esp_err_t tdmout_init(void)
 #endif
     if (ret != ESP_OK) {
         s_tx_chan[TDMOUT_LANE0] = NULL;
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
         s_rx_chan0 = NULL;
 #endif
         return ret;
@@ -171,7 +178,7 @@ esp_err_t tdmout_init(void)
             .bclk = (gpio_num_t)XOVER_PIN_I2S_BCLK,
             .ws = (gpio_num_t)XOVER_PIN_I2S_WS,
             .dout = (gpio_num_t)XOVER_PIN_I2S_DOUT,
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
             .din = (gpio_num_t)XOVER_PIN_I2S_DOUT,
 #else
             .din = I2S_GPIO_UNUSED,
@@ -192,7 +199,7 @@ esp_err_t tdmout_init(void)
         tdmout_release_handles();
         return ret;
     }
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
     ret = i2s_channel_init_tdm_mode(s_rx_chan0, &tdm_cfg);
     if (ret != ESP_OK) {
         tdmout_release_handles();
@@ -208,7 +215,7 @@ esp_err_t tdmout_init(void)
             .bclk = (gpio_num_t)XOVER_PIN_I2S1_BCLK,
             .ws = (gpio_num_t)XOVER_PIN_I2S1_WS,
             .dout = (gpio_num_t)XOVER_PIN_I2S1_DOUT,
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
             .din = (gpio_num_t)XOVER_PIN_I2S1_DOUT,
 #else
             .din = I2S_GPIO_UNUSED,
@@ -238,7 +245,7 @@ esp_err_t tdmout_init(void)
      * ADR 0020). If the driver rejects this configuration, init fails
      * cleanly; do not bypass the driver. */
     i2s_std_config_t rx_cfg = std_cfg;
-#if !defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if !TDMOUT_LOOPBACK
     /* LOOPBACK (ADR 0024): din equals dout, so RX reads TX and no PCM1808 is used. */
     rx_cfg.gpio_cfg.din = (gpio_num_t)XOVER_PIN_PCM1808_DOUT;
     rx_cfg.gpio_cfg.dout = I2S_GPIO_UNUSED;
@@ -291,7 +298,7 @@ esp_err_t tdmout_start(void)
         (void)i2s_channel_disable(s_tx_chan[TDMOUT_LANE0]);
         return ret;
     }
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
     ret = i2s_channel_enable(s_rx_chan0);
     if (ret != ESP_OK) {
         (void)i2s_channel_disable(s_rx_chan1); /* best-effort rollback */
@@ -313,7 +320,7 @@ esp_err_t tdmout_stop(void)
 
     /* RX first, so the ADC stops being read before its clocks go away. */
     esp_err_t first_err = i2s_channel_disable(s_rx_chan1);
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
     const esp_err_t rx0_err = i2s_channel_disable(s_rx_chan0);
     if (first_err == ESP_OK) {
         first_err = rx0_err;
@@ -363,7 +370,7 @@ esp_err_t tdmout_deinit(void)
         }
         s_rx_chan1 = NULL;
     }
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
     if (s_rx_chan0 != NULL) {
         esp_err_t ret = i2s_del_channel(s_rx_chan0);
         if (first_err == ESP_OK) {
@@ -427,7 +434,7 @@ esp_err_t tdmout_lane0_rx_read(void *dst, size_t max_bytes, size_t *bytes_read, 
         (((uintptr_t)dst) % sizeof(int32_t)) != 0U) {
         return ESP_ERR_INVALID_ARG;
     }
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#if TDMOUT_LOOPBACK
     if (!s_initialized || !s_running) {
         return ESP_ERR_INVALID_STATE;
     }

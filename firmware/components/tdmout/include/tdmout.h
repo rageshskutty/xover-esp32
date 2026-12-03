@@ -124,8 +124,8 @@ esp_err_t tdmout_lane1_rx_read(void *dst, size_t max_bytes, size_t *bytes_read, 
 /*
  * Read raw 32-bit I2S slots from the lane 0 RX channel (ADR 0024, loopback
  * self-test only). Same contract and argument checks as
- * tdmout_lane1_rx_read. In a build without CONFIG_XOVER_BRINGUP_MODE_LOOPBACK
- * it returns ESP_ERR_NOT_SUPPORTED after the argument checks.
+ * tdmout_lane1_rx_read. In a build without CONFIG_XOVER_BRINGUP_MODE_LOOPBACK or
+ * CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP it returns ESP_ERR_NOT_SUPPORTED after the argument checks.
  */
 esp_err_t tdmout_lane0_rx_read(void *dst, size_t max_bytes, size_t *bytes_read, uint32_t timeout_ms);
 

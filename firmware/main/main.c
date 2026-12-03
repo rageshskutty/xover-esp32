@@ -17,6 +17,9 @@
 #if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
 #include "bringup_loopback.h"
 #endif
+#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
+#include "bringup_loopback_dsp.h"
+#endif
 #if defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
 #include "bringup_tone2.h"
 #endif
@@ -49,6 +52,7 @@ static const uint16_t I2C_SCAN_ADDR_FIRST = 0x08U;
 static const uint16_t I2C_SCAN_ADDR_LAST = 0x77U;
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET)
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
 #endif
 
@@ -178,6 +182,11 @@ void app_main(void)
     /* LOOPBACK mode (ADR 0024): never returns, mute stays low */
     ESP_LOGI(TAG, "bringup mode: LOOPBACK (outputs muted, internal loopback)");
     bringup_loopback_run();
+
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
+    /* LOOPBACK-DSP mode (V1-31): never returns, mute stays low */
+    ESP_LOGI(TAG, "bringup mode: LOOPBACK-DSP (outputs muted, DSP chain through internal loopback)");
+    bringup_loopback_dsp_run();
 
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
     /* TONE mode (V1-27): never returns, mute stays low unless XOVER_BRINGUP_TONE_UNMUTE (AGENTS S3) */

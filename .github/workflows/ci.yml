@@ -44,6 +44,9 @@ jobs:
             all="$all,\"loopback\""
             short="$short,\"loopback\""
           fi
+          if grep -q 'XOVER_BRINGUP_MODE_LOOPBACK_DSP' firmware/main/Kconfig.projbuild; then
+            all="$all,\"loopback-dsp\""
+          fi
           if [ "$EVENT" = workflow_dispatch ] || [ "$REF" = refs/heads/main ]; then
             host=true; target=true; modes="[$all]"
           else
@@ -178,6 +181,7 @@ jobs:
             laneoffset) overrides="CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y" ;;
             tone) overrides="CONFIG_XOVER_BRINGUP_MODE_TONE=y" ;;
             loopback) overrides="CONFIG_XOVER_BRINGUP_MODE_LOOPBACK=y" ;;
+            loopback-dsp) overrides="CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP=y" ;;
             *) echo "unknown mode $MODE"; exit 1 ;;
           esac
           mkdir -p "build/$MODE"

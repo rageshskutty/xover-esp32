@@ -270,6 +270,14 @@ full-block service, and deadline margin must be reported separately.
   mute behavior, and power-supply limits are human-owned.
 - Startup keeps DAC soft-mute and amplifier mute asserted, starts I2S with
   zeros, validates protection/configuration, then ramps up.
+- Bring-up mode LOOPBACK-DSP (V1-31, ADR 0024 amendment) runs a validated
+  synthetic configuration (`configs/examples/loopback_dsp.json`) through the
+  real path with no DAC: tone producer (core 0) to `dsptask` (core 1), engine
+  and protection, `tdm_pack`, `tdmout`, internal loopback, readers on core 0.
+  It checks six slots at 100, 1000 and 5000 Hz against
+  `-30 + dspprot_static_bound_db` (0.5 dB), the S7 ramp lengths and the task
+  counters over a soak. The DAC mute pin stays low. Board results are
+  UNVERIFIED until captured per ADR 0024.
 
 ## 10. Security
 

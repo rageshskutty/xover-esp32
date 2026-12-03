@@ -521,3 +521,36 @@ target_compile_definitions(test_xocfg_build PRIVATE
 )
 target_link_libraries(test_xocfg_build PRIVATE xocfg)
 add_test(NAME test_xocfg_build COMMAND test_xocfg_build)
+
+# V1-31 LOOPBACK-DSP: tone generator, meter and the host model of the fixture (ADR 0024 amendment).
+if(NOT MSVC)
+    add_library(audiosrc_tone STATIC
+        ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/audiosrc/audiosrc_tone.c
+    )
+    target_include_directories(audiosrc_tone PUBLIC
+        ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/audiosrc/include
+        ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/audiosrc/internal
+    )
+    target_link_libraries(audiosrc_tone PUBLIC m)
+
+    add_library(lbdsp_meter STATIC
+        ${CMAKE_CURRENT_LIST_DIR}/../firmware/main/loopback_dsp_meter.c
+    )
+    target_include_directories(lbdsp_meter PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/main)
+    target_link_libraries(lbdsp_meter PUBLIC m)
+
+    add_executable(test_audiosrc_tone tests/test_audiosrc_tone.c)
+    target_link_libraries(test_audiosrc_tone PRIVATE audiosrc_tone m)
+    add_test(NAME test_audiosrc_tone COMMAND test_audiosrc_tone)
+
+    add_executable(test_loopback_dsp_meter tests/test_loopback_dsp_meter.c)
+    target_link_libraries(test_loopback_dsp_meter PRIVATE lbdsp_meter m)
+    add_test(NAME test_loopback_dsp_meter COMMAND test_loopback_dsp_meter)
+
+    add_executable(test_loopback_dsp_model tests/test_loopback_dsp_model.c)
+    target_compile_definitions(test_loopback_dsp_model PRIVATE
+        CONFIGS_DIR="${CMAKE_CURRENT_LIST_DIR}/../configs"
+    )
+    target_link_libraries(test_loopback_dsp_model PRIVATE audiosrc_tone lbdsp_meter xocfg dspfeed dspprot dspchain m)
+    add_test(NAME test_loopback_dsp_model COMMAND test_loopback_dsp_model)
+endif()

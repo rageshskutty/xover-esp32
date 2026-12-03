@@ -210,6 +210,9 @@ threading contract must be reconciled with the final DSP runtime contract.
 No decoder or network work is allowed in the DSP task.
 `size_t audiosrc_available(void)` returns the queued frame count (V1-17, ADR 0023 D2).
 `dsptask.h` (V1-17, ADR 0023 D1-D3): `dsptask_start(dspengine_t *)` creates the core-1 audio task; `dsptask_get_stats` reads its counters.
+`audiosrc_tone.h` (V1-31, ADR 0024 amendment): `AUDIOSRC_TONE_FILL` (768 frames), `AUDIOSRC_TONE_MAX_DBFS` (-30.0f).
+`int audiosrc_tone_fill(audiosrc_frame_t *f, size_t n, uint32_t freq_hz, float level_dbfs, uint32_t start)` fills n frames (left == right, sample k = start + i, `lrintf(A * sinf(2*pi*((k*freq_hz) % 48000) / 48000))`, A = 10^(level/20) * 8388607; freq 0 gives zeros) and returns 0, or -1 with the frames untouched if f is NULL with n > 0, freq_hz > 20000, level not finite, above -30 or below -120.
+`int audiosrc_tone_set(uint32_t freq_hz, float level_dbfs)` (LOOPBACK-DSP builds only) sets the tone the audiosrc producer plays instead of reading the PCM1808; atomic, any task; same limits, -1 on bad arguments.
 
 ### 2.4 tdmout and pcm5122
 
