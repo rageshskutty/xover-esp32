@@ -15,6 +15,8 @@
 #define DB_FLOOR            (-400.0)
 #define DB_PER_DECADE       20.0
 #define DECADE_BASE         10.0
+#define MS_PER_S            1000.0
+#define TWO_PI              6.283185307179586
 
 typedef struct {
     dsp_sos_t sos[DSPCHAIN_MAX_FILTERS];
@@ -150,6 +152,83 @@ dspprot_static_err_t dspprot_static_check(const dspchain_cfg_t *cfg,
         }
     }
     return violated ? DSPPROT_STATIC_E_PROTECT : DSPPROT_STATIC_OK;
+}
+
+/* Group delay in samples of one section: Re(N'/N) - Re(D'/D) with N' = sum k*c_k*z^-k. */
+static double section_tau(const dsp_sos_t *s, double w)
+{
+    const double b[3] = { (double)s->b0, (double)s->b1, (double)s->b2 };
+    const double a[3] = { 1.0, (double)s->a1 + (double)s->da1, (double)s->a2 + (double)s->da2 };
+    double nr = 0.0;
+    double ni = 0.0;
+    double npr = 0.0;
+    double npi = 0.0;
+    double dr = 0.0;
+    double di = 0.0;
+    double dpr = 0.0;
+    double dpi = 0.0;
+    for (uint32_t k = 0U; k < 3U; k++) {
+        const double c = cos((double)k * w);
+        const double sn = -sin((double)k * w);
+        nr += b[k] * c;
+        ni += b[k] * sn;
+        npr += (double)k * b[k] * c;
+        npi += (double)k * b[k] * sn;
+        dr += a[k] * c;
+        di += a[k] * sn;
+        dpr += (double)k * a[k] * c;
+        dpi += (double)k * a[k] * sn;
+    }
+    const double nn = (nr * nr) + (ni * ni);
+    const double dd = (dr * dr) + (di * di);
+    if (nn <= 0.0 || dd <= 0.0) {
+        return NAN;
+    }
+    return (((npr * nr) + (npi * ni)) / nn) - (((dpr * dr) + (dpi * di)) / dd);
+}
+
+dspprot_static_err_t dspprot_static_group_delay_ms(const dspchain_filter_t *f, size_t n,
+                                                   double f_hz, double *gd_ms)
+{
+    if (gd_ms == NULL || (f == NULL && n > 0U) || !isfinite(f_hz)) {
+        return DSPPROT_STATIC_E_PARAM;
+    }
+    const double w = TWO_PI * f_hz / FS_HZ;
+    double tau = 0.0;
+    for (size_t i = 0U; i < n; i++) {
+        dsp_sos_t sos;
+        if (dspchain_design_filter(&f[i], &sos) != DSPCHAIN_OK) {
+            return DSPPROT_STATIC_E_RANGE;
+        }
+        tau += section_tau(&sos, w);
+    }
+    if (!isfinite(tau)) {
+        return DSPPROT_STATIC_E_RANGE;
+    }
+    *gd_ms = tau * MS_PER_S / FS_HZ;
+    return DSPPROT_STATIC_OK;
+}
+
+dspprot_static_err_t dspprot_static_check_gd(const dspprot_cfg_t *p)
+{
+    if (p == NULL || p->n_outputs > DSPCHAIN_MAX_OUTPUTS) {
+        return DSPPROT_STATIC_E_PARAM;
+    }
+    for (size_t i = 0U; i < p->n_outputs; i++) {
+        double gd = 0.0;
+        if (p->out[i].n_weighting > DSPPROT_MAX_WEIGHTING) {
+            return DSPPROT_STATIC_E_PARAM;
+        }
+        const dspprot_static_err_t e = dspprot_static_group_delay_ms(
+            p->out[i].weighting, p->out[i].n_weighting, DSPPROT_GD_F_HZ, &gd);
+        if (e != DSPPROT_STATIC_OK) {
+            return e;
+        }
+        if (gd > DSPPROT_GD_MAX_MS) {
+            return DSPPROT_STATIC_E_PROTECT;
+        }
+    }
+    return DSPPROT_STATIC_OK;
 }
 
 const char *dspprot_static_err_str(dspprot_static_err_t e)
