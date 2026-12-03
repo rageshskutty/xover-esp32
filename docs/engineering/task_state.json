@@ -388,9 +388,11 @@
     {
       "id": "V1-05",
       "title": "MUTE-POLICY DAC mute pin predicate",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xomute"
+      ],
       "model": "haiku"
     },
     {

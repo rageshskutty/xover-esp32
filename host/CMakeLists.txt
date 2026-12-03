@@ -444,10 +444,15 @@ add_test(NAME test_xocons_parse COMMAND test_xocons_parse)
 # APP-SM (ADR 0023 D6): application state machine and transaction gate.
 add_library(xoapp_pure STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/appsm.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/xomute.c
 )
 target_include_directories(xoapp_pure PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/include
 )
+target_link_libraries(xoapp_pure PUBLIC dspchain)
+add_executable(test_xomute tests/test_xomute.c)
+target_link_libraries(test_xomute PRIVATE xoapp_pure)
+add_test(NAME test_xomute COMMAND test_xomute)
 add_executable(test_app_state_machine tests/test_app_state_machine.c)
 target_link_libraries(test_app_state_machine PRIVATE xoapp_pure)
 add_test(NAME test_app_state_machine COMMAND test_app_state_machine)
