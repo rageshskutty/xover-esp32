@@ -14,7 +14,7 @@ The following files are present under `host/tests/` but are intentionally not re
 |---|---|---|
 | `test_app_state_machine.c` | `app_state_machine.h` | Orphaned application state-machine test |
 | `test_config_slot.c` | `config_slot.h` | Orphaned configuration-slot test |
-| `test_request_bounds.c` | `xoweb_bounds.h` | Orphaned web request-bounds test |
+| `test_request_bounds.c` | `xoweb_req.h` | Routes, body bounds, error map and query id of the xoweb servers (V1-09) |
 | `test_s7_ramp.c` | `dsp_s7_ramp.h` | Orphaned ramp helper test |
 | `test_spsc_ring.c` | `audiosrc_ring.h` | Orphaned audio ring test |
 | `test_tdm_pack.c` | `tdm_pack.h` | Orphaned TDM packer test |
