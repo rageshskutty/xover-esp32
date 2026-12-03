@@ -7,4 +7,5 @@ idf_component_register(
     PRIV_INCLUDE_DIRS "." "../dspblocks/internal"
     REQUIRES dspblocks
     PRIV_REQUIRES cjson
+    LDFRAGMENTS "rt_iram.lf"
 )

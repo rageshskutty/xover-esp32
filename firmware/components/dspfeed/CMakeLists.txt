@@ -3,4 +3,5 @@ idf_component_register(
     INCLUDE_DIRS "include"
     REQUIRES dspchain tdmout
     PRIV_REQUIRES audiosrc freertos esp_timer log
+    LDFRAGMENTS "rt_iram.lf"
 )

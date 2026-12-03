@@ -1,0 +1,6 @@
+# ADR 0029: the DSP task path runs from IRAM, so core 0 flash and PSRAM traffic cannot add cache
+# misses to its WCET (R5). noflash also keeps its constants in internal DRAM.
+[mapping:dspprot_rt]
+archive: libdspprot.a
+entries:
+    dspprot_rt (noflash)

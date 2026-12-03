@@ -257,7 +257,8 @@ fresh validation; this is provisional and requires human safety review.
 | Block | 64 frames; 1.333 ms at 48 kHz (provisional) |
 | Input ring | SPSC, fixed capacity in internal SRAM |
 | Core 0 | Wi-Fi, lwIP, HTTP, decoder, validation, design, compile, logging |
-| Memory | coefficients, stage tables, filter state, ring, and DMA in internal SRAM |
+| Memory | coefficients, stage tables, filter state, ring, and DMA in internal SRAM; PSRAM (ADR 0029) only for core 0 buffers |
+| Code | the DSP task path (`*_rt.c`, the task loop, the ring read) runs from IRAM (ADR 0029); the I2S write stays in flash |
 | Double precision | core 0 only |
 | DSP task | no heap, logging, locks, JSON, double, recursion, or unbounded loops |
 | Underruns | 0 in a 1 h soak target |

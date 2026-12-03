@@ -1,7 +1,7 @@
 #pragma once
 /* Private to xoweb: the one 32 KB document buffer shared by the main and the admin server.
- * There is no PSRAM, and the admin window raises the peak internal RAM use, so the two servers
- * take turns on one buffer instead of owning one each. Both servers answer E_BUSY when it is taken. */
+ * It lives in PSRAM (ADR 0029). The two servers still take turns on one buffer instead of owning
+ * one each, so the request handling stays the same. Both servers answer E_BUSY when it is taken. */
 #include "esp_err.h"
 
 #include "xoapp.h"

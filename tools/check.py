@@ -143,7 +143,7 @@ BANNED_CALLS = (
     "sin", "cos", "tan", "atan2", "pow", "exp", "log", "log10", "sqrt", "fabs", "floor", "ceil",
 )
 CALL_RE = re.compile(r"\b(%s)\s*\(" % "|".join(BANNED_CALLS))
-BANNED_WORDS_RE = re.compile(r"\b(double|cJSON\w*)\b")
+BANNED_WORDS_RE = re.compile(r"\b(double|cJSON\w*|EXT_RAM\w*)\b")  # EXT_RAM: R3, ADR 0029
 LITERAL_RE = re.compile(r"(?<![\w.])(?:\d+\.\d*|\.\d+|\d+(?=[eE][+-]?\d))(?:[eE][+-]?\d+)?([fFlL]?)(?![\w.])")
 COMMENT_RE = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
 STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"')
@@ -174,12 +174,34 @@ def check_rt_files():
             for lineno, msg in scan_rt_text(fh.read()):
                 failures.append("%s:%d: %s" % (os.path.relpath(f, ROOT), lineno, msg))
     print("  scanned %d real-time file(s)" % len(files))
+    failures.extend(rt_iram_errors(files))
     return failures
+
+
+LF_ENTRY_RE = re.compile(r"^\s*(\w+)(?::\w+)?\s*\(noflash\)", re.M)
+
+
+def rt_iram_errors(files):
+    """ADR 0029: every *_rt.c object is mapped noflash in its component's rt_iram.lf."""
+    errs = []
+    for f in files:
+        if not f.endswith("_rt.c"):
+            continue
+        lf = os.path.join(os.path.dirname(f), "rt_iram.lf")
+        obj = os.path.splitext(os.path.basename(f))[0]
+        mapped = set()
+        if os.path.isfile(lf):
+            with open(lf, encoding="utf-8") as fh:
+                mapped = set(LF_ENTRY_RE.findall(fh.read()))
+        if obj not in mapped:
+            errs.append("%s: not mapped (noflash) in rt_iram.lf (ADR 0029)" % os.path.relpath(f, ROOT))
+    return errs
 
 
 def selftest_rt_scan():
     must_flag = ["x = y * 0.5;", "p = malloc(4);", "ESP_LOGI(T, \"hi\");", "double d;",
-                 "y = sin(w);", "k = 1e-3;", "xSemaphoreTake(s, 1);", "j = cJSON_Parse(s);"]
+                 "y = sin(w);", "k = 1e-3;", "xSemaphoreTake(s, 1);", "j = cJSON_Parse(s);",
+                 "static EXT_RAM_BSS_ATTR float z[4];"]
     must_pass = ["x = y * 0.5f;", "float c = cosf(w);", "/* malloc 0.5 */ int a = 1;",
                  "// printf(\"x\");", "const char *s = \"malloc(1) 0.5\";", "n = 64u; k = 1e-3f;"]
     bad = []
