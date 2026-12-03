@@ -6,11 +6,68 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Cost rules (maintainer decision 2026-12-03):
+# A. A pull request from a task/** branch is already tested by the push run on
+#    the same commit, so its pull_request run skips every job. The required
+#    check `guardrails` is matched by commit, so the push run satisfies it.
+# B. Jobs run only when files they test changed; guardrails always runs.
+# C. Pull requests and task branches build firmware modes none (+ loopback when
+#    it exists); main and manual runs build every mode.
 
 jobs:
+  plan:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'task/')
+    runs-on: ubuntu-latest
+    outputs:
+      host: ${{ steps.p.outputs.host }}
+      target: ${{ steps.p.outputs.target }}
+      modes: ${{ steps.p.outputs.modes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: p
+        shell: bash
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          all='"none","pinwalk","pinwalk-mute","i2cscan","laneoffset"'
+          short='"none"'
+          if grep -q 'XOVER_BRINGUP_MODE_LOOPBACK' firmware/main/Kconfig.projbuild; then
+            all="$all,\"loopback\""
+            short="$short,\"loopback\""
+          fi
+          if [ "$EVENT" = workflow_dispatch ] || [ "$REF" = refs/heads/main ]; then
+            host=true; target=true; modes="[$all]"
+          else
+            if [ -n "$BASE_SHA" ]; then
+              base="$BASE_SHA"
+            else
+              git fetch -q origin main
+              base=$(git merge-base origin/main HEAD)
+            fi
+            changed=$(git diff --name-only "$base" HEAD)
+            echo "changed files:"; echo "$changed"
+            host=false; target=false
+            if grep -qE '^(firmware/|host/|tools/|configs/|data/|\.github/workflows/)' <<< "$changed"; then host=true; fi
+            if grep -qE '^(firmware/|\.github/workflows/)' <<< "$changed"; then target=true; fi
+            modes="[$short]"
+          fi
+          echo "host=$host target=$target modes=$modes"
+          {
+            echo "host=$host"
+            echo "target=$target"
+            echo "modes=$modes"
+          } >> "$GITHUB_OUTPUT"
+
   guardrails:
+    if: github.event_name != 'pull_request' || !startsWith(github.head_ref, 'task/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +80,8 @@ jobs:
       - run: python tools/check.py
 
   host-tests:
+    needs: plan
+    if: needs.plan.outputs.host == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,6 +105,8 @@ jobs:
         run: python tools/test_protection_dsp_ref.py
 
   host-sanitizers:
+    needs: plan
+    if: needs.plan.outputs.host == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,6 +120,8 @@ jobs:
         run: ctest --test-dir host/build-san --output-on-failure
 
   host-coverage:
+    needs: plan
+    if: needs.plan.outputs.host == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -82,12 +145,14 @@ jobs:
 
   target-build:
     name: target-build (${{ matrix.mode }})
+    needs: plan
+    if: needs.plan.outputs.target == 'true'
     runs-on: ubuntu-latest
     container: espressif/idf:v5.5.6
     strategy:
       fail-fast: false
       matrix:
-        mode: [none, pinwalk, pinwalk-mute, i2cscan, laneoffset]
+        mode: ${{ fromJSON(needs.plan.outputs.modes) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -107,6 +172,7 @@ jobs:
             pinwalk-mute) overrides=$'CONFIG_XOVER_BRINGUP_MODE_PINWALK=y\nCONFIG_XOVER_BRINGUP_PINWALK_MUTE=y' ;;
             i2cscan) overrides="CONFIG_XOVER_BRINGUP_MODE_I2CSCAN=y" ;;
             laneoffset) overrides="CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y" ;;
+            loopback) overrides="CONFIG_XOVER_BRINGUP_MODE_LOOPBACK=y" ;;
             *) echo "unknown mode $MODE"; exit 1 ;;
           esac
           mkdir -p "build/$MODE"
