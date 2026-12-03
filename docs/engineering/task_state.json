@@ -416,7 +416,9 @@
       "title": "HTTP-REQ routes, bounds, auth, error map",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_request_bounds"
+      ],
       "model": "sonnet"
     },
     {
@@ -581,10 +583,6 @@
     },
     {
       "path": "host/tests/test_config_slot.c",
-      "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
-    },
-    {
-      "path": "host/tests/test_request_bounds.c",
       "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
     },
     {

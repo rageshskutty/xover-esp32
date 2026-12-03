@@ -74,12 +74,12 @@ static int statuses(void)
 static int err_bodies(void)
 {
     char b[64];
-    CHECK(xoweb_err_body("E_AUTH", b, sizeof b) == 15U);
+    CHECK(xoweb_err_body("E_AUTH", b, sizeof b) == 16U);
     CHECK(strcmp(b, "{\"err\":\"E_AUTH\"}") == 0);
     CHECK(xoweb_err_body("e_auth", b, sizeof b) == 0U);
     CHECK(xoweb_err_body("", b, sizeof b) == 0U);
-    CHECK(xoweb_err_body("E_AUTH", b, 15U) == 0U);
-    CHECK(xoweb_err_body("E_AUTH", b, 16U) == 15U);
+    CHECK(xoweb_err_body("E_AUTH", b, 16U) == 0U);
+    CHECK(xoweb_err_body("E_AUTH", b, 17U) == 16U);
     CHECK(xoweb_err_body(NULL, b, sizeof b) == 0U);
     return 0;
 }
