@@ -516,7 +516,7 @@
     {
       "id": "V1-20",
       "title": "CONSOLE USB Serial/JTAG console (T43)",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
