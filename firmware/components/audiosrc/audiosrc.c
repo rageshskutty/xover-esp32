@@ -209,6 +209,11 @@ size_t audiosrc_read(audiosrc_frame_t *frames, size_t max_frames)
     return audiosrc_ring_read(&s_ring, frames, max_frames);
 }
 
+size_t audiosrc_available(void)
+{
+    return audiosrc_ring_count(&s_ring);
+}
+
 uint32_t audiosrc_dropped_frames(void)
 {
     return (uint32_t)atomic_load_explicit(&s_dropped, memory_order_relaxed);

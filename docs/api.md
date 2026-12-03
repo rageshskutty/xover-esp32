@@ -205,6 +205,8 @@ No function logs protection values or secrets.
 The existing component boundary is retained. Its exact implementation and
 threading contract must be reconciled with the final DSP runtime contract.
 No decoder or network work is allowed in the DSP task.
+`size_t audiosrc_available(void)` returns the queued frame count (V1-17, ADR 0023 D2).
+`dsptask.h` (V1-17, ADR 0023 D1-D3): `dsptask_start(dspengine_t *)` creates the core-1 audio task; `dsptask_get_stats` reads its counters.
 
 ### 2.4 tdmout and pcm5122
 
