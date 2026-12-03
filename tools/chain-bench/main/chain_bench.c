@@ -284,7 +284,7 @@ static void cb_task(void *arg)
             printf("CHAIN-BENCH wifi phase skipped (no SSID or no IP)\n");
         }
     }
-    printf("CHAIN-BENCH TABLE blocks=%u cpu=%u MHz columns=%u\n", (unsigned)CB_TIMED_BLOCKS,
+    printf("CHAIN-BENCH TABLE blocks=%u cpu=%u MHz\n", (unsigned)CB_TIMED_BLOCKS,
            (unsigned)CB_CPU_MHZ);
     printf("| phase | min | p50 | p99 | max | stack free B | heap free B | heap min B | engine state |\n");
     printf("|---|---|---|---|---|---|---|---|---|\n");
