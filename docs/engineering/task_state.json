@@ -458,7 +458,7 @@
     {
       "id": "V1-13",
       "title": "CFG-BUILD two arenas and swap bookkeeping",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_xocfg_build"
@@ -523,8 +523,8 @@
     },
     {
       "id": "V1-21",
-      "title": "APP-CORE product boot, transactions, mute pin, status (waits for V1-04, V1-05, V1-13, V1-14, V1-16, V1-17, V1-18)",
-      "state": "blocked",
+      "title": "APP-CORE product boot, transactions, mute pin, status",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -605,8 +605,8 @@
     },
     {
       "id": "V1-31",
-      "title": "LOOPBACK-DSP DSP chain through the loopback (waits for V1-13)",
-      "state": "blocked",
+      "title": "LOOPBACK-DSP DSP chain through the loopback",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
