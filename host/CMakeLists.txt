@@ -420,6 +420,7 @@ add_test(NAME test_dspprot_cfg COMMAND test_dspprot_cfg)
 # PROT-STORE: admin window state machine, protected-block record and P1 lock (ADR 0022).
 add_library(adminwin STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/adminwin/admin_window.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/adminwin/prov_gesture.c
 )
 target_include_directories(adminwin PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/adminwin/include
@@ -427,6 +428,11 @@ target_include_directories(adminwin PUBLIC
 add_executable(test_admin_window tests/test_admin_window.c)
 target_link_libraries(test_admin_window PRIVATE adminwin)
 add_test(NAME test_admin_window COMMAND test_admin_window)
+
+# V2-01 PROV-GESTURE: provisioning button gesture (ADR 0027).
+add_executable(test_prov_gesture tests/test_prov_gesture.c)
+target_link_libraries(test_prov_gesture PRIVATE adminwin)
+add_test(NAME test_prov_gesture COMMAND test_prov_gesture)
 
 # V1-07 TOKEN: upload token hex format and bearer check (ADR 0023 D9).
 add_library(xosec STATIC
