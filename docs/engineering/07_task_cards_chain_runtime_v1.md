@@ -16,7 +16,7 @@
 | T41 (addendum) | blocked | T29b merged, CHAIN-RT merged, T40 result | 300 | 100 |
 | PROT-STATIC | blocked | STEP4 gates, numerical contract | 500 | 400 |
 | PROT-DSP | open (in review, branch `task/PROT-DSP`) | CHAIN-RT merged | 600 | 600 |
-| PROT-STORE (T07b) | blocked | human facts | 400 | 250 |
+| PROT-STORE (T07b) | review | ADR 0022 (maintainer decision 2026-12-03) | 400 | 250 |
 | CFG-LIFECYCLE | blocked | CHAIN-RT, CFG-PARSE, PROT-STORE | 500 | 400 |
 | CTRL-API | blocked | CFG-LIFECYCLE, maintainer decisions | 800 | 400 |
 | WEB-UI | blocked | CTRL-API | 600 | 0 |
@@ -82,7 +82,10 @@ Already carded elsewhere (not repeated): T29c, T33, T39 (`03_task_catalog.md`), 
 **Rules (5):** R1, R3, R6, S2, S7.
 
 ## PROT-STORE (T07b) — protected-block storage and provisioning
-**State:** blocked, human gate unchanged from T07b in `03_task_catalog.md`: owner-approved record values and ranges, NVS layout, serial provisioning transport, CODEOWNERS approval. No executable card until those facts are committed. The runtime stays muted with a missing or corrupt record (S2). Estimates in the table above are placeholders for planning only.
+**State:** review. Unblocked by the maintainer decision of 2026-12-03 recorded in ADR 0022 (admin access point, LED patterns, two-slot NVS record). Record values and ranges stay those of `configs/schema.json`; the serial provisioning transport is T43 (docs/questions.md Q17). The runtime stays muted with a missing or corrupt record (S2).
+**Delivered:** `firmware/components/adminwin/` (pure state machine `admin_window.c`, ESP-IDF glue `adminwin_idf.c`, Kconfig), `firmware/components/protstore/` (`prot_block.c` P1 lock, `prot_store.c` two-slot record, `prot_store_nvs.c`), host tests `test_admin_window`, `test_prot_store`, `test_prot_lock` (S6: every `configs/invalid` fixture is still rejected on the network path).
+**Acceptance:** state machine cases (early release, hold before boot, connect timeout, 5 min timeout, 5 failures, single use, second hold); record survives power loss at every byte and every single-bit flip is rejected; P1 locks on a one-ulp change of every field; `python tools/check.py` PASS; target build with -Werror. Hardware behaviour UNVERIFIED.
+**Not in scope:** admin HTTP routes and upload page (CTRL-API, WEB-UI), the commit transaction and activation check (CFG-LIFECYCLE), the USB serial console (T43), the persistent audit log.
 
 ## CFG-LIFECYCLE — configuration transaction, persistence and activation
 **State:** blocked on CHAIN-RT, CFG-PARSE and PROT-STORE merged.

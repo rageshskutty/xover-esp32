@@ -137,11 +137,19 @@ checks.
 
 ### Provisioned authority
 
-Device protection is derived from a separately provisioned protected block:
-`drv` driver data, `amp` amplifier data, and `supply` power-supply data.
-These values are not part of uploaded speaker JSON and cannot be changed by
-the phone UI or network API. Each output has a provisioned frequency-dependent
-limit curve.
+Device protection is the `protection` block of the device JSON (ADR 0014
+section 2: detector weighting, thresholds, time constants, release, ceiling).
+The committed block is a two-slot NVS record (ADR 0022). Outside an admin
+window a network upload must carry a block exactly equal to the record, or it
+is rejected with `E_PROTECT_LOCKED` (ADR 0014 P1). The window opens only on a
+5 s hold of the admin button after boot, or the USB serial command; it then
+runs an open (no Wi-Fi password) hidden-SSID access point `xover-admin-XXXX`
+whose clients alone can reach the admin page, requires the upload token for
+any commit, keeps the outputs
+muted, and closes on the first commit, after 300 s, if no station joins
+within the connect timeout (default 120 s), on a second hold, after 5 failed
+authentications, or on reboot. LED: off closed, 5 Hz waiting for a station,
+1 Hz station connected. No record, or a corrupt one, keeps every output muted.
 
 ### Static load-time validation
 
@@ -265,6 +273,9 @@ full-block service, and deadline margin must be reported separately.
 
 ## 10. Security
 
+Admin access only through the admin window's open hidden-SSID access point,
+and only from its clients (ADR 0022); the button and timeouts are the gate,
+the upload token protects every commit.
 LAN-only control with bearer token for writes, constant-time comparison,
 bounded request size/depth, and no firmware outbound traffic beyond the
 approved API. Unknown JSON keys are rejected. Protected data is never

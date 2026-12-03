@@ -341,3 +341,33 @@ if(NOT MSVC)
     target_link_libraries(test_dspprot_cfg PRIVATE m)
 endif()
 add_test(NAME test_dspprot_cfg COMMAND test_dspprot_cfg)
+
+# PROT-STORE: admin window state machine, protected-block record and P1 lock (ADR 0022).
+add_library(adminwin STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/adminwin/admin_window.c
+)
+target_include_directories(adminwin PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/adminwin/include
+)
+add_executable(test_admin_window tests/test_admin_window.c)
+target_link_libraries(test_admin_window PRIVATE adminwin)
+add_test(NAME test_admin_window COMMAND test_admin_window)
+
+add_library(protstore STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/protstore/prot_block.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/protstore/prot_store.c
+)
+target_include_directories(protstore PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/protstore/include
+)
+target_link_libraries(protstore PUBLIC dspchain cjson)
+if(NOT MSVC)
+    target_link_libraries(protstore PUBLIC m)
+endif()
+add_executable(test_prot_store tests/test_prot_store.c)
+target_link_libraries(test_prot_store PRIVATE protstore)
+add_test(NAME test_prot_store COMMAND test_prot_store)
+add_executable(test_prot_lock tests/test_prot_lock.c)
+target_include_directories(test_prot_lock PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(test_prot_lock PRIVATE protstore dspchain_cfg)
+add_test(NAME test_prot_lock COMMAND test_prot_lock)
