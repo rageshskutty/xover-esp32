@@ -350,15 +350,17 @@
     {
       "id": "V1-01",
       "title": "PROT-STATIC peak-gain cap and static response in C",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_dspprot_static"
+      ],
       "model": "sonnet"
     },
     {
       "id": "V1-02",
-      "title": "PROT-GD weighting group-delay check (waits for V1-01)",
-      "state": "blocked",
+      "title": "PROT-GD weighting group-delay check",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -366,17 +368,21 @@
     {
       "id": "V1-03",
       "title": "CFG-STORE A/B configuration record (pure)",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_config_slot"
+      ],
       "model": "sonnet"
     },
     {
       "id": "V1-04",
       "title": "APP-SM application state machine and transaction gate",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_app_state_machine"
+      ],
       "model": "sonnet"
     },
     {
@@ -424,9 +430,11 @@
     {
       "id": "V1-10",
       "title": "AUDIT bounded event log (pure)",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xoaudit"
+      ],
       "model": "haiku"
     },
     {
@@ -447,8 +455,8 @@
     },
     {
       "id": "V1-14",
-      "title": "CFG-STORE-IDF partition backend (waits for V1-03)",
-      "state": "blocked",
+      "title": "CFG-STORE-IDF partition backend",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -463,8 +471,8 @@
     },
     {
       "id": "V1-16",
-      "title": "AUDIT-NVS audit backend (waits for V1-10)",
-      "state": "blocked",
+      "title": "AUDIT-NVS audit backend",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "haiku"
@@ -575,14 +583,6 @@
     }
   ],
   "deferred_tests": [
-    {
-      "path": "host/tests/test_app_state_machine.c",
-      "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
-    },
-    {
-      "path": "host/tests/test_config_slot.c",
-      "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
-    },
     {
       "path": "host/tests/test_request_bounds.c",
       "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
