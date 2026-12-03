@@ -262,6 +262,7 @@ accepted; `xosec_token_to_hex` writes lower case). `xosec_check_bearer` takes
 is stored, `E_AUTH` for a missing, malformed or wrong header, `OK` on a match
 compared with `adminwin_secret_equal` (X2). Errors `E_PARAM`, `E_FORMAT`,
 `E_NOTOKEN`, `E_AUTH`. No function prints or logs the token.
+`xosec_nvs.h` (ESP-IDF, V1-15, ADR 0023 D9/D10): `xosec_nvs_token_load/set/gen/clear` (namespace `xover_sec`, key `token`, 32-byte blob; missing blob loads as `have=false`) and `xosec_nvs_wifi_load/set/clear` (namespace `xover_net`, keys `ssid`, `pass`; `set` checks ssid 1..32 and pass 0..64 bytes, else `ESP_ERR_INVALID_ARG`). Every set and clear commits before returning. Values are never logged.
 `tdm_pack.h` is public (ADR 0023 D3): `tdm_pack_4slot` and `tdm_pack_2slot` pack
 planar int32 channels into frame-major lane words (lane 0: 4 words per frame,
 lane 1: 2 words per frame). `dspfeed.h` (V1-06) uses it to turn one 64-frame block into lane words.
