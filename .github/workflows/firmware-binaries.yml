@@ -10,6 +10,7 @@ on:
     tags: ["v*"]
     paths:
       - "tools/biquad-bench/**"
+      - "tools/chain-bench/**"
       - "tools/gate-spike-two-master/**"
       - "firmware/**"
       - ".github/workflows/firmware-binaries.yml"
@@ -36,6 +37,11 @@ jobs:
             dir: tools/biquad-bench
             experimental: false
             sdkconfig_defaults: "sdkconfig.defaults;sdkconfig.wifi"
+            pre_build: ""
+          - name: chain-bench
+            dir: tools/chain-bench
+            experimental: false
+            sdkconfig_defaults: ""
             pre_build: ""
           - name: firmware
             dir: firmware
