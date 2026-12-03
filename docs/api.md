@@ -275,6 +275,19 @@ verify, marker to zero, marker read-back. A record is active only once its
 marker is zero, so power loss at any byte leaves the previous record active.
 Errors: `OK`, `E_PARAM`, `E_NONE`, `E_IO`, `E_VERIFY` (`cfgstore_err_str`).
 
+### 2.5b xocfg: validation facade (ADR 0023)
+
+`xocfg.h`, core 0 only. `xocfg_validate(json, len, committed, mode, out)` is the
+only function the app calls to accept a document. Order, first failure wins:
+NULL arguments (`E_PARAM`); `dspprot_cfg_from_json` and `dspchain_cfg_parse`
+(`E_SCHEMA`, `E_RESOURCE`, `E_UNPROVISIONED`, `E_PROTECT`); protection block
+extraction; output ids by slot; static peak-gain check with each output's
+`peak_gain_cap_db` and the optional `peak_gain_limit_db` (`E_PROTECT`,
+`E_RANGE`); weighting group-delay check (`E_PROTECT`); in `NETWORK` and `BOOT`
+mode the P1 lock against `committed` (`E_PROTECT_LOCKED`, also when `committed`
+is NULL). `ADMIN` skips only the P1 lock. On failure `*out` is zeroed.
+`xo_err_str` names the 15 `xo_err_t` codes without the `XO_` prefix.
+
 ## 3. Configuration file
 
 The graph JSON format in the current schema is retired. The replacement

@@ -448,7 +448,7 @@
       "title": "CFG-VALIDATE validation facade and S6 fixtures",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": ["test_xocfg_validate"],
       "model": "sonnet"
     },
     {
