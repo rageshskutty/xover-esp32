@@ -21,6 +21,8 @@
 #define SSID_BUF        33U
 #define PASS_BUF        65U
 #define AP_MAX_STATIONS 1U
+#define WPA2_PASS_MIN   8U
+#define WPA2_PASS_MAX   63U
 
 static const char *TAG = "xonet";
 
@@ -135,6 +137,36 @@ esp_err_t xonet_start(void)
     return rc;
 }
 
+/* Shared by the admin AP and the user AP: mode, config, start. Takes the finished AP config. */
+static esp_err_t ap_apply(wifi_config_t *cfg)
+{
+    esp_err_t rc = xonet_start();
+    if (rc != ESP_OK) {
+        return rc;
+    }
+    s_ap_on = true; /* xonet_ap_stop tolerates a partial start */
+    rc = esp_wifi_set_mode(s_have_sta ? WIFI_MODE_APSTA : WIFI_MODE_AP);
+    if (rc == ESP_OK) {
+        rc = esp_wifi_set_config(WIFI_IF_AP, cfg);
+    }
+    if (rc == ESP_OK && !s_started) {
+        rc = esp_wifi_start();
+        s_started = (rc == ESP_OK);
+    }
+    return rc;
+}
+
+static bool ap_fill_ssid(wifi_config_t *cfg, const char *ssid)
+{
+    const size_t len = (ssid != NULL) ? strlen(ssid) : 0U;
+    if (len == 0U || len > sizeof(cfg->ap.ssid)) {
+        return false;
+    }
+    (void)memcpy(cfg->ap.ssid, ssid, len);
+    cfg->ap.ssid_len = (uint8_t)len;
+    return true;
+}
+
 esp_err_t xonet_ap_start(const char *ssid, uint8_t channel)
 {
     if (ssid == NULL) {
@@ -142,29 +174,37 @@ esp_err_t xonet_ap_start(const char *ssid, uint8_t channel)
     }
     wifi_config_t cfg;
     (void)memset(&cfg, 0, sizeof(cfg));
-    const size_t len = strlen(ssid);
-    if (len == 0U || len > sizeof(cfg.ap.ssid)) {
+    if (!ap_fill_ssid(&cfg, ssid)) {
         return ESP_ERR_INVALID_SIZE;
     }
-    esp_err_t rc = xonet_start();
-    if (rc != ESP_OK) {
-        return rc;
-    }
-    (void)memcpy(cfg.ap.ssid, ssid, len);
-    cfg.ap.ssid_len = (uint8_t)len;
     cfg.ap.channel = channel;
     cfg.ap.authmode = WIFI_AUTH_OPEN; /* maintainer decision 2026-12-03, ADR 0022 */
     cfg.ap.ssid_hidden = 1U;
     cfg.ap.max_connection = (uint8_t)AP_MAX_STATIONS;
-    s_ap_on = true; /* xonet_ap_stop tolerates a partial start */
-    rc = esp_wifi_set_mode(s_have_sta ? WIFI_MODE_APSTA : WIFI_MODE_AP);
-    if (rc == ESP_OK) {
-        rc = esp_wifi_set_config(WIFI_IF_AP, &cfg);
+    return ap_apply(&cfg);
+}
+
+esp_err_t xonet_ap_start_wpa2(const char *ssid, const char *pass, uint8_t channel, uint8_t max_stations)
+{
+    if (ssid == NULL || pass == NULL || max_stations == 0U) {
+        return ESP_ERR_INVALID_ARG;
     }
-    if (rc == ESP_OK && !s_started) {
-        rc = esp_wifi_start();
-        s_started = (rc == ESP_OK);
+    const size_t plen = strlen(pass);
+    if (plen < WPA2_PASS_MIN || plen > WPA2_PASS_MAX) {
+        return ESP_ERR_INVALID_ARG;
     }
+    wifi_config_t cfg;
+    (void)memset(&cfg, 0, sizeof(cfg));
+    if (!ap_fill_ssid(&cfg, ssid)) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    (void)memcpy(cfg.ap.password, pass, plen);   /* never logged (X2) */
+    cfg.ap.channel = channel;
+    cfg.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    cfg.ap.ssid_hidden = 0U;
+    cfg.ap.max_connection = max_stations;
+    const esp_err_t rc = ap_apply(&cfg);
+    (void)memset(&cfg, 0, sizeof(cfg));
     return rc;
 }
 

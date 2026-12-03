@@ -487,6 +487,9 @@ add_test(NAME test_request_bounds COMMAND test_request_bounds)
 add_executable(test_admin_gate tests/test_admin_gate.c)
 target_link_libraries(test_admin_gate PRIVATE xoweb_req)
 add_test(NAME test_admin_gate COMMAND test_admin_gate)
+add_executable(test_route_userap tests/test_route_userap.c)
+target_link_libraries(test_route_userap PRIVATE xoweb_req)
+add_test(NAME test_route_userap COMMAND test_route_userap)
 
 # V1-25 ADMIN-UI: web/admin.html static checks (size, no storage, no external resources).
 add_executable(test_admin_html tests/test_admin_html.c)
@@ -510,11 +513,28 @@ add_library(xoapp_pure STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/appsm.c
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/xomute.c
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/xosrc.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/xouser.c
 )
 target_include_directories(xoapp_pure PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/include
 )
-target_link_libraries(xoapp_pure PUBLIC dspchain)
+target_link_libraries(xoapp_pure PUBLIC dspchain cjson)
+add_executable(test_xouser tests/test_xouser.c)
+target_link_libraries(test_xouser PRIVATE xoapp_pure)
+add_test(NAME test_xouser COMMAND test_xouser)
+# V2-06 USER-AP: hand-over state machine of the single soft-AP, passphrase and SSID rules (pure).
+add_library(userap_plan STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xouserap/userap_plan.c
+)
+target_include_directories(userap_plan PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xouserap/include
+)
+add_executable(test_userap_plan tests/test_userap_plan.c)
+target_include_directories(test_userap_plan PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/adminwin/include
+)
+target_link_libraries(test_userap_plan PRIVATE userap_plan adminwin)
+add_test(NAME test_userap_plan COMMAND test_userap_plan)
 add_executable(test_xosrc tests/test_xosrc.c)
 target_link_libraries(test_xosrc PRIVATE xoapp_pure)
 add_test(NAME test_xosrc COMMAND test_xosrc)

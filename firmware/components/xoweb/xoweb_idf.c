@@ -16,6 +16,7 @@
 #include "xoapp.h"
 #include "xonet.h"
 #include "xoweb_buf_priv.h"
+#include "xoweb_user_priv.h"
 #include "xoweb_req.h"
 
 #define TAG "xoweb"
@@ -274,6 +275,9 @@ static esp_err_t handler(httpd_req_t *req)
     const xoweb_body_err_t be = xoweb_check_body(route, req->content_len, ct);
     if (be != XOWEB_BODY_OK) {
         return send_err(req, body_err_name(be));
+    }
+    if (route == XOWEB_ROUTE_USER_GET || route == XOWEB_ROUTE_USER_PUT) {
+        return xoweb_user_route(req, route); /* small stack buffers: the shared document buffer stays free */
     }
     if (route == XOWEB_ROUTE_INDEX || route == XOWEB_ROUTE_CONFIG_COMMIT) {
         return do_route(req, route); /* only these routes leave the shared document buffer alone */

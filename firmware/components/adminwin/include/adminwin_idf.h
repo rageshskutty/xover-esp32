@@ -45,6 +45,13 @@ esp_err_t adminwin_idf_report_commit(void);    /* seals the window at once, then
 #define ADMINWIN_IDF_MAX_ROUTES 4U
 esp_err_t adminwin_idf_set_routes(const httpd_uri_t *routes, size_t n);
 
+/* Soft-AP hand-over with the user AP (ADR 0028 decision 4, V2-06). The ESP32-S3 has one soft-AP:
+ * before_ap runs just before the admin AP starts and returns false if the user AP could not be
+ * stopped (the window then closes as an AP failure, fail closed); after_ap runs after the admin AP
+ * has stopped, for every close reason. Both run in the glue task and must not block for long. Call
+ * before adminwin_idf_start (ESP_ERR_INVALID_STATE afterwards). NULL hooks are allowed. */
+esp_err_t adminwin_idf_set_handover(bool (*before_ap)(void), void (*after_ap)(void));
+
 /* For route handlers: true only for a request from a client of the admin AP,
  * received on the AP interface. Callers answer anything else like an unknown path. */
 bool adminwin_idf_request_from_ap(httpd_req_t *req);

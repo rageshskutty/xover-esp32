@@ -64,6 +64,9 @@ line is one command, at most 160 bytes. Commands on main (`xocons_help_text`):
 | `token gen` | generates a new upload token and prints it once |
 | `token clear` | removes the upload token |
 | `admin arm` | opens the admin window (same as holding the admin button) |
+| `userap set <pass>` | sets the user access point passphrase (8 to 63 characters, no spaces) |
+| `userap show` | prints the user access point name, passphrase and state |
+| `userap off` / `userap on` | turns the user access point off or on (remembered) |
 | `reboot` | restarts the device |
 
 The console does not echo the Wi-Fi password or the token. Record the token
@@ -131,11 +134,21 @@ shows:
 A configuration that is applied but not committed is lost at reboot. At boot the
 device activates only the committed configuration, after validation.
 
+### 6.0 User access point
+
+The device offers a Wi-Fi network `xover-XXXX` (XXXX from the board address),
+protected with WPA2. A random passphrase is made at first boot; read it with
+`userap show` on the console, or set your own with `userap set <pass>`. Join the
+network and open `http://192.168.4.1:8081/` to pick the source; on your home
+network use the device address on port 80. The page needs no token for these
+controls; configuration upload still needs the token. While an admin window is
+open the user network is switched off, and it comes back when the window closes.
+
 ### 6.1 Input source
 
 The device has an input source list; this version has one source, `aux` (the
 line input). The selected source is chosen from the web page (the `src` field of
-`PUT /api/user`, available with the user routes of the next cards) and is
+`PUT /api/user`, from the Source box of the web page) and is
 remembered across reboots. At boot the stored source is used if it is still
 available, otherwise the first available source. Selecting the source that is
 already active does nothing. Changing to another source fades the sound out and

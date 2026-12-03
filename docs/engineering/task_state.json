@@ -675,7 +675,11 @@
       "title": "USER-AP user access point and user routes",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xouser",
+        "test_userap_plan",
+        "test_route_userap"
+      ],
       "model": "sonnet"
     },
     {

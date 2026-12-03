@@ -23,6 +23,15 @@ static const route_row_t k_main[] = {
     {XOWEB_M_PUT, "/api/config", XOWEB_ROUTE_CONFIG_PUT},
     {XOWEB_M_POST, "/api/config/commit", XOWEB_ROUTE_CONFIG_COMMIT},
     {XOWEB_M_GET, "/api/response", XOWEB_ROUTE_RESPONSE},
+    {XOWEB_M_GET, "/api/user", XOWEB_ROUTE_USER_GET},
+    {XOWEB_M_PUT, "/api/user", XOWEB_ROUTE_USER_PUT},
+};
+
+static const route_row_t k_userap[] = {
+    {XOWEB_M_GET, "/", XOWEB_ROUTE_INDEX},
+    {XOWEB_M_GET, "/api/status", XOWEB_ROUTE_STATUS},
+    {XOWEB_M_GET, "/api/user", XOWEB_ROUTE_USER_GET},
+    {XOWEB_M_PUT, "/api/user", XOWEB_ROUTE_USER_PUT},
 };
 
 static const route_row_t k_admin[] = {
@@ -51,19 +60,35 @@ static bool path_equals(const char *uri, const char *path)
     return strncmp(uri, path, n) == 0 && (uri[n] == '\0' || uri[n] == '?');
 }
 
-xoweb_route_t xoweb_route(xoweb_method_t m, const char *uri, bool admin_server)
+static xoweb_route_t lookup(const route_row_t *t, size_t n, xoweb_method_t m, const char *uri)
 {
-    if (uri == NULL) {
-        return XOWEB_ROUTE_UNKNOWN;
-    }
-    const route_row_t *t = admin_server ? k_admin : k_main;
-    size_t n = admin_server ? sizeof k_admin / sizeof k_admin[0] : sizeof k_main / sizeof k_main[0];
-    for (size_t i = 0U; i < n; i++) {
+    for (size_t i = 0U; uri != NULL && i < n; i++) {
         if (t[i].method == m && path_equals(uri, t[i].path)) {
             return t[i].route;
         }
     }
     return XOWEB_ROUTE_UNKNOWN;
+}
+
+xoweb_route_t xoweb_route(xoweb_method_t m, const char *uri, bool admin_server)
+{
+    return admin_server ? lookup(k_admin, sizeof k_admin / sizeof k_admin[0], m, uri)
+                        : lookup(k_main, sizeof k_main / sizeof k_main[0], m, uri);
+}
+
+xoweb_route_t xoweb_route_userap(xoweb_method_t m, const char *uri)
+{
+    return lookup(k_userap, sizeof k_userap / sizeof k_userap[0], m, uri);
+}
+
+bool xoweb_route_on_userap(xoweb_route_t r)
+{
+    for (size_t i = 0U; i < sizeof k_userap / sizeof k_userap[0]; i++) {
+        if (k_userap[i].route == r) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool xoweb_route_needs_token(xoweb_route_t r)
@@ -73,7 +98,7 @@ bool xoweb_route_needs_token(xoweb_route_t r)
 
 bool xoweb_route_has_body(xoweb_route_t r)
 {
-    return r == XOWEB_ROUTE_CONFIG_PUT || r == XOWEB_ROUTE_ADMIN_CONFIG_PUT;
+    return r == XOWEB_ROUTE_CONFIG_PUT || r == XOWEB_ROUTE_ADMIN_CONFIG_PUT || r == XOWEB_ROUTE_USER_PUT;
 }
 
 static char lower(char c)
@@ -103,7 +128,7 @@ xoweb_body_err_t xoweb_check_body(xoweb_route_t r, size_t content_len, const cha
     if (content_len == 0U) {
         return XOWEB_BODY_E_EMPTY;
     }
-    if (content_len > XOWEB_BODY_MAX) {
+    if (content_len > ((r == XOWEB_ROUTE_USER_PUT) ? XOWEB_USER_BODY_MAX : XOWEB_BODY_MAX)) {
         return XOWEB_BODY_E_TOO_LARGE;
     }
     return media_is_json(content_type) ? XOWEB_BODY_OK : XOWEB_BODY_E_MEDIA;

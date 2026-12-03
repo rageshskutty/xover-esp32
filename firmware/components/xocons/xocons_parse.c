@@ -143,6 +143,31 @@ static xocons_err_t parse_admin(const words_t *w, xocons_req_t *out)
     return XOCONS_E_UNKNOWN;
 }
 
+static xocons_err_t parse_userap(const words_t *w, xocons_req_t *out)
+{
+    if (w->n < 2U) {
+        return XOCONS_E_ARGS;
+    }
+    if (word_eq(w, 1U, "set")) {
+        if ((w->n != 3U) || (w->len[2U] < XOCONS_USERAP_PASS_MIN) ||
+            !copy_word(w, 2U, XOCONS_USERAP_PASS_MAX, out->pass)) {
+            return XOCONS_E_ARGS;
+        }
+        out->cmd = XOCONS_CMD_USERAP_SET;
+        return XOCONS_OK;
+    }
+    if (word_eq(w, 1U, "show")) {
+        return fixed(w, 2U, XOCONS_CMD_USERAP_SHOW, out);
+    }
+    if (word_eq(w, 1U, "off")) {
+        return fixed(w, 2U, XOCONS_CMD_USERAP_OFF, out);
+    }
+    if (word_eq(w, 1U, "on")) {
+        return fixed(w, 2U, XOCONS_CMD_USERAP_ON, out);
+    }
+    return XOCONS_E_UNKNOWN;
+}
+
 static xocons_err_t dispatch(const words_t *w, xocons_req_t *out)
 {
     if (w->n == 0U) {
@@ -165,6 +190,9 @@ static xocons_err_t dispatch(const words_t *w, xocons_req_t *out)
     }
     if (word_eq(w, 0U, "admin")) {
         return parse_admin(w, out);
+    }
+    if (word_eq(w, 0U, "userap")) {
+        return parse_userap(w, out);
     }
     return XOCONS_E_UNKNOWN;
 }
@@ -213,5 +241,9 @@ const char *xocons_help_text(void)
            "token gen\n"
            "token clear\n"
            "admin arm\n"
+           "userap set <pass>\n"
+           "userap show\n"
+           "userap off\n"
+           "userap on\n"
            "reboot\n";
 }
