@@ -608,7 +608,7 @@
     {
       "id": "V1-31",
       "title": "LOOPBACK-DSP DSP chain through the loopback (waits for V1-13)",
-      "state": "blocked",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_audiosrc_tone",
