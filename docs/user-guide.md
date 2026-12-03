@@ -67,6 +67,8 @@ line is one command, at most 160 bytes. Commands on main (`xocons_help_text`):
 | `userap set <pass>` | sets the user access point passphrase (8 to 63 characters, no spaces) |
 | `userap show` | prints the user access point name, passphrase and state |
 | `userap off` / `userap on` | turns the user access point off or on (remembered) |
+| `prov start` | reboots into the Bluetooth Wi-Fi provisioning mode (section 4a) |
+| `prov pop` | prints the provisioning proof of possession (a secret; do not share it) |
 | `reboot` | restarts the device |
 
 The console does not echo the Wi-Fi password or the token. Record the token
@@ -85,6 +87,25 @@ Until a protection block is committed (section 5), the device reports
 `UNPROVISIONED`, keeps the outputs muted and still serves the web page. You
 cannot upload a configuration that changes protection until a protection block
 is committed.
+
+## 4a. Wi-Fi from your phone (Bluetooth)
+
+Use this instead of `wifi set`. The outputs stay muted the whole time and the device plays nothing.
+
+1. Run `prov pop` on the USB console and note the code (10 characters). It is per device and does
+   not change.
+2. Hold the BOOT button for 2 seconds (the LED double-blinks), release, then within 3 seconds press and
+   hold it 2 seconds again. The LED turns steady and the device reboots into provisioning mode.
+   Alternatively run `prov start` on the console. Holding the button for 5 seconds is the admin window,
+   not this.
+3. Open the Espressif "ESP BLE Provisioning" app (Android or iOS), choose the device
+   `xover-prov-XXXX`, security 2, user name `wifiprov`, and enter the code from step 1. On a laptop
+   use `esp-prov`.
+4. Pick your network and enter its password. The LED blinks while the phone is connected.
+5. On success the device stores the network and restarts into normal mode. After 180 seconds without
+   success, or on any error, it restarts with the old network unchanged.
+
+Provisioning can only set the Wi-Fi name and password. Not yet verified on hardware.
 
 ## 5. Provisioning protection (admin window)
 

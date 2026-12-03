@@ -21,6 +21,7 @@
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_mac.h"
+#include "esp_system.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
@@ -46,6 +47,12 @@
 #define LED_ON_LEVEL 1
 
 #define POLL_MS            10U
+#define PROV_REBOOT_DELAY_MS 200U
+
+/* Strong definition lives in xoprov (V2-02). Declared weak here because xoprov depends on xosec,
+ * which depends on this component; the same pattern as xoapp_reload_token in xocons. */
+esp_err_t xoprov_request(void);
+__attribute__((weak)) esp_err_t xoprov_request(void) { return ESP_ERR_NOT_SUPPORTED; }
 #define TASK_STACK_BYTES   4096U
 #define TASK_PRIORITY      5U
 #define TASK_CORE          0
@@ -369,8 +376,15 @@ static void admin_task(void *arg)
         /* The gesture's second press is hidden from the admin hold detector (ADR 0027). */
         adminwin_button(&aw, pressed && !prov_gesture_consumed(&pg), t);
         if (prov_gesture_take_event(&pg)) {
-            /* V2-02 will reboot into provisioning mode here; for now only log. */
+            /* ADR 0027: set the one-shot flag and reboot into provisioning mode (outputs stay muted). */
             ESP_LOGI(TAG, "enter provisioning gesture");
+            if (xoprov_request() == ESP_OK) {
+                /* S7: publish mute first so xoapp (5 ms poll) ramps the outputs down before the reset. */
+                atomic_store(&s_mute_required, true);
+                vTaskDelay(pdMS_TO_TICKS(PROV_REBOOT_DELAY_MS));
+                esp_restart();
+            }
+            ESP_LOGE(TAG, "provisioning flag not stored, staying in normal mode");
         }
         evt_t e;
         int fails_applied = 0;

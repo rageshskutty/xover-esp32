@@ -645,9 +645,11 @@
     {
       "id": "V2-02",
       "title": "BLE-PROV provisioning boot mode",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xoprov"
+      ],
       "model": "sonnet"
     },
     {
@@ -673,7 +675,7 @@
     {
       "id": "V2-06",
       "title": "USER-AP user access point and user routes",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_xouser",
@@ -684,8 +686,8 @@
     },
     {
       "id": "V2-07",
-      "title": "USER-EQ user volume and seven-band EQ (waits for V2-06)",
-      "state": "blocked",
+      "title": "USER-EQ user volume and seven-band EQ",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
