@@ -499,6 +499,7 @@ add_test(NAME test_xoaudit COMMAND test_xoaudit)
 add_library(xocfg STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/xocfg_validate.c
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/xocfg_build.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/xocfg_resp.c
 )
 target_include_directories(xocfg PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/include
@@ -521,6 +522,13 @@ target_compile_definitions(test_xocfg_build PRIVATE
 )
 target_link_libraries(test_xocfg_build PRIVATE xocfg)
 add_test(NAME test_xocfg_build COMMAND test_xocfg_build)
+
+add_executable(test_xocfg_resp tests/test_xocfg_resp.c)
+target_compile_definitions(test_xocfg_resp PRIVATE
+    CONFIGS_DIR="${CMAKE_CURRENT_LIST_DIR}/../configs"
+)
+target_link_libraries(test_xocfg_resp PRIVATE xocfg)
+add_test(NAME test_xocfg_resp COMMAND test_xocfg_resp)
 
 # V1-31 LOOPBACK-DSP: tone generator, meter and the host model of the fixture (ADR 0024 amendment).
 if(NOT MSVC)

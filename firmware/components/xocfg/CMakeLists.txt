@@ -2,7 +2,7 @@
 # facade (xocfg_validate.c), both host-tested. cfgstore_part.c is the
 # esp_partition backend (V1-14, target build only).
 idf_component_register(
-    SRCS "cfgstore.c" "xocfg_validate.c" "xocfg_build.c" "cfgstore_part.c"
+    SRCS "cfgstore.c" "xocfg_validate.c" "xocfg_build.c" "xocfg_resp.c""cfgstore_part.c"
     INCLUDE_DIRS "include"
     REQUIRES dspchain dspprot protstore cjson
     PRIV_REQUIRES esp_partition
