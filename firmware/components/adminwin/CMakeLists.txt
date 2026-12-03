@@ -4,5 +4,5 @@ idf_component_register(
     SRCS "admin_window.c" "adminwin_idf.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "../../main"
-    PRIV_REQUIRES esp_driver_gpio esp_event esp_http_server esp_hw_support esp_netif esp_timer esp_wifi lwip nvs_flash
+    PRIV_REQUIRES esp_driver_gpio esp_event esp_http_server esp_hw_support esp_netif esp_timer esp_wifi lwip nvs_flash xonet
 )

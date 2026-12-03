@@ -114,6 +114,7 @@ in fixed little-endian fields.
   backend `prot_store_nvs.c`). Host tests `test_admin_window`,
   `test_prot_store`, `test_prot_lock`.
 - `main.c` starts the glue in the NONE bring-up mode only.
+- Wi-Fi bring-up and AP mode moved to the `xonet` component, and the admin httpd listens on port 8080: see ADR 0023 D8.
 - Open: the persistent audit event log size, HTTPS for the admin routes,
   whether the serial arm command stays in production builds (ADR 0014), the
   button active level and LED polarity in `board_config.h` (Q19), connect
