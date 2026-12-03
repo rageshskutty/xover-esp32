@@ -9,9 +9,17 @@ instrument, numbers, pass/fail against the gate in docs/PLAN.md.
 TONE mode (V1-27, `CONFIG_XOVER_BRINGUP_MODE_TONE=y`) plays the six bring-up sines
 (400, 700, 1100, 1700, 2300, 3100 Hz) at `CONFIG_XOVER_BRINGUP_MAX_DBFS` (never above
 -30 dBFS) on all six DAC slots through both I2S lanes, so each DAC channel can be
-checked on headphones or a scope. The DAC mute pin stays low (muted) unless
+checked on a scope or a line-level input of at least 1 kOhm (for example a PC sound-card line-in). Never plug headphones into the Adafruit PCM5122 breakout jack (docs/hardware/adafruit-pcm5122-breakout.md: it cannot drive headphones and needs at least 1 kOhm). The DAC mute pin stays low (muted) unless
 `CONFIG_XOVER_BRINGUP_TONE_UNMUTE=y`. WARNING (AGENTS S3): run TONE with speakers and
 amps disconnected only. The log line `TONE level_dbfs=... dac_boot=... muted=...` repeats every 10 s.
+
+PASSTHRU mode (V2-03, `CONFIG_XOVER_BRINGUP_MODE_PASSTHRU=y`) plays the stereo AUX input (PCM1808) on all three DACs:
+input L on slots 0, 2, 4 and input R on slots 1, 3, 5, at no more than `CONFIG_XOVER_BRINGUP_MAX_DBFS` (never above
+-30 dBFS) for a full-scale input. Start and recovery ramp up over 20 ms; an input underrun ramps down over 5 ms.
+The DAC mute pin stays low unless `CONFIG_XOVER_BRINGUP_PASSTHRU_UNMUTE=y` (100 ms delay, warning logged). WARNING
+(AGENTS S3): speakers and amps disconnected only; measure on a scope or a line-level input of at least 1 kOhm, and never
+on the Adafruit PCM5122 breakout headphone jack. The log line `PASSTHRU frames=... underruns=... dropped=...
+in_peak_dbfs=... write_err=... muted=...` repeats every 10 s. DAC2 format register stays open (Q14).
 
 ## Template
 - Date:

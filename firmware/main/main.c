@@ -23,6 +23,9 @@
 #if defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
 #include "bringup_tone2.h"
 #endif
+#if defined(CONFIG_XOVER_BRINGUP_MODE_PASSTHRU)
+#include "bringup_passthru.h"
+#endif
 
 static const char *TAG = "xover";
 
@@ -54,6 +57,7 @@ static const uint16_t I2C_SCAN_ADDR_LAST = 0x77U;
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_PASSTHRU)
 #endif
 
 void app_main(void)
@@ -192,6 +196,11 @@ void app_main(void)
     /* TONE mode (V1-27): never returns, mute stays low unless XOVER_BRINGUP_TONE_UNMUTE (AGENTS S3) */
     ESP_LOGI(TAG, "bringup mode: TONE");
     bringup_tone2_run();
+
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_PASSTHRU)
+    /* PASSTHRU mode (V2-03): never returns, mute stays low unless XOVER_BRINGUP_PASSTHRU_UNMUTE (AGENTS S3) */
+    ESP_LOGI(TAG, "bringup mode: PASSTHRU");
+    bringup_passthru_run();
 
 #else
     /* 5. NONE mode (default): product boot path, never returns (V1-21) */
