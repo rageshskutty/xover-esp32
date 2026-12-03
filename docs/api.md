@@ -235,6 +235,17 @@ esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes,
                        size_t *bytes_written, uint32_t timeout_ms);
 ```
 
+### 2.6 xoapp appsm (ADR 0023 D6)
+
+Pure state machine, no ESP-IDF include (`appsm.h`). States: BOOT, UNPROVISIONED,
+NO_CONFIG, MUTED, RUN, APPLYING, ADMIN, FAULT. `appsm_event` applies the event
+table (unlisted pair: `APPSM_E_STATE`, nothing changes; `APPSM_EV_FAULT` from
+any state latches FAULT, every other event in FAULT is `APPSM_E_STATE`).
+`appsm_tx_begin`/`appsm_tx_end` are the ADR 0011 transaction gate: one of
+APPLY, COMMIT, ADMIN_COMMIT at a time, a second begin returns `APPSM_E_BUSY`.
+COMMIT is rate limited to one per `APPSM_COMMIT_MIN_INTERVAL_MS` (10000) after
+the last successful commit, measured with wrapping `uint32_t` arithmetic.
+`appsm_tx_end` always frees the gate for the active tx.
 ### 2.5 xocfg: cfgstore (ADR 0023 D5)
 
 `cfgstore.h`, pure C, core 0 only. A/B record of the device JSON over an
