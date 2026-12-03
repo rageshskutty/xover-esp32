@@ -17,6 +17,47 @@ static void zero_all_outputs(float *const out[DSPCHAIN_NUM_SLOTS], size_t n_fram
     }
 }
 
+static void set_all_targets(dspengine_t *e, float target, uint32_t frames)
+{
+    for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
+        dsp_gain_set_target(&e->sys[s], target, frames);
+    }
+}
+
+/* Entry to RAMP_UP (ADR 0026): the system gains are at 0 here. With a hook latency the
+ * engine first primes it (PRIME); the S7 ramp starts when the prime is complete. */
+static void begin_ramp_up(dspengine_t *e)
+{
+    e->prime_left = e->prime_frames;
+    if (e->prime_left == 0U) {
+        set_all_targets(e, 1.0f, DSPENGINE_RAMP_UP_FRAMES);
+    }
+    atomic_store(&e->state, (uint32_t)DSPENGINE_RAMP_UP);
+}
+
+/* One PRIME block, outputs already zero. A stop mutes at once, but only when the retired
+ * slot is free (it may still hold the chain retired by a swap); until then PRIME holds. */
+static void prime_step(dspengine_t *e, const dspchain_t *ch, size_t n_frames)
+{
+    if (atomic_load(&e->stop_req) != 0U) {
+        const dspchain_t *expected = NULL;
+        if (atomic_compare_exchange_strong(&e->retired, &expected, ch)) {
+            atomic_store(&e->active, NULL);
+            atomic_store(&e->stop_req, (uint32_t)0U);
+            e->prime_left = 0U;
+            atomic_store(&e->state, (uint32_t)DSPENGINE_MUTED);
+        }
+        return;
+    }
+
+    if (e->prime_left > (uint32_t)n_frames) {
+        e->prime_left -= (uint32_t)n_frames;
+    } else {
+        e->prime_left = 0U;
+        set_all_targets(e, 1.0f, DSPENGINE_RAMP_UP_FRAMES);
+    }
+}
+
 void dspengine_init(dspengine_t *e)
 {
     if (e == NULL) {
@@ -40,15 +81,19 @@ void dspengine_init(dspengine_t *e)
     e->hook = NULL;
     e->hook_ctx = NULL;
     e->protected_mask = 0U;
+    e->prime_frames = 0U;
+    e->prime_left = 0U;
 }
 
 dspchain_err_t dspengine_set_protect(dspengine_t *e, dspengine_protect_fn fn,
                                      void *ctx, uint32_t covered_mask,
-                                     const float ceiling_lin[DSPCHAIN_NUM_SLOTS])
+                                     const float ceiling_lin[DSPCHAIN_NUM_SLOTS],
+                                     uint32_t latency_frames)
 {
     if (e == NULL || fn == NULL || ceiling_lin == NULL ||
         covered_mask == 0U ||
-        (covered_mask >> DSPCHAIN_NUM_SLOTS) != 0U) {
+        (covered_mask >> DSPCHAIN_NUM_SLOTS) != 0U ||
+        latency_frames > DSPENGINE_PRIME_MAX_FRAMES) {
         return DSPCHAIN_E_PARAM;
     }
 
@@ -68,6 +113,7 @@ dspchain_err_t dspengine_set_protect(dspengine_t *e, dspengine_protect_fn fn,
     e->hook = fn;
     e->hook_ctx = ctx;
     e->protected_mask = covered_mask;
+    e->prime_frames = latency_frames;
 
     for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
         if ((covered_mask & (1U << s)) != 0U) {
@@ -227,10 +273,7 @@ void dspengine_process(dspengine_t *e,
 
         if (p != NULL) {
             atomic_store(&e->active, p);
-            for (s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
-                dsp_gain_set_target(&e->sys[s], 1.0f, DSPENGINE_RAMP_UP_FRAMES);
-            }
-            atomic_store(&e->state, (uint32_t)DSPENGINE_RAMP_UP);
+            begin_ramp_up(e);
             st = (uint32_t)DSPENGINE_RAMP_UP;
         } else {
             zero_all_outputs(out, n_frames);
@@ -239,9 +282,7 @@ void dspengine_process(dspengine_t *e,
     } else if (st == (uint32_t)DSPENGINE_RUN) {
         if (atomic_load(&e->stop_req) != 0U ||
             atomic_load(&e->pending) != NULL) {
-            for (s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
-                dsp_gain_set_target(&e->sys[s], 0.0f, DSPENGINE_RAMP_DOWN_FRAMES);
-            }
+            set_all_targets(e, 0.0f, DSPENGINE_RAMP_DOWN_FRAMES);
             atomic_store(&e->state, (uint32_t)DSPENGINE_RAMP_DOWN);
             st = (uint32_t)DSPENGINE_RAMP_DOWN;
         }
@@ -276,6 +317,12 @@ void dspengine_process(dspengine_t *e,
                 goto fault_path;
             }
         }
+    }
+
+    if (e->prime_left != 0U) {
+        zero_all_outputs(out, n_frames);
+        prime_step(e, ch, n_frames);
+        return;
     }
 
     for (s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
@@ -315,11 +362,7 @@ void dspengine_process(dspengine_t *e,
                 atomic_store(&e->state, (uint32_t)DSPENGINE_MUTED);
             } else {
                 atomic_store(&e->active, p);
-                for (s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
-                    dsp_gain_set_target(&e->sys[s], 1.0f,
-                                        DSPENGINE_RAMP_UP_FRAMES);
-                }
-                atomic_store(&e->state, (uint32_t)DSPENGINE_RAMP_UP);
+                begin_ramp_up(e);
             }
         }
     }
@@ -332,6 +375,7 @@ fault_path:
         dsp_gain_init(&e->sys[s], 0.0f);
     }
     atomic_store(&e->stop_req, (uint32_t)0U);
+    e->prime_left = 0U;
     atomic_fetch_add(&e->fault_count, (uint32_t)1U);
     atomic_store(&e->state, (uint32_t)DSPENGINE_FAULT);
 }

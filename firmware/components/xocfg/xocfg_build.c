@@ -93,8 +93,10 @@ xo_err_t xocfg_install_protect(const xocfg_arenas_t *a, dspengine_t *e)
     if (dspprot_ceilings(a->prot, ceil_lin) != DSPPROT_OK) {
         return XO_E_PARAM;
     }
+    /* The engine primes the hook's lookahead before every ramp-up (ADR 0026). */
     const dspchain_err_t rc = dspengine_set_protect(e, dspprot_process, a->prot,
-                                                    dspprot_slot_mask(a->prot), ceil_lin);
+                                                    dspprot_slot_mask(a->prot), ceil_lin,
+                                                    XOVER_LIMITER_LOOKAHEAD_SAMPLES);
     if (rc == DSPCHAIN_E_STATE) {
         return XO_E_BUSY;
     }

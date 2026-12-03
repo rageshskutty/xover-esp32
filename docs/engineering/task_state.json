@@ -550,7 +550,7 @@
     {
       "id": "V1-24",
       "title": "WEB-UI index.html",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "haiku"
@@ -566,9 +566,11 @@
     {
       "id": "V1-26",
       "title": "RESP-API magnitude response endpoint",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xocfg_resp"
+      ],
       "model": "sonnet"
     },
     {
@@ -618,6 +620,15 @@
         "test_loopback_dsp_model"
       ],
       "model": "sonnet"
+    },
+    {
+      "id": "V1-32",
+      "title": "ENGINE-PRIME prime the protection lookahead before every ramp-up (S7, ADR 0026)",
+      "state": "merged",
+      "inferred": false,
+      "tests": [
+        "test_dspengine_prime"
+      ]
     }
   ],
   "deferred_tests": [],

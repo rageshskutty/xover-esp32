@@ -13,7 +13,8 @@
  * Core 0 (dspprot_build.c, double allowed): size, build, reset, ceilings.
  * RT (dspprot_rt.c, float only, DSP task): dspprot_process, which has the
  * signature of dspengine_protect_fn and is installed with
- * dspengine_set_protect(e, dspprot_process, prot, dspprot_slot_mask(prot), ceil).
+ * dspengine_set_protect(e, dspprot_process, prot, dspprot_slot_mask(prot), ceil,
+ *                       XOVER_LIMITER_LOOKAHEAD_SAMPLES)  (the engine primes the lookahead, ADR 0026).
  *
  * Per covered slot and sample (normative reference: tools/protection_dsp_ref.py):
  *   detector copy -> weighting biquads -> |w| -> peak hold -> r_peak = min(1, T/held)

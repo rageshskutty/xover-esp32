@@ -100,14 +100,22 @@ RT:
   written; `out` of unconfigured slots is untouched.
 
 Engine (`dspengine_t`, one instance for all six slots):
-- `dspengine_set_protect(e, fn, ctx, covered_mask, ceiling_lin[6])` (core 0,
-  MUTED only) installs the single block-level protection hook
-  `fn(ctx, buf[6], slot_mask, n_frames)` and the per-slot ceilings.
+- `dspengine_set_protect(e, fn, ctx, covered_mask, ceiling_lin[6],
+  latency_frames)` (core 0, MUTED only) installs the single block-level
+  protection hook `fn(ctx, buf[6], slot_mask, n_frames)`, the per-slot ceilings
+  and the hook's audio latency (`XOVER_LIMITER_LOOKAHEAD_SAMPLES` for
+  `dspprot_process`; 0 for a hook without delay). `E_PARAM` above
+  `DSPENGINE_PRIME_MAX_FRAMES` (4800). ADR 0026.
 - `dspengine_request_activate` / `dspengine_request_stop`: atomic requests
   acted on at the end of a block; `E_PROTECT` if the chain uses a slot the
   hook does not cover, `E_BUSY` while a request is pending or in FAULT.
 - `dspengine_process` (RT, once per block): 1000-frame ramps, hook, NaN/Inf
-  fault latch, clamp to ceiling, system ramp.
+  fault latch, clamp to ceiling, system ramp. Before every ramp-up (activation
+  from MUTED, and after the ramp-down of a swap) it primes the hook for
+  `latency_frames` (rounded up to whole blocks) with every output exactly 0;
+  `dspengine_state` reports `RAMP_UP` during this PRIME. `dspengine_request_stop`
+  during PRIME mutes at the end of the block once the retired slot is empty
+  (until then the engine stays silent in PRIME).
 - `dspengine_take_retired`, `dspengine_clear_fault` (core 0);
   `dspengine_float_to_i32` (RT, saturating, truncating Q31).
 
@@ -144,7 +152,7 @@ Core 0:
   8-byte aligned caller arena; `E_PARAM` structure, `E_RANGE` numbers (schema
   ranges, thermal tau strictly increasing), `E_UNSTABLE`, `E_NOMEM`.
 - `dspprot_slot_mask(p)`, `dspprot_ceilings(p, ceil[6])` (for
-  `dspengine_set_protect`), `dspprot_reset(p)` (engine MUTED or FAULT only).
+  `dspengine_set_protect`, with latency `XOVER_LIMITER_LOOKAHEAD_SAMPLES`), `dspprot_reset(p)` (engine MUTED or FAULT only).
 - `dspprot_cfg_from_json(json, len, &cfg)` (`dspprot_cfg.h`): runs
   `dspchain_cfg_parse`, then joins protection records to outputs by id (slot)
   and link ids to slots. `E_SCHEMA`/`E_RESOURCE` from the chain parser,
@@ -331,6 +339,10 @@ mode the P1 lock against `committed` (`E_PROTECT_LOCKED`, also when `committed`
 is NULL). `ADMIN` skips only the P1 lock. On failure `*out` is zeroed.
 `xo_err_str` names the 15 `xo_err_t` codes without the `XO_` prefix.
 
+### 2.5b2 xocfg: response JSON (V1-26)
+
+`xocfg_resp.h`, core 0 only. `xocfg_response_json(cand, id, out, cap)` writes `{"id":"<id>","f_hz":[983 numbers %.6g],"db":[983 numbers %.3f]}` for the output whose id matches in `cand` (grid `dspprot_static_grid`, bound `dspprot_static_bound_db`, about 18 KB). It returns the length, or 0 for NULL arguments, unknown id or too small `cap`. `xoapp_response_json(id, out, cap)` runs it on the last validated candidate under the app transaction lock. `GET /api/response?id=<id>` (no token, station interface only) answers 200 JSON, 400 `E_SCHEMA` for a missing or malformed `id`, 404 `E_NONE` for no active config or unknown id.
+
 ### 2.5c xocfg: arenas and build (ADR 0023, amended by ADR 0025)
 
 `xocfg_build.h`, core 0 only. `xocfg_arenas_t` holds two chain arenas of
@@ -342,8 +354,9 @@ errors map to `E_RANGE`, `E_UNSTABLE`, `E_NOMEM`, else `E_PARAM`, and a failed
 build leaves the arena free. `xocfg_build_protect(a, cand)` (re)builds the
 protection instance at its fixed address; the caller guarantees the engine is
 MUTED; a failed build leaves the previous instance untouched.
-`xocfg_install_protect(a, engine)` sets the engine hook to that instance (engine
-MUTED, `E_PARAM` if none was built). Chain swaps and releases never touch the
+`xocfg_install_protect(a, engine)` sets the engine hook to that instance with
+latency `XOVER_LIMITER_LOOKAHEAD_SAMPLES` (engine MUTED, `E_PARAM` if none was
+built; ADR 0026). Chain swaps and releases never touch the
 protection instance, so its limiter and thermal state carry across applies; it
 is rebuilt only at boot and after an admin commit. `xocfg_release(r)` frees the
 arena whose chain is `r` after `dspengine_take_retired`; `xocfg_discard(idx)`

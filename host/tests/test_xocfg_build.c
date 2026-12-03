@@ -5,6 +5,12 @@
 
 #include "xocfg_build.h"
 
+/* Blocks until RUN after an activation (PRIME of the protection lookahead, ADR 0026, then the
+ * ramp-up) and after a swap request (ramp-down, PRIME, ramp-up), with one block of margin. */
+#define BLK(frames) (((frames) + DSPCHAIN_BLOCK_FRAMES - 1U) / DSPCHAIN_BLOCK_FRAMES)
+#define ACTIVATE_BLOCKS (BLK(XOVER_LIMITER_LOOKAHEAD_SAMPLES) + BLK(DSPENGINE_RAMP_UP_FRAMES) + 1U)
+#define SWAP_BLOCKS (BLK(DSPENGINE_RAMP_DOWN_FRAMES) + ACTIVATE_BLOCKS)
+
 #define CHECK(x) do { if (!(x)) { \
     fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); return 1; } } while (0)
 
@@ -204,7 +210,7 @@ static int test_engine_swap(void)
     CHECK(xocfg_install_protect(&g_arenas, &g_engine) == XO_OK);
     CHECK(xocfg_install_protect(&g_arenas, NULL) == XO_E_PARAM);
     CHECK(dspengine_request_activate(&g_engine, g_arenas.chain[i0]) == DSPCHAIN_OK);
-    run_blocks(&g_engine, 20U, 0.1f);
+    run_blocks(&g_engine, ACTIVATE_BLOCKS, 0.1f);
     printf("  state %d faults %u blocked %u\n", (int)dspengine_state(&g_engine),
            (unsigned)dspengine_fault_count(&g_engine), (unsigned)dspengine_blocked_count(&g_engine));
     CHECK(dspengine_state(&g_engine) == DSPENGINE_RUN);
@@ -212,7 +218,7 @@ static int test_engine_swap(void)
     CHECK(xocfg_build(&g_arenas, &g_cand2, &i1) == XO_OK);
     CHECK(i1 == 1U);
     CHECK(dspengine_request_activate(&g_engine, g_arenas.chain[i1]) == DSPCHAIN_OK);
-    run_blocks(&g_engine, 40U, 0.1f);
+    run_blocks(&g_engine, SWAP_BLOCKS, 0.1f);
     CHECK(dspengine_state(&g_engine) == DSPENGINE_RUN);
     const dspchain_t *r = dspengine_take_retired(&g_engine);
     CHECK(r != NULL);
@@ -244,11 +250,11 @@ static int test_protect_survives_swap_and_rebuild(void)
     const dspprot_t *prot = g_arenas.prot;
     CHECK(xocfg_build(&g_arenas, &g_cand, &ia) == XO_OK);
     CHECK(dspengine_request_activate(&g_engine, g_arenas.chain[ia]) == DSPCHAIN_OK);
-    run_blocks(&g_engine, 20U, 0.1f);
+    run_blocks(&g_engine, ACTIVATE_BLOCKS, 0.1f);
     CHECK(xocfg_build(&g_arenas, &g_cand, &ib) == XO_OK);
     CHECK(ia == 0U && ib == 1U);
     CHECK(dspengine_request_activate(&g_engine, g_arenas.chain[ib]) == DSPCHAIN_OK);
-    run_blocks(&g_engine, 40U, 0.1f);
+    run_blocks(&g_engine, SWAP_BLOCKS, 0.1f);
     CHECK(dspengine_state(&g_engine) == DSPENGINE_RUN);
     const dspchain_t *r = dspengine_take_retired(&g_engine);
     CHECK(r == g_arenas.chain[ia]);

@@ -90,7 +90,7 @@ int main(void)
 
     /* 2. Chain routes L to slot 0 and R to slot 4. */
     CHECK(build_chain(&chain) == 0);
-    CHECK(dspengine_set_protect(&g_eng, hook_nop, NULL, 0x11U, ceil1) == DSPCHAIN_OK);
+    CHECK(dspengine_set_protect(&g_eng, hook_nop, NULL, 0x11U, ceil1, 0U) == DSPCHAIN_OK);
     CHECK(dspengine_request_activate(&g_eng, chain) == DSPCHAIN_OK);
     for (int b = 0; b < 20; ++b) {
         CHECK(dspfeed_process_block(&g_feed, &g_eng, g_frames, DSPFEED_FRAMES) == DSPCHAIN_OK);
