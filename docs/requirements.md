@@ -76,6 +76,77 @@
   ramps and mute.
 - No network/API path may modify protected data.
 
+## Listener EQ (draft, not implemented)
+
+Status: draft from the maintainer, 2026-12-03. Not built yet; V2-07 waits until this is
+agreed. Sub handling added the same day at the maintainer's request. The listener EQ is a small taste control for anyone on the user page. It is not
+speaker tuning: the crossover, room correction and protection stay with the admin.
+
+### What the listener sees
+
+- The main user page shows the source and the volume, plus one **EQ** button.
+- Tapping **EQ** opens a separate EQ page, the way a phone app opens a settings screen. That page
+  has a **Back** button to the main page and a **Flat** button that sets every band to its
+  middle position.
+- The EQ page has two groups, because the subwoofers and the main speakers play different parts
+  of the sound:
+  - **Speakers**: six bands for the left and right speakers;
+  - **Sub**: its own bands for the subwoofers only. They never change the main speakers, and the
+    speaker bands never change the subs.
+- Each band has a name and one line saying what it does. The page shows no frequencies or dB
+  numbers. Bands are listed from the deepest sound to the highest.
+
+**Sub**
+
+| Band | What you hear | Typical use |
+|---|---|---|
+| Rumble | The deepest bass, felt more than heard: film rumble, organ, deep synth. | Turn up for more weight; turn down if the room booms or things rattle. |
+| Punch | The thump of a kick drum and the attack of a bass guitar. | Turn up for a tighter, harder hit; turn down if it sounds thick. |
+| Sub level | How loud the subs are against the speakers, down to **Off**. | Match the subs to the room; set Off to remove all deep bass and vibration (at night, for neighbours, or for music you want without it). |
+
+**Speakers**
+
+| Band | What you hear | Typical use |
+|---|---|---|
+| Body | The warmth and fullness of voices and instruments. | Careful: a little more feels fuller; too much sounds muddy. |
+| Boxiness | A hollow, cardboard-box sound. | Turn down to remove the boxy sound. |
+| Mids | The middle of most instruments and voices, where clarity lives. | Careful: too much sounds honky or nasal. |
+| Presence | How close and forward voices sound. | Turn up to bring vocals forward. |
+| Sibilance | The hiss in "s", "t" and "ch" sounds. | Turn down when these sound harsh or spitty. |
+| Air | Sparkle and openness at the very top. | Turn up for brightness and sheen. |
+
+### How far a band can move
+
+- Each band moves in a few small steps from its middle (flat) position, labelled in words, for
+  example "less", "a little less", "flat", "a little more", "more". It is not a free slider with
+  a large range.
+- The range is deliberately small: only as far as still sounds good. No setting of any band, or
+  of all bands together, may make an ordinary source (music, speech, film) unpleasant: no
+  boominess, muddiness, harshness or audible distortion.
+- One exception to the small range: **Sub level** goes all the way down to **Off**, which silences
+  the subwoofers completely, so a listener can avoid all vibration. Turning it back up returns to
+  the level it had before. Upward, Sub level stays within the same small range as the bands.
+- Turning a band down may go a little further than turning it up, because a cut rarely sounds
+  bad and a boost easily does.
+- Turning bands up never makes the system louder overall: the device lowers the volume to make
+  room, so a boost cannot cause clipping or push the speakers harder (protection rules above).
+- Changes are smooth, with no clicks or jumps in level.
+- The setting is kept across a power cycle.
+
+### Technical note (for the implementer, not shown on the page)
+
+- ADR 0028 decision 5 put all seven bands on the input, before the crossover. This draft
+  instead puts Rumble, Punch and Sub level on the sub outputs only, and the six speaker bands on
+  the speaker outputs only, all before the protection stage (S5). The sub band shapes are new.
+- The Sub group covers everything below 80 Hz (maintainer, 2026-12-03); the speaker bands work
+  above it. As a proposal, both sub bands stay below 80 Hz: Rumble a low shelf for the deepest
+  octave (roughly below 40 Hz), Punch a broad peak on the kick drum fundamental (roughly 50 to
+  70 Hz). Sub level is a plain gain on the sub outputs.
+- The speaker band shapes in ADR 0028 decision 5 stay. Its range of -12 dB to +6 dB is too wide for
+  this requirement. The proposed limits are a cut of at most 6 dB and a boost of at most 3 dB
+  per band (the same +3 dB boost limit as room correction), in steps of about 1.5 dB. Listening
+  tests decide the final figures, and the ADR is amended before V2-07 starts.
+
 ## Human-owned decisions
 
 - Exact ESP32-S3 module, flash size, PSRAM availability, and memory budget.

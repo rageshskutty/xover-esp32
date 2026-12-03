@@ -96,6 +96,9 @@ Facts this depends on:
    - The new coefficients are designed on core 0 (R4) and swapped atomically (R2), with a gain
      ramp of at least 5 ms down and 20 ms up for volume steps above 1 dB (S7).
    - Stored in NVS (`xover_app`/`user`) and restored at boot.
+   - Deferred (amendment 2026-12-03): the maintainer paused V2-07. The listener EQ draft in
+     docs/requirements.md asks for a smaller range (proposed at most 6 dB cut and 3 dB boost)
+     and an EQ page reached from a button. This decision is amended to match before V2-07 starts.
 6. **Prompt audio.** Withdrawn (amendment 2026-12-03). The web page shows the selected
    source, so no spoken prompt, clip or LED source blink is needed.
 7. **No automatic detection in this version.** Two possible later paths:
