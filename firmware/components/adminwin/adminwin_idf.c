@@ -363,6 +363,8 @@ static void admin_task(void *arg)
             /* ADR 0027: set the one-shot flag and reboot into provisioning mode (outputs stay muted). */
             ESP_LOGI(TAG, "enter provisioning gesture");
             if (xoprov_request() == ESP_OK) {
+                /* S7: publish mute first so xoapp (5 ms poll) ramps the outputs down before the reset. */
+                atomic_store(&s_mute_required, true);
                 vTaskDelay(pdMS_TO_TICKS(PROV_REBOOT_DELAY_MS));
                 esp_restart();
             }
