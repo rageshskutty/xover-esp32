@@ -19,7 +19,6 @@
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_mac.h"
-#include "esp_netif.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
@@ -31,6 +30,7 @@
 
 #include "admin_window.h"
 #include "board_config.h"
+#include "xonet.h"
 
 /*
  * Button level. GPIO0 is a strapping pin (ESP32-S3-WROOM-1 datasheet v1.8,
@@ -52,6 +52,8 @@
 #define MAC_BYTES          6U
 #define AP_MAX_STATIONS    1U
 #define MS_PER_S           1000U
+#define ADMIN_HTTP_PORT       8080U
+#define ADMIN_HTTP_CTRL_PORT  32769U
 
 static const char *TAG = "adminwin";
 
@@ -66,10 +68,9 @@ typedef enum {
 static QueueHandle_t s_queue;
 static atomic_bool s_mute_required = true; /* fail closed until the first poll */
 static atomic_bool s_window_open = false;
-static bool s_wifi_ready;
+static bool s_events_ready;
 static bool s_ap_running;
 static httpd_handle_t s_httpd;
-static esp_netif_t *s_ap_netif;
 static adminwin_led_t s_last_led = ADMINWIN_LED_OFF;
 
 static uint32_t now_ms(void)
@@ -126,8 +127,9 @@ static bool sockaddr_ipv4(const struct sockaddr_storage *ss, uint32_t *ip)
  * interface ("only devices in the same network", ADR 0022). */
 static bool request_from_admin_ap(httpd_req_t *req)
 {
-    esp_netif_ip_info_t info;
-    if (s_ap_netif == NULL || esp_netif_get_ip_info(s_ap_netif, &info) != ESP_OK) {
+    const uint32_t ap_ip = xonet_ap_ip();
+    const uint32_t ap_mask = xonet_ap_mask();
+    if (ap_ip == 0U) {
         return false;
     }
     const int fd = httpd_req_to_sockfd(req);
@@ -142,8 +144,8 @@ static bool request_from_admin_ap(httpd_req_t *req)
         !sockaddr_ipv4(&peer, &peer_ip) || !sockaddr_ipv4(&local, &local_ip)) {
         return false;
     }
-    return adminwin_request_on_admin_ap(local_ip, peer_ip, lwip_ntohl(info.ip.addr),
-                                        lwip_ntohl(info.netmask.addr));
+    return adminwin_request_on_admin_ap(local_ip, peer_ip, lwip_ntohl(ap_ip),
+                                        lwip_ntohl(ap_mask));
 }
 
 /* Placeholder status page. The admin upload page and routes are CTRL-API and
@@ -166,36 +168,13 @@ static esp_err_t status_get(httpd_req_t *req)
     return rc;
 }
 
-static esp_err_t wifi_prepare(void)
+static esp_err_t events_register(void)
 {
-    if (s_wifi_ready) {
+    if (s_events_ready) {
         return ESP_OK;
     }
-    esp_err_t rc = esp_netif_init();
-    if (rc != ESP_OK) {
-        return rc;
-    }
-    rc = esp_event_loop_create_default();
-    if (rc != ESP_OK && rc != ESP_ERR_INVALID_STATE) {
-        return rc;
-    }
-    s_ap_netif = esp_netif_create_default_wifi_ap();
-    if (s_ap_netif == NULL) {
-        return ESP_FAIL;
-    }
-    const wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
-    rc = esp_wifi_init(&init);
-    if (rc != ESP_OK) {
-        return rc;
-    }
-    rc = esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL);
-    if (rc == ESP_OK) {
-        rc = esp_wifi_set_storage(WIFI_STORAGE_RAM); /* the AP config is rebuilt per window */
-    }
-    if (rc == ESP_OK) {
-        rc = esp_wifi_set_mode(WIFI_MODE_AP);
-    }
-    s_wifi_ready = (rc == ESP_OK);
+    const esp_err_t rc = esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, NULL);
+    s_events_ready = (rc == ESP_OK);
     return rc;
 }
 
@@ -228,26 +207,21 @@ static esp_err_t ap_ssid(wifi_config_t *cfg)
 
 static esp_err_t ap_start(void)
 {
-    esp_err_t rc = wifi_prepare();
-    if (rc != ESP_OK) {
-        return rc;
-    }
     wifi_config_t cfg;
     memset(&cfg, 0, sizeof(cfg));
-    rc = ap_ssid(&cfg);
+    esp_err_t rc = events_register();
     if (rc == ESP_OK) {
-        cfg.ap.channel = (uint8_t)CONFIG_XOVER_ADMIN_AP_CHANNEL;
-        cfg.ap.authmode = WIFI_AUTH_OPEN; /* maintainer decision 2026-12-03, ADR 0022 */
-        cfg.ap.ssid_hidden = 1U;
-        cfg.ap.max_connection = (uint8_t)AP_MAX_STATIONS;
-        rc = esp_wifi_set_config(WIFI_IF_AP, &cfg);
+        rc = ap_ssid(&cfg);
     }
     if (rc == ESP_OK) {
-        rc = esp_wifi_start();
+        s_ap_running = true; /* stop paths below tolerate partial starts */
+        rc = xonet_ap_start((const char *)cfg.ap.ssid, (uint8_t)CONFIG_XOVER_ADMIN_AP_CHANNEL);
     }
     if (rc == ESP_OK) {
         httpd_config_t hc = HTTPD_DEFAULT_CONFIG();
         hc.core_id = TASK_CORE;
+        hc.server_port = ADMIN_HTTP_PORT;
+        hc.ctrl_port = ADMIN_HTTP_CTRL_PORT;
         rc = httpd_start(&s_httpd, &hc);
         if (rc == ESP_OK) {
             static const httpd_uri_t root = {
@@ -256,7 +230,12 @@ static esp_err_t ap_start(void)
             rc = httpd_register_uri_handler(s_httpd, &root);
         }
     }
-    s_ap_running = true; /* stop paths below tolerate partial starts */
+    if (rc == ESP_OK) {
+        const uint32_t ip = lwip_ntohl(xonet_ap_ip());
+        ESP_LOGI(TAG, "admin page http://%u.%u.%u.%u:%u/", (unsigned)((ip >> 24) & 0xFFU),
+                 (unsigned)((ip >> 16) & 0xFFU), (unsigned)((ip >> 8) & 0xFFU), (unsigned)(ip & 0xFFU),
+                 (unsigned)ADMIN_HTTP_PORT);
+    }
     return rc;
 }
 
@@ -269,9 +248,9 @@ static void ap_stop(void)
         s_httpd = NULL;
     }
     if (s_ap_running) {
-        const esp_err_t rc = esp_wifi_stop();
-        if (rc != ESP_OK && rc != ESP_ERR_WIFI_NOT_INIT && rc != ESP_ERR_WIFI_NOT_STARTED) {
-            ESP_LOGE(TAG, "esp_wifi_stop: %s", esp_err_to_name(rc));
+        const esp_err_t rc = xonet_ap_stop();
+        if (rc != ESP_OK) {
+            ESP_LOGE(TAG, "xonet_ap_stop: %s", esp_err_to_name(rc));
         }
         s_ap_running = false;
     }

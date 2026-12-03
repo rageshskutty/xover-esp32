@@ -10,6 +10,7 @@
 #include "driver/i2c_master.h"
 
 #include "adminwin_idf.h"
+#include "xonet.h"
 #include "board_config.h"
 #if defined(CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET)
 #include "bringup_laneoffset.h"
@@ -181,6 +182,10 @@ void app_main(void)
     /* 5. NONE mode (default) */
     ESP_LOGI(TAG, "bringup mode: NONE (idle)");
     /* Admin window glue (ADR 0022). Outputs stay muted above whatever it does. */
+    const esp_err_t net_rc = xonet_start();
+    if (net_rc != ESP_OK) {
+        ESP_LOGE(TAG, "Wi-Fi unavailable: %s", esp_err_to_name(net_rc));
+    }
     const esp_err_t admin_rc = adminwin_idf_start();
     if (admin_rc != ESP_OK) {
         ESP_LOGE(TAG, "admin window unavailable: %s", esp_err_to_name(admin_rc));

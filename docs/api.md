@@ -252,6 +252,10 @@ esp_err_t tdmout_lane0_rx_read(void *dst, size_t max_bytes, size_t *bytes_read,
 non-zero multiple of 4, set `*bytes_read` to 0 on entry, and may return data
 with `ESP_ERR_TIMEOUT`.
 
+### 2.6a xonet (ADR 0023 D8, D10)
+
+`xonet.h` (ESP-IDF, V1-19, core 0): `xonet_start` (idempotent; netif, default event loop, Wi-Fi init, loads the station credentials via `xosec_nvs_wifi_load`; with credentials it starts the station and reconnects every 5 s after a disconnect, without them Wi-Fi stays off), `xonet_ap_start(ssid, channel)` (hidden open AP, max 1 station; APSTA when station credentials exist, else AP), `xonet_ap_stop` (back to STA, or Wi-Fi off), `xonet_sta_ip`, `xonet_ap_ip`, `xonet_ap_mask` (lwIP network byte order, 0 if none), `xonet_sta_connected`. Credentials are never logged. The admin httpd (adminwin) listens on port 8080, control port 32769.
+
 ### 2.7 xosec (ADR 0023 D9)
 
 `xosec.h` (pure, host-tested): upload token format and bearer check. The token
