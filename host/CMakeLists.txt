@@ -134,11 +134,19 @@ add_library(tdm_pack STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/tdmout/tdm_pack.c
 )
 target_include_directories(tdm_pack PUBLIC
-    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/tdmout/internal
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/tdmout/include
 )
 add_executable(test_tdm_pack tests/test_tdm_pack.c)
 target_link_libraries(test_tdm_pack PRIVATE tdm_pack)
 add_test(NAME test_tdm_pack COMMAND test_tdm_pack)
+
+add_library(dspfeed STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspfeed/dspfeed_rt.c
+)
+target_include_directories(dspfeed PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspfeed/include
+)
+target_link_libraries(dspfeed PUBLIC dspchain tdm_pack)
 
 add_executable(test_sos_response tests/test_sos_response.c)
 target_link_libraries(test_sos_response PRIVATE dspblocks)
@@ -270,6 +278,12 @@ if(NOT MSVC)
     target_link_libraries(test_dspengine PRIVATE m)
 endif()
 add_test(NAME test_dspengine COMMAND test_dspengine)
+
+if(NOT MSVC)
+    add_executable(test_dspfeed tests/test_dspfeed.c)
+    target_link_libraries(test_dspfeed PRIVATE dspfeed dspchain dspblocks m)
+    add_test(NAME test_dspfeed COMMAND test_dspfeed)
+endif()
 
 # CFG-PARSE: JSON configuration parser (ADR 0020), fixtures from configs/.
 add_library(dspchain_cfg STATIC
