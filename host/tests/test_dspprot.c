@@ -631,7 +631,8 @@ static int test_engine_hook(void)
     CHECK(dspprot_ceilings(p, ceil_lin) == DSPPROT_OK);
 
     dspengine_init(&e);
-    CHECK(dspengine_set_protect(&e, dspprot_process, p, dspprot_slot_mask(p), ceil_lin) == DSPCHAIN_OK);
+    CHECK(dspengine_set_protect(&e, dspprot_process, p, dspprot_slot_mask(p), ceil_lin,
+                                XOVER_LIMITER_LOOKAHEAD_SAMPLES) == DSPCHAIN_OK);
     CHECK(dspengine_request_activate(&e, ch) == DSPCHAIN_OK);
     fill_dc(inbuf, DSPCHAIN_BLOCK_FRAMES, 0.5f);
     for (size_t b = 0U; b < 100U; ++b) {

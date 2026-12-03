@@ -115,6 +115,9 @@ typedef void (*dspengine_protect_fn)(void *ctx,
                                      float *const buf[DSPCHAIN_NUM_SLOTS],
                                      uint32_t slot_mask, size_t n_frames);
 
+/* RAMP_UP covers two phases (ADR 0026): PRIME, the hook latency in frames with the system
+ * gain held at 0 (every output exactly 0), then the S7 ramp itself. PRIME is not reported
+ * separately; it is at most DSPENGINE_PRIME_MAX_FRAMES long. */
 typedef enum {
     DSPENGINE_MUTED = 0,
     DSPENGINE_RAMP_UP,
@@ -125,6 +128,9 @@ typedef enum {
 
 #define DSPENGINE_RAMP_UP_FRAMES    1000U
 #define DSPENGINE_RAMP_DOWN_FRAMES  1000U
+/* Upper bound of a hook latency (100 ms at 48 kHz); dspprot needs
+ * XOVER_LIMITER_LOOKAHEAD_SAMPLES (576). */
+#define DSPENGINE_PRIME_MAX_FRAMES  4800U
 
 /* Fields are private. One engine instance serves all six slots so that mute,
  * ramp and fault act on both lanes in the same block. */
@@ -142,20 +148,29 @@ typedef struct dspengine {
     dspengine_protect_fn hook;
     void *hook_ctx;
     uint32_t protected_mask;
+    uint32_t prime_frames;  /* hook latency, set by dspengine_set_protect */
+    uint32_t prime_left;    /* DSP task only: frames of PRIME still to run */
 } dspengine_t;
 
 /* Core 0 */
 void dspengine_init(dspengine_t *e);
-/* E_PARAM: fn NULL, covered_mask 0 or with bits >= DSPCHAIN_NUM_SLOTS, or a
- * covered slot's ceiling not in (0, 1]. E_STATE unless MUTED. */
+/* latency_frames: the hook's audio delay in frames (dspprot: XOVER_LIMITER_LOOKAHEAD_SAMPLES).
+ * Before every RAMP_UP the engine runs the new chain and the hook for at least this many
+ * frames with all outputs at exactly 0 (PRIME, ADR 0026), so the ramp never starts on
+ * stale or missing hook history. E_PARAM: fn NULL, covered_mask 0 or with bits >=
+ * DSPCHAIN_NUM_SLOTS, a covered slot's ceiling not in (0, 1], or latency_frames >
+ * DSPENGINE_PRIME_MAX_FRAMES. E_STATE unless MUTED. */
 dspchain_err_t dspengine_set_protect(dspengine_t *e, dspengine_protect_fn fn,
                                      void *ctx, uint32_t covered_mask,
-                                     const float ceiling_lin[DSPCHAIN_NUM_SLOTS]);
+                                     const float ceiling_lin[DSPCHAIN_NUM_SLOTS],
+                                     uint32_t latency_frames);
 /* E_PARAM NULL; E_PROTECT if the chain's slot mask is not covered; E_BUSY if
  * a request is pending or the engine is in FAULT. Acted on at block end. */
 dspchain_err_t dspengine_request_activate(dspengine_t *e,
                                           const dspchain_t *next);
-dspchain_err_t dspengine_request_stop(dspengine_t *e); /* E_STATE if MUTED/FAULT */
+/* E_STATE if MUTED/FAULT. During PRIME the stop is immediate (MUTED at the end of the
+ * block) once the retired slot is free; until then the engine stays in PRIME, silent. */
+dspchain_err_t dspengine_request_stop(dspengine_t *e);
 const dspchain_t *dspengine_take_retired(dspengine_t *e); /* atomic exchange */
 dspchain_err_t dspengine_clear_fault(dspengine_t *e);    /* E_STATE unless FAULT */
 dspengine_state_t dspengine_state(const dspengine_t *e);

@@ -561,4 +561,12 @@ if(NOT MSVC)
     )
     target_link_libraries(test_loopback_dsp_model PRIVATE audiosrc_tone lbdsp_meter xocfg dspfeed dspprot dspchain m)
     add_test(NAME test_loopback_dsp_model COMMAND test_loopback_dsp_model)
+
+    # V1-32 ENGINE-PRIME (ADR 0026): S7 ramp with the protection lookahead primed.
+    add_executable(test_dspengine_prime tests/test_dspengine_prime.c)
+    target_compile_definitions(test_dspengine_prime PRIVATE
+        CONFIGS_DIR="${CMAKE_CURRENT_LIST_DIR}/../configs"
+    )
+    target_link_libraries(test_dspengine_prime PRIVATE audiosrc_tone xocfg dspfeed dspprot dspchain m)
+    add_test(NAME test_dspengine_prime COMMAND test_dspengine_prime)
 endif()

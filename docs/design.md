@@ -220,6 +220,19 @@ RUN -> RAMP_DOWN -> APPLY_CANDIDATE -> RAMP_UP -> RUN
 any state -> FAULT_MUTED
 ```
 
+Engine (`dspengine_t`, ADR 0026): `MUTED -> RAMP_UP -> RUN -> RAMP_DOWN ->
+(MUTED | RAMP_UP with the pending chain)`, any state `-> FAULT`. RAMP_UP has two
+phases. PRIME runs the new chain and the protection hook for the hook latency
+(`XOVER_LIMITER_LOOKAHEAD_SAMPLES` = 576 frames, 9 blocks) with the system gain
+held at 0, so every output is exactly 0 and the lookahead delay line holds only
+new-chain audio. Then the 1000-frame S7 ramp starts. Without PRIME the ramp
+began on an empty (or old-chain) delay line and the delayed audio appeared
+12 ms later at about 0.55 gain (board, LOOPBACK-DSP). PRIME is reported as
+`RAMP_UP` (activation ack and mute logic unchanged). A stop during PRIME mutes
+at the end of that block, once the retired slot is free; NaN/Inf during PRIME
+takes the fault path. Activation from MUTED reaches RUN after 25 blocks
+(33 ms), a swap after 41 blocks (55 ms).
+
 All start, stop, configuration-change, and fault transitions use controlled
 ramps. Down-ramp is at least 5 ms and up-ramp at least 20 ms, subject to the
 existing system safety policy. No output step may exceed -60 dBFS.
@@ -251,6 +264,7 @@ fresh validation; this is provisional and requires human safety review.
 | DSP noise floor | <= -110 dBFS unweighted 20 Hz-20 kHz target |
 | Swap click | no step above -60 dBFS target |
 | Allowed blocking calls in RT | I2S write and documented ring read |
+| `dspengine_process` PRIME (ADR 0026) | adds one compare of `prime_left` per block; a PRIME block skips the clamp and system gain, so its cost is at most a RUN block |
 | `dspprot_process` (ADR 0021) | budget 200 us per 64-frame block for 6 slots with 4 weighting filters each; UNVERIFIED, to be measured by the T40/bench timing assertions |
 
 The 96-section cap and timing targets are not measured feasibility claims.

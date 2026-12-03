@@ -287,42 +287,45 @@ int main(void)
         float ceil_bad[6];
         memcpy(ceil_bad, ceil1, sizeof(ceil_bad));
 
-        CHECK(dspengine_set_protect(&e, NULL, NULL, 0x3FU, ceil1) ==
+        CHECK(dspengine_set_protect(&e, NULL, NULL, 0x3FU, ceil1, 0U) ==
               DSPCHAIN_E_PARAM);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0U, ceil1, 0U) ==
               DSPCHAIN_E_PARAM);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x40U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x40U, ceil1, 0U) ==
               DSPCHAIN_E_PARAM);
 
         ceil_bad[0] = 0.0f;
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil_bad) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil_bad, 0U) ==
               DSPCHAIN_E_PARAM);
         ceil_bad[0] = 1.01f;
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil_bad) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil_bad, 0U) ==
               DSPCHAIN_E_PARAM);
         ceil_bad[0] = -0.5f;
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil_bad) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil_bad, 0U) ==
               DSPCHAIN_E_PARAM);
         ceil_bad[0] = NAN;
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil_bad) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil_bad, 0U) ==
               DSPCHAIN_E_PARAM);
+
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil1,
+                                    DSPENGINE_PRIME_MAX_FRAMES + 1U) == DSPCHAIN_E_PARAM);
 
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_E_PROTECT);
 
         float ceil_garbage[6];
         memcpy(ceil_garbage, ceil1, sizeof(ceil_garbage));
         ceil_garbage[1] = 5.0f;
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil_garbage) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil_garbage, 0U) ==
               DSPCHAIN_OK);
     }
 
     {
         dspengine_init(&e);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_E_PROTECT);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_E_PROTECT);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, NULL) == DSPCHAIN_E_PARAM);
@@ -332,7 +335,7 @@ int main(void)
 
     {
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
 
@@ -375,7 +378,7 @@ int main(void)
 
     {
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_half, NULL, 0x11U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_half, NULL, 0x11U, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
 
@@ -386,7 +389,7 @@ int main(void)
 
     {
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil_half) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil_half, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
 
@@ -415,7 +418,7 @@ int main(void)
 
     {
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
         run_blocks(&e, 20U, 0.5f, NULL, 0U);
@@ -451,7 +454,7 @@ int main(void)
         CHECK(dspengine_take_retired(&e) == A);
         CHECK(dspengine_take_retired(&e) == NULL);
 
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, B) == DSPCHAIN_OK);
         float capture[20U * DSPCHAIN_BLOCK_FRAMES];
@@ -459,7 +462,7 @@ int main(void)
         CHECK(close_to(capture[20U * DSPCHAIN_BLOCK_FRAMES - 1U], 0.25f, 1e-4));
 
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
         run_blocks(&e, 20U, 0.5f, NULL, 0U);
@@ -478,7 +481,7 @@ int main(void)
         int poison_on = 0;
 
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_poison, &poison_on, 0x11U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_poison, &poison_on, 0x11U, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
         run_blocks(&e, 20U, 0.5f, NULL, 0U);
@@ -501,7 +504,7 @@ int main(void)
 
     {
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x3FU, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x3FU, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
         run_blocks(&e, 19U, 0.5f, NULL, 0U);
@@ -555,7 +558,7 @@ int main(void)
 
     {
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x3FU, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x3FU, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
         run_blocks(&e, 20U, 0.5f, NULL, 0U);
@@ -607,7 +610,7 @@ int main(void)
         }
 
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x3FU, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x3FU, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
         fill_const(inbuf, DSPCHAIN_BLOCK_FRAMES, 0.5f);
@@ -631,10 +634,10 @@ int main(void)
 
     {
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x01U, ceil1, 0U) ==
               DSPCHAIN_OK);
 
         float inbuf[DSPCHAIN_BLOCK_FRAMES];
@@ -659,7 +662,7 @@ int main(void)
         CHECK(build(&cfg_c, arena_b, sizeof(arena_b), &C) == 0);
 
         dspengine_init(&e);
-        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x3FU, ceil1) ==
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x3FU, ceil1, 0U) ==
               DSPCHAIN_OK);
         CHECK(dspengine_request_activate(&e, C) == DSPCHAIN_OK);
 
@@ -678,6 +681,36 @@ int main(void)
             CHECK(all_zero(outbuf[5], DSPCHAIN_BLOCK_FRAMES));
         }
         CHECK(close_to(outbuf[2][DSPCHAIN_BLOCK_FRAMES - 1U], 0.5f, 1e-6));
+    }
+
+    {
+        /* PRIME (ADR 0026): latency 100 frames = 2 blocks of 64 with outputs exactly 0,
+         * then the ramp from 0.001. A NaN from the hook during PRIME faults. */
+        const uint32_t lat = 100U;
+        float capture[24U * DSPCHAIN_BLOCK_FRAMES];
+        int poison_on = 0;
+
+        dspengine_init(&e);
+        CHECK(dspengine_set_protect(&e, hook_nop, NULL, 0x11U, ceil1, lat) ==
+              DSPCHAIN_OK);
+        CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
+        run_blocks(&e, 24U, 0.5f, capture, sizeof(capture) / sizeof(capture[0]));
+        CHECK(all_zero(capture, 2U * DSPCHAIN_BLOCK_FRAMES));
+        CHECK(close_to(capture[2U * DSPCHAIN_BLOCK_FRAMES], 0.0005f, 1e-6));
+        CHECK(close_to(capture[2U * DSPCHAIN_BLOCK_FRAMES + 999U], 0.5f, 1e-4));
+        CHECK(dspengine_state(&e) == DSPENGINE_RUN);
+
+        dspengine_init(&e);
+        CHECK(dspengine_set_protect(&e, hook_poison, &poison_on, 0x11U, ceil1, lat) ==
+              DSPCHAIN_OK);
+        CHECK(dspengine_request_activate(&e, A) == DSPCHAIN_OK);
+        run_blocks(&e, 1U, 0.5f, capture, DSPCHAIN_BLOCK_FRAMES);
+        CHECK(dspengine_state(&e) == DSPENGINE_RAMP_UP);
+        poison_on = 1;
+        run_blocks(&e, 1U, 0.5f, capture, DSPCHAIN_BLOCK_FRAMES);
+        CHECK(dspengine_state(&e) == DSPENGINE_FAULT);
+        CHECK(dspengine_fault_count(&e) == 1U);
+        CHECK(all_zero(capture, DSPCHAIN_BLOCK_FRAMES));
     }
 
     {
@@ -719,7 +752,7 @@ int main(void)
         CHECK(dspengine_request_activate(NULL, A) == DSPCHAIN_E_PARAM);
         CHECK(dspengine_request_stop(NULL) == DSPCHAIN_E_PARAM);
         CHECK(dspengine_clear_fault(NULL) == DSPCHAIN_E_PARAM);
-        CHECK(dspengine_set_protect(NULL, hook_nop, NULL, 0x3FU, ceil1) ==
+        CHECK(dspengine_set_protect(NULL, hook_nop, NULL, 0x3FU, ceil1, 0U) ==
               DSPCHAIN_E_PARAM);
     }
 
