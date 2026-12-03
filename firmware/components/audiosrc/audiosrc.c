@@ -1,4 +1,5 @@
 #include "audiosrc.h"
+#include "audiosrc_tone.h"
 
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -11,8 +12,10 @@
 #include "esp_err.h"
 #include "esp_log.h"
 
+#if !defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
 #include "pcm1808_convert.h"
 #include "tdmout.h"
+#endif
 
 static const char *TAG = "audiosrc";
 
@@ -38,7 +41,9 @@ _Static_assert(AUDIOSRC_RING_CAPACITY >= AUDIOSRC_RING_MIN_CAPACITY, "audiosrc r
 #define AUDIOSRC_PRODUCER_CORE 0 /* non-DSP core */
 
 /* Fixed buffers, no allocation in the data path. */
+#if !defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
 static int32_t s_rx_slots[AUDIOSRC_RX_CHUNK_SLOTS];
+#endif
 static audiosrc_frame_t s_frame_scratch[AUDIOSRC_RX_CHUNK_FRAMES];
 
 /* running: the task should keep going. alive: the task exists and has not
@@ -56,6 +61,60 @@ static void audiosrc_drain_exit_sem(void)
 }
 
 /* ---- Producer ----------------------------------------------------- */
+
+#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
+
+/* V1-31: the producer plays a tone instead of reading the PCM1808 (lane 1 RX reads lane 1 TX in
+ * this mode, so the RX producer would feed the output back into the input). */
+static atomic_uint_fast32_t s_tone_freq_hz;
+static _Atomic float s_tone_level_dbfs = AUDIOSRC_TONE_MAX_DBFS;
+
+int audiosrc_tone_set(uint32_t freq_hz, float level_dbfs)
+{
+    if (audiosrc_tone_fill(NULL, 0U, freq_hz, level_dbfs, 0U) != 0) {
+        return -1;
+    }
+    atomic_store_explicit(&s_tone_level_dbfs, level_dbfs, memory_order_relaxed);
+    atomic_store_explicit(&s_tone_freq_hz, freq_hz, memory_order_relaxed);
+    return 0;
+}
+
+static void audiosrc_producer_task(void *arg)
+{
+    (void)arg;
+    uint32_t pos = 0U;
+
+    while (atomic_load_explicit(&s_producer_running, memory_order_acquire)) {
+        const uint32_t freq = (uint32_t)atomic_load_explicit(&s_tone_freq_hz, memory_order_relaxed);
+        const float level = atomic_load_explicit(&s_tone_level_dbfs, memory_order_relaxed);
+        size_t queued = audiosrc_ring_count(&s_ring);
+        while (queued < AUDIOSRC_TONE_FILL) {
+            size_t n = AUDIOSRC_TONE_FILL - queued;
+            if (n > AUDIOSRC_RX_CHUNK_FRAMES) {
+                n = AUDIOSRC_RX_CHUNK_FRAMES;
+            }
+            if (audiosrc_tone_fill(s_frame_scratch, n, freq, level, pos) != 0) {
+                break;
+            }
+            const size_t written = audiosrc_ring_write(&s_ring, s_frame_scratch, n);
+            pos += (uint32_t)written;
+            if (written < n) {
+                (void)atomic_fetch_add_explicit(&s_dropped, (uint_fast32_t)(n - written),
+                                                memory_order_relaxed);
+                break;
+            }
+            queued += written;
+        }
+        vTaskDelay(1);
+    }
+
+    atomic_store_explicit(&s_producer_running, false, memory_order_release);
+    atomic_store_explicit(&s_producer_alive, false, memory_order_release);
+    (void)xSemaphoreGive(s_producer_exit);
+    vTaskDelete(NULL);
+}
+
+#else
 
 static void audiosrc_producer_task(void *arg)
 {
@@ -111,6 +170,8 @@ static void audiosrc_producer_task(void *arg)
     (void)xSemaphoreGive(s_producer_exit);
     vTaskDelete(NULL);
 }
+
+#endif
 
 /* ---- Public API --------------------------------------------------- */
 

@@ -1,0 +1,73 @@
+{
+  "v": 1,
+  "fs": 48000,
+  "inputs": ["L", "R"],
+  "pre": [],
+  "outputs": [
+    {
+      "id": "flat_l",
+      "slot": 0,
+      "in": [{"channel": "L", "weight": 1}],
+      "filters": [],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "hp_r",
+      "slot": 1,
+      "in": [{"channel": "R", "weight": 1}],
+      "filters": [{"type": "hp2", "f_hz": 1000, "q": 0.7071, "gain_db": 0}],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "lp_sum",
+      "slot": 2,
+      "in": [{"channel": "L", "weight": 0.5}, {"channel": "R", "weight": 0.5}],
+      "filters": [{"type": "lp2", "f_hz": 200, "q": 0.7071, "gain_db": 0}],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "inv_r",
+      "slot": 3,
+      "in": [{"channel": "R", "weight": 1}],
+      "filters": [],
+      "gain_db": -6,
+      "polarity": -1,
+      "delay_samples": 0
+    },
+    {
+      "id": "peq_l",
+      "slot": 4,
+      "in": [{"channel": "L", "weight": 1}],
+      "filters": [{"type": "peq", "f_hz": 1000, "q": 1.0, "gain_db": -6}],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "lp_r",
+      "slot": 5,
+      "in": [{"channel": "R", "weight": 1}],
+      "filters": [{"type": "lp2", "f_hz": 2000, "q": 0.7071, "gain_db": 0}],
+      "gain_db": -3,
+      "polarity": 1,
+      "delay_samples": 0
+    }
+  ],
+  "protection": {
+    "outputs": [
+      {"id": "flat_l", "weighting": {"filters": []}, "peak_threshold_dbfs": -6, "release_ms": 150, "ceiling_dbfs": -1, "thermal": [{"rms_threshold_dbfs": -12, "rms_tau_ms": 250}], "hold_ms": 20},
+      {"id": "hp_r", "weighting": {"filters": []}, "peak_threshold_dbfs": -6, "release_ms": 150, "ceiling_dbfs": -1, "thermal": [{"rms_threshold_dbfs": -12, "rms_tau_ms": 250}], "hold_ms": 20},
+      {"id": "lp_sum", "weighting": {"filters": []}, "peak_threshold_dbfs": -6, "release_ms": 150, "ceiling_dbfs": -1, "thermal": [{"rms_threshold_dbfs": -12, "rms_tau_ms": 250}], "hold_ms": 20},
+      {"id": "inv_r", "weighting": {"filters": []}, "peak_threshold_dbfs": -6, "release_ms": 150, "ceiling_dbfs": -1, "thermal": [{"rms_threshold_dbfs": -12, "rms_tau_ms": 250}], "hold_ms": 20},
+      {"id": "peq_l", "weighting": {"filters": []}, "peak_threshold_dbfs": -6, "release_ms": 150, "ceiling_dbfs": -1, "thermal": [{"rms_threshold_dbfs": -12, "rms_tau_ms": 250}], "hold_ms": 20},
+      {"id": "lp_r", "weighting": {"filters": []}, "peak_threshold_dbfs": -6, "release_ms": 150, "ceiling_dbfs": -1, "thermal": [{"rms_threshold_dbfs": -12, "rms_tau_ms": 250}], "hold_ms": 20}
+    ]
+  },
+  "links": []
+}
