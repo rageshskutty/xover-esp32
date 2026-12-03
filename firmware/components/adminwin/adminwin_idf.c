@@ -9,6 +9,7 @@
  * an AP client. Behaviour on hardware is UNVERIFIED.
  */
 #include "adminwin_idf.h"
+#include "prov_gesture.h"
 
 #include <stdatomic.h>
 #include <stdint.h>
@@ -339,12 +340,22 @@ static void admin_task(void *arg)
         return;
     }
     adminwin_boot_finished(&aw, now_ms());
+    prov_gesture_t pg;
+    prov_gesture_init(&pg);
+    prov_gesture_led_t pg_last_led = PROV_GESTURE_LED_OFF;
+    uint32_t pg_led_since = now_ms();
     uint32_t gen = adminwin_generation(&aw);
     uint32_t led_since = now_ms();
     for (;;) {
         const uint32_t t = now_ms();
         const bool pressed = gpio_get_level((gpio_num_t)XOVER_PIN_ADMIN_BUTTON) == BUTTON_PRESSED_LEVEL;
-        adminwin_button(&aw, pressed, t);
+        prov_gesture_sample(&pg, pressed, adminwin_is_open(&aw), t);
+        /* The gesture's second press is hidden from the admin hold detector (ADR 0027). */
+        adminwin_button(&aw, pressed && !prov_gesture_consumed(&pg), t);
+        if (prov_gesture_take_event(&pg)) {
+            /* V2-02 will reboot into provisioning mode here; for now only log. */
+            ESP_LOGI(TAG, "enter provisioning gesture");
+        }
         evt_t e;
         int fails_applied = 0;
         while (xQueueReceive(s_queue, &e, 0) == pdTRUE) {
@@ -396,7 +407,14 @@ static void admin_task(void *arg)
             s_last_led = led;
             led_since = t;
         }
-        const bool lit = adminwin_led_level(led, (uint32_t)(t - led_since));
+        const prov_gesture_led_t pled = prov_gesture_led(&pg, t);
+        if (pled != pg_last_led) {
+            pg_last_led = pled;
+            pg_led_since = t;
+        }
+        const bool lit = (led != ADMINWIN_LED_OFF)
+                             ? adminwin_led_level(led, (uint32_t)(t - led_since))
+                             : prov_gesture_led_level(pled, (uint32_t)(t - pg_led_since));
         if (gpio_set_level((gpio_num_t)XOVER_PIN_ADMIN_LED, lit ? LED_ON_LEVEL : (1 - LED_ON_LEVEL)) != ESP_OK) {
             ESP_LOGE(TAG, "admin LED write failed");
         }
