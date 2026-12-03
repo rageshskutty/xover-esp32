@@ -6,6 +6,7 @@ Exit code: 0 on PASS, 1 on FAIL, 2 on timeout or tool error.
 The captured log is written as is; the firmware never prints credentials.
 """
 import argparse
+import os
 import datetime
 import pathlib
 import subprocess
@@ -29,13 +30,18 @@ def build_and_flash(port: str, run_s: int) -> None:
         f"CONFIG_XOVER_LOOPBACK_RUN_S={run_s}\n",
         encoding="utf-8",
     )
+    # idf.py is a shell function in the ESP-IDF PowerShell environment, so run
+    # it through the environment's Python instead of relying on PATH.
+    idf_path = os.environ.get("IDF_PATH")
+    if not idf_path:
+        raise OSError("IDF_PATH is not set: run from the ESP-IDF 5.5.6 environment")
     cmd = [
-        "idf.py", "-B", "build/loopback", "-DIDF_TARGET=esp32s3",
+        sys.executable, str(pathlib.Path(idf_path) / "tools" / "idf.py"), "-B", "build/loopback", "-DIDF_TARGET=esp32s3",
         "-DSDKCONFIG=build/loopback/sdkconfig",
         "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;build/loopback/mode.defaults",
         "-p", port, "build", "flash",
     ]
-    subprocess.run(cmd, cwd=FIRMWARE, check=True, shell=(sys.platform == "win32"))
+    subprocess.run(cmd, cwd=FIRMWARE, check=True)
 
 
 def capture(port: str, run_s: int, lines: list) -> None:
