@@ -474,7 +474,7 @@
     {
       "id": "V1-15",
       "title": "SECRETS-NVS token and Wi-Fi credentials",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "haiku"
@@ -490,7 +490,7 @@
     {
       "id": "V1-17",
       "title": "DSP-TASK core-1 audio task (T41)",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -505,8 +505,8 @@
     },
     {
       "id": "V1-19",
-      "title": "NET-WIFI xonet and admin glue refactor (waits for V1-15)",
-      "state": "blocked",
+      "title": "NET-WIFI xonet and admin glue refactor",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -569,16 +569,16 @@
     },
     {
       "id": "V1-27",
-      "title": "TONE-2LANE bring-up tone through both lanes (waits for V1-17, V1-18)",
-      "state": "blocked",
+      "title": "TONE-2LANE bring-up tone through both lanes",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "haiku"
     },
     {
       "id": "V1-28",
-      "title": "BENCH-CHAIN on-target timing (waits for V1-17)",
-      "state": "blocked",
+      "title": "BENCH-CHAIN on-target timing",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -603,8 +603,8 @@
     },
     {
       "id": "V1-31",
-      "title": "LOOPBACK-DSP DSP chain through the loopback (waits for V1-17, V1-30)",
-      "state": "blocked",
+      "title": "LOOPBACK-DSP DSP chain through the loopback",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
