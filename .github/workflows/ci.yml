@@ -37,7 +37,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          all='"none","pinwalk","pinwalk-mute","i2cscan","laneoffset"'
+          all='"none","pinwalk","pinwalk-mute","i2cscan","laneoffset","tone"'
           short='"none"'
           if grep -q 'XOVER_BRINGUP_MODE_LOOPBACK' firmware/main/Kconfig.projbuild; then
             all="$all,\"loopback\""
@@ -172,6 +172,7 @@ jobs:
             pinwalk-mute) overrides=$'CONFIG_XOVER_BRINGUP_MODE_PINWALK=y\nCONFIG_XOVER_BRINGUP_PINWALK_MUTE=y' ;;
             i2cscan) overrides="CONFIG_XOVER_BRINGUP_MODE_I2CSCAN=y" ;;
             laneoffset) overrides="CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y" ;;
+            tone) overrides="CONFIG_XOVER_BRINGUP_MODE_TONE=y" ;;
             loopback) overrides="CONFIG_XOVER_BRINGUP_MODE_LOOPBACK=y" ;;
             *) echo "unknown mode $MODE"; exit 1 ;;
           esac

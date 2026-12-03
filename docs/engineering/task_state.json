@@ -572,7 +572,9 @@
       "title": "TONE-2LANE bring-up tone through both lanes",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_bringup_tone2"
+      ],
       "model": "haiku"
     },
     {

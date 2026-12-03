@@ -17,6 +17,9 @@
 #if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
 #include "bringup_loopback.h"
 #endif
+#if defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
+#include "bringup_tone2.h"
+#endif
 
 static const char *TAG = "xover";
 
@@ -176,6 +179,11 @@ void app_main(void)
     /* LOOPBACK mode (ADR 0024): never returns, mute stays low */
     ESP_LOGI(TAG, "bringup mode: LOOPBACK (outputs muted, internal loopback)");
     bringup_loopback_run();
+
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
+    /* TONE mode (V1-27): never returns, mute stays low unless XOVER_BRINGUP_TONE_UNMUTE (AGENTS S3) */
+    ESP_LOGI(TAG, "bringup mode: TONE");
+    bringup_tone2_run();
 
 #else
     /* 5. NONE mode (default) */

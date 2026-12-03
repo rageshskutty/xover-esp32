@@ -5,6 +5,9 @@ endif()
 if(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
     list(APPEND main_srcs "bringup_loopback.c" "loopback_check.c")
 endif()
+if(CONFIG_XOVER_BRINGUP_MODE_TONE)
+    list(APPEND main_srcs "bringup_tone.c" "bringup_tone2.c" "bringup_tone2_idf.c")
+endif()
 idf_component_register(SRCS ${main_srcs} INCLUDE_DIRS "."
                        REQUIRES driver esp_driver_mcpwm esp_wifi esp_netif esp_event esp_http_server nvs_flash esp_timer
                                 dspblocks pcm5122 tdmout audiosrc xoweb adminwin)

@@ -237,6 +237,25 @@ if(NOT MSVC)
 endif()
 add_test(NAME test_bringup_tone COMMAND test_bringup_tone)
 
+add_library(bringup_tone2 STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/main/bringup_tone2.c
+)
+target_include_directories(bringup_tone2 PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/main
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/tdmout/include
+)
+target_link_libraries(bringup_tone2 PUBLIC bringup_tone tdm_pack)
+if(NOT MSVC)
+    target_link_libraries(bringup_tone2 PRIVATE m)
+endif()
+
+add_executable(test_bringup_tone2 tests/test_bringup_tone2.c)
+target_link_libraries(test_bringup_tone2 PRIVATE bringup_tone2)
+if(NOT MSVC)
+    target_link_libraries(test_bringup_tone2 PRIVATE m)
+endif()
+add_test(NAME test_bringup_tone2 COMMAND test_bringup_tone2)
+
 
 add_library(wavdec STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/wavdec/wavdec.c
