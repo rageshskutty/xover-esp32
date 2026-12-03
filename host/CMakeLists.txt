@@ -256,6 +256,26 @@ if(NOT MSVC)
 endif()
 add_test(NAME test_bringup_tone2 COMMAND test_bringup_tone2)
 
+add_library(bringup_passthru STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/main/bringup_passthru.c
+)
+target_include_directories(bringup_passthru PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/main
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/tdmout/include
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/audiosrc/internal
+)
+target_link_libraries(bringup_passthru PUBLIC tdm_pack)
+if(NOT MSVC)
+    target_link_libraries(bringup_passthru PRIVATE m)
+endif()
+
+add_executable(test_bringup_passthru tests/test_bringup_passthru.c)
+target_link_libraries(test_bringup_passthru PRIVATE bringup_passthru)
+if(NOT MSVC)
+    target_link_libraries(test_bringup_passthru PRIVATE m)
+endif()
+add_test(NAME test_bringup_passthru COMMAND test_bringup_passthru)
+
 
 add_library(wavdec STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/wavdec/wavdec.c
