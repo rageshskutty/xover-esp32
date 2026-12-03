@@ -208,6 +208,8 @@ No function logs protection values or secrets.
 The existing component boundary is retained. Its exact implementation and
 threading contract must be reconciled with the final DSP runtime contract.
 No decoder or network work is allowed in the DSP task.
+`size_t audiosrc_available(void)` returns the queued frame count (V1-17, ADR 0023 D2).
+`dsptask.h` (V1-17, ADR 0023 D1-D3): `dsptask_start(dspengine_t *)` creates the core-1 audio task; `dsptask_get_stats` reads its counters.
 
 ### 2.4 tdmout and pcm5122
 
@@ -236,7 +238,19 @@ esp_err_t tdmout_stop(void);
 esp_err_t tdmout_deinit(void);
 esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes,
                        size_t *bytes_written, uint32_t timeout_ms);
+esp_err_t tdmout_lane1_rx_read(void *dst, size_t max_bytes, size_t *bytes_read,
+                               uint32_t timeout_ms);
+esp_err_t tdmout_lane0_rx_read(void *dst, size_t max_bytes, size_t *bytes_read,
+                               uint32_t timeout_ms);
 ```
+
+`tdmout_lane1_rx_read` reads the I2S1 RX channel (PCM1808). `tdmout_lane0_rx_read`
+(ADR 0024) reads a lane 0 RX channel that exists only in a
+`CONFIG_XOVER_BRINGUP_MODE_LOOPBACK` build, where both lanes set `din` equal to
+`dout` so each RX reads its own TX; in any other build it returns
+`ESP_ERR_NOT_SUPPORTED`. Both take `dst` 4-byte aligned and `max_bytes` a
+non-zero multiple of 4, set `*bytes_read` to 0 on entry, and may return data
+with `ESP_ERR_TIMEOUT`.
 
 ### 2.7 xosec (ADR 0023 D9)
 
@@ -248,6 +262,7 @@ accepted; `xosec_token_to_hex` writes lower case). `xosec_check_bearer` takes
 is stored, `E_AUTH` for a missing, malformed or wrong header, `OK` on a match
 compared with `adminwin_secret_equal` (X2). Errors `E_PARAM`, `E_FORMAT`,
 `E_NOTOKEN`, `E_AUTH`. No function prints or logs the token.
+`xosec_nvs.h` (ESP-IDF, V1-15, ADR 0023 D9/D10): `xosec_nvs_token_load/set/gen/clear` (namespace `xover_sec`, key `token`, 32-byte blob; missing blob loads as `have=false`) and `xosec_nvs_wifi_load/set/clear` (namespace `xover_net`, keys `ssid`, `pass`; `set` checks ssid 1..32 and pass 0..64 bytes, else `ESP_ERR_INVALID_ARG`). Every set and clear commits before returning. Values are never logged.
 `tdm_pack.h` is public (ADR 0023 D3): `tdm_pack_4slot` and `tdm_pack_2slot` pack
 planar int32 channels into frame-major lane words (lane 0: 4 words per frame,
 lane 1: 2 words per frame). `dspfeed.h` (V1-06) uses it to turn one 64-frame block into lane words.

@@ -140,6 +140,15 @@ add_executable(test_tdm_pack tests/test_tdm_pack.c)
 target_link_libraries(test_tdm_pack PRIVATE tdm_pack)
 add_test(NAME test_tdm_pack COMMAND test_tdm_pack)
 
+add_library(loopback_check STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/main/loopback_check.c
+)
+target_include_directories(loopback_check PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/main
+)
+add_executable(test_loopback_check tests/test_loopback_check.c)
+target_link_libraries(test_loopback_check PRIVATE loopback_check)
+add_test(NAME test_loopback_check COMMAND test_loopback_check)
 add_library(dspfeed STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspfeed/dspfeed_rt.c
 )

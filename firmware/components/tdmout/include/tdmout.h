@@ -13,6 +13,7 @@ typedef int esp_err_t;
 #define ESP_ERR_NO_MEM 0x101
 #define ESP_ERR_INVALID_ARG 0x102
 #define ESP_ERR_INVALID_STATE 0x103
+#define ESP_ERR_NOT_SUPPORTED 0x106
 #define ESP_ERR_TIMEOUT 0x107
 #endif
 
@@ -119,6 +120,14 @@ esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes, size_t
  * an I2S driver error.
  */
 esp_err_t tdmout_lane1_rx_read(void *dst, size_t max_bytes, size_t *bytes_read, uint32_t timeout_ms);
+
+/*
+ * Read raw 32-bit I2S slots from the lane 0 RX channel (ADR 0024, loopback
+ * self-test only). Same contract and argument checks as
+ * tdmout_lane1_rx_read. In a build without CONFIG_XOVER_BRINGUP_MODE_LOOPBACK
+ * it returns ESP_ERR_NOT_SUPPORTED after the argument checks.
+ */
+esp_err_t tdmout_lane0_rx_read(void *dst, size_t max_bytes, size_t *bytes_read, uint32_t timeout_ms);
 
 #ifdef __cplusplus
 }

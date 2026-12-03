@@ -72,6 +72,9 @@ esp_err_t audiosrc_deinit(void);
  */
 size_t audiosrc_read(audiosrc_frame_t *frames, size_t max_frames);
 
+/* Frames currently queued (audiosrc_ring_count of the ring). Consumer (DSP task) use. */
+size_t audiosrc_available(void);
+
 /* Total frames dropped because the ring was full (monotonic). */
 uint32_t audiosrc_dropped_frames(void);
 
