@@ -540,7 +540,7 @@
     {
       "id": "V1-23",
       "title": "ADMIN-API admin routes",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_admin_gate"
@@ -557,8 +557,8 @@
     },
     {
       "id": "V1-25",
-      "title": "ADMIN-UI admin.html (waits for V1-23)",
-      "state": "blocked",
+      "title": "ADMIN-UI admin.html",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "haiku"
