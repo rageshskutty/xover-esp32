@@ -564,9 +564,11 @@
     {
       "id": "V1-26",
       "title": "RESP-API magnitude response endpoint",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": ["test_xocfg_resp"],
+      "tests": [
+        "test_xocfg_resp"
+      ],
       "model": "sonnet"
     },
     {
