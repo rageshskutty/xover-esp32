@@ -371,3 +371,14 @@ add_executable(test_prot_lock tests/test_prot_lock.c)
 target_include_directories(test_prot_lock PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(test_prot_lock PRIVATE protstore dspchain_cfg)
 add_test(NAME test_prot_lock COMMAND test_prot_lock)
+
+# APP-SM (ADR 0023 D6): application state machine and transaction gate.
+add_library(xoapp_pure STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/appsm.c
+)
+target_include_directories(xoapp_pure PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/include
+)
+add_executable(test_app_state_machine tests/test_app_state_machine.c)
+target_link_libraries(test_app_state_machine PRIVATE xoapp_pure)
+add_test(NAME test_app_state_machine COMMAND test_app_state_machine)
