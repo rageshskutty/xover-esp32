@@ -278,6 +278,126 @@ Uses `dspprot_static_grid` and `dspprot_static_bound_db`. The app keeps the acti
 - **Create:** `docs/user-guide.md`: first boot (USB console: `wifi set`, `token gen`, `reboot`), provisioning protection (hold button 5 s, LED fast blink, join `xover-admin-XXXX`, open `http://192.168.4.1:8080/`, upload), normal use (browse to the device IP, apply, commit), faults (power-cycle), safety (S3, ADR 0014 section 5). **Modify:** `README.md` status section, `docs/api.md` section 4 final. No new claims of verification.
 - **Rules:** C7, V1, X2, C1, V4.
 
+## V1-30 LOOPBACK-RAW: I2S internal loopback self-test (ADR 0024)
+- **Wave 1 (no card dependencies), Sonnet. Branch `task/V1-30-loopback-raw`. Est. 330 LOC (90 pure checker, 160 run mode, 40 tdmout, 40 tool).** CODEOWNERS paths: `tdmout/`, `.github/`, `docs/api.md` (S6 satisfied by the checker tests below plus the unchanged non-loopback tdmout path).
+- **Read only:** `docs/adr/0024-loopback-self-test-and-agent-label.md` (whole); `tdmout.h` (whole); `tdmout.c` `tdmout_init` (grep `esp_err_t tdmout_init`, about 100 lines), `tdmout_start`, `tdmout_stop`, `tdmout_release_handles`, `tdmout_lane1_rx_read`; `main/main.c` (the `#if defined(CONFIG_XOVER_BRINGUP_MODE_...)` chain); `main/Kconfig.projbuild` (choice block and `XOVER_LANEOFFSET_*` as a template); `main/CMakeLists.txt`; `main/bringup_laneoffset.h` (header style); `.github/workflows/ci.yml` (`target-build` matrix, lines about 84-115); `firmware/local_target_build.bat` is untracked, ignore it.
+
+**1. Pure checker (host tested).** Create `firmware/main/loopback_check.h` and `loopback_check.c` (no ESP-IDF includes):
+```c
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#define LB_SLOT_SHIFT 22U
+#define LB_FRAME_MASK 0x003FFFFFU   /* 22-bit frame counter, wraps every 87.4 s */
+#define LB_TAG_MASK   0x7U
+/* Pattern word for output slot 0..5 at frame counter f: ((slot + 1) << 22) | (f & mask). */
+int32_t lb_pattern(uint32_t slot, uint32_t frame);
+typedef struct {
+    uint32_t first_slot;   /* 0 for lane 0, 4 for lane 1 */
+    uint32_t slots;        /* 4 for lane 0, 2 for lane 1 */
+    bool synced;
+    uint32_t pos;          /* slot position inside the frame, 0..slots-1 */
+    uint32_t expect_frame;
+    uint32_t frames;       /* complete frames checked after sync */
+    uint32_t bad;          /* words that are not the expected pattern */
+    uint32_t gaps;         /* frame counter jumps (dropped or repeated frames) */
+    uint32_t skipped;      /* words discarded before sync */
+    uint32_t words;        /* words seen after sync */
+    uint32_t first_bad_index; /* value of `words` at the first bad word, UINT32_MAX if none */
+    int32_t first_bad_got;
+    int32_t first_bad_want;
+} lb_check_t;
+void lb_check_init(lb_check_t *c, uint32_t first_slot, uint32_t slots);
+void lb_check_words(lb_check_t *c, const int32_t *w, size_t n);
+```
+Algorithm of `lb_check_words`, per word `x`:
+- Not synced: if `((uint32_t)x >> 22) & 7 == first_slot + 1`, set `synced = true`, `pos = 0`, `expect_frame = (uint32_t)x & LB_FRAME_MASK`, and fall through to check this word. Otherwise `skipped++` and continue.
+- Synced: `words++`. `want = lb_pattern(first_slot + pos, expect_frame)`.
+  - If `x == want`, it is good.
+  - Else, if `pos == 0` and x's tag is `first_slot + 1`, it is a gap: `gaps++`, `expect_frame = x & mask`, and the word counts as good.
+  - Else it is bad: `bad++`. On the first bad word, record `first_bad_index = words - 1`, `first_bad_got = x` and `first_bad_want = want`.
+- Then `pos++`. When `pos == slots`, set `pos = 0`, `frames++` and `expect_frame = (expect_frame + 1) & mask`.
+
+No allocation, no logging, no double.
+
+**Host test** `host/tests/test_loopback_check.c`, added to `host/CMakeLists.txt` (library `loopback_check`). Expected values:
+
+| Case | Expected |
+|---|---|
+| `lb_pattern(0, 0)` | 4194304 |
+| `lb_pattern(5, 0x3FFFFF)` | 29360127 |
+| `lb_pattern(0, 0x400000)` | 4194304 (wraps) |
+| largest value over all slots 0..5 and frames | 29360127, which is < 67,000,000 (-30 dBFS of 2^31 is 67,906,000) |
+| lane 0: 3 zero words, then frames 10..13 (16 words) | synced, frames 4, bad 0, gaps 0, skipped 3, words 16 |
+| lane 0: stream starts at the slot 2 word of frame 9, then frames 10..11 | skipped 2, frames 2, bad 0 |
+| lane 0: frames 10, 11, 13 | gaps 1, bad 0, frames 3 |
+| lane 0: frames 10..12, word 5 XOR 1 | bad 1, first_bad_index 5, first_bad_got = pattern ^ 1, first_bad_want = `lb_pattern(1, 11)` |
+| lane 1 (first_slot 4, slots 2): frames 0x3FFFFE, 0x3FFFFF, 0, 1 | gaps 0, frames 4 |
+| lane 1: words fed one at a time give the same result as one call | same struct fields |
+
+**2. tdmout loopback (target only).**
+- In `tdmout.c`, under `#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)`:
+  - Lane 0 is allocated with `i2s_new_channel(&chan_cfg0, &s_tx_chan[0], &s_rx_chan0)`.
+  - `tdm_cfg.gpio_cfg.din = XOVER_PIN_I2S_DOUT`.
+  - `s_rx_chan0` is initialised with the same `tdm_cfg`.
+  - Lane 1 uses `std_cfg.gpio_cfg.din = XOVER_PIN_I2S1_DOUT`, and `rx_cfg = std_cfg` (din equals dout, so no PCM1808).
+- `tdmout_start` enables `s_rx_chan0` after both TX channels; stop, deinit and release handle it.
+- Non-loopback builds compile exactly as before.
+- Add `tdmout_lane0_rx_read` to `tdmout.h`, with the same contract and argument checks as `tdmout_lane1_rx_read`. It returns `ESP_ERR_NOT_SUPPORTED` (define it as 0x106 if the host shim lacks it) when not a loopback build.
+- Document it in `docs/api.md` next to `tdmout_lane1_rx_read`, citing ADR 0024.
+
+**3. Run mode.** Kconfig choice `XOVER_BRINGUP_MODE_LOOPBACK` ("LOOPBACK: I2S internal loopback self-test, DAC mute held low"). Add `XOVER_LOOPBACK_RUN_S` (int, range 5..600, default 60). Create `firmware/main/bringup_loopback.c/.h` with `void bringup_loopback_run(void);`, which never returns. Call it from `main.c` in a new `#elif` like LANEOFFSET, after the mute pin is driven low.
+- **Writer:** a task pinned to core 1, priority 20, stack 6144.
+  - Run `tdmout_init` and `tdmout_start`.
+  - Then loop on 64-frame blocks: fill static `int32_t l0[64*4]` and `l1[64*2]` with `lb_pattern(slot, n)` for frame counter n (slots 0..3 on lane 0, 4..5 on lane 1).
+  - `tdmout_write` lane 0, then lane 1, each with timeout 20 ms; count non-OK returns in `write_err`.
+  - Stop when the run flag clears.
+- **Readers:** two tasks pinned to core 0, priority 10, stack 4096.
+  - Each calls `tdmout_laneN_rx_read` into a static 256-word buffer with timeout 50 ms.
+  - It feeds `lb_check_words`, using bytes_read even on ESP_ERR_TIMEOUT.
+  - It records `esp_timer_get_time()` at sync and at the last frame.
+- **Main flow:** after `CONFIG_XOVER_LOOPBACK_RUN_S` seconds, clear the run flag. Wait 200 ms, then `tdmout_stop`, `tdmout_deinit`. Compute `rate_hz = frames * 1e6 / (t_last - t_sync)` (float, core 0, not RT). Log exactly:
+  - `LOOPBACK lane0 frames=%lu bad=%lu gaps=%lu skipped=%lu rate_hz=%.2f`
+  - the same line for `lane1`
+  - `LOOPBACK write_err=%lu`
+  - then `LOOPBACK RESULT PASS`, or `LOOPBACK RESULT FAIL <first failed rule>`. For lane0 also log `first_bad_index`, `first_bad_got` and `first_bad_want` in hex when bad > 0.
+- **PASS rules,** each lane:
+  - bad == 0;
+  - gaps == 0;
+  - frames >= 0.99 * 48000 * (RUN_S - 1);
+  - 47976 <= rate_hz <= 48024;
+  - and write_err == 0.
+- After the result, repeat the result line every 10 s forever. The mute pin stays LOW throughout. Log "outputs muted (S2), DACs not driven" at start.
+
+**4. HIL tool.** `tools/hil_loopback.py`, run from the ESP-IDF 5.5.6 environment (pyserial is available there).
+- **Arguments:** `--port COMn` (required), `--run-s 60`, `--log PATH` (default `docs/bringup-logs/loopback-<YYYYMMDD-HHMM>.txt`).
+- **Build:** `idf.py -B build/loopback -DIDF_TARGET=esp32s3 -DSDKCONFIG=build/loopback/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;build/loopback/mode.defaults" build flash`, from `firmware/`, with `mode.defaults` holding `CONFIG_XOVER_BRINGUP_MODE_LOOPBACK=y` and the run time.
+- **Capture:** open the port at 115200 and capture until a `LOOPBACK RESULT` line, or until run-s + 60 s.
+- **Output:** write the full log and print the three summary lines.
+- **Exit code:** 0 on PASS, 1 on FAIL, 2 on timeout or tool error.
+- It never prints Wi-Fi credentials or tokens (X2).
+- Create an empty `docs/bringup-logs/.gitkeep`.
+
+**5. CI.** Add mode `loopback` to the `target-build` matrix with `overrides="CONFIG_XOVER_BRINGUP_MODE_LOOPBACK=y"`.
+
+- **Evidence:** host test failing first, then passing; check.py; CI target-build (loopback) green. The board run is not part of this card. The dispatcher runs `tools/hil_loopback.py` when the board is connected and records the result with the ADR 0024 label.
+- **Rules:** S2, S3 (pattern peak -36.1 dBFS), S6, C2, C5 (ADR 0024 exists), R2 (flags are atomics or volatile bools set by one writer), V1, X2.
+
+## V1-31 LOOPBACK-DSP: DSP chain through the loopback (outline, refined when V1-17 merges)
+- **Wave 4, Sonnet, depends on V1-17, V1-30. Branch `task/V1-31-loopback-dsp`.** The dispatcher expands this outline into a full card (exact config, tones and expected levels) once `dsptask.h` is merged, because the feed path it drives does not exist yet.
+- **Scope:**
+  - A LOOPBACK-DSP run mode that feeds a generated tone through `dspfeed_process_block` and `dsptask` (not raw patterns) into the loopback.
+  - A validated example config: `configs/examples/2way_stereo.json` or the fixture V1-12 names.
+  - The DAC mute pin stays low.
+  - The tone is at most -30 dBFS (S3).
+- **Measurements:** per output, RMS level at 3 test frequencies (100 Hz, 1 kHz, 5 kHz), compared with `xocfg_response_json` / `dspprot_static_bound_db` from the host model within 0.5 dB.
+- **Behaviour checks:**
+  - ramp-up >= 20 ms and ramp-down >= 5 ms, measured from the received samples;
+  - a NaN injected into the chain gives muted output and `fault_count` +1;
+  - no underrun over 60 s.
+- **Result lines:** `LOOPBACK-DSP ... RESULT PASS|FAIL`, captured by `tools/hil_loopback.py --mode dsp`.
+- **Rules:** S2, S3, S7, R6, C2, V1 (ADR 0024 label).
+
 ---
 
 ## Human cards (agents prepare templates only; results are written by the maintainer)

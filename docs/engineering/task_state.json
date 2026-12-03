@@ -586,6 +586,22 @@
       "inferred": false,
       "tests": [],
       "model": "haiku"
+    },
+    {
+      "id": "V1-30",
+      "title": "LOOPBACK-RAW I2S internal loopback self-test (ADR 0024)",
+      "state": "open",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
+    },
+    {
+      "id": "V1-31",
+      "title": "LOOPBACK-DSP DSP chain through the loopback (waits for V1-17, V1-30)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
     }
   ],
   "deferred_tests": [],
