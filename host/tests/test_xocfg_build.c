@@ -1,4 +1,4 @@
-/* V1-13 CFG-BUILD: arena sizing, build, release and engine swap bookkeeping. */
+/* V1-13 CFG-BUILD (ADR 0025): chain arenas, dedicated protection instance, release and swap. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -93,17 +93,20 @@ static int test_worst_case_size(void)
     size_t cb = 0U;
     CHECK(dspchain_size(&g_cand.chain, &cb) == DSPCHAIN_OK);
     const size_t pb = dspprot_size_max();
-    const size_t total = ((cb + 7U) & ~(size_t)7U) + pb;
-    printf("  worst case: chain %zu + prot %zu = %zu bytes (arena %u)\n", cb, pb, total,
-           (unsigned)XOCFG_ARENA_BYTES);
-    CHECK(total <= XOCFG_ARENA_BYTES);
-    CHECK(XOCFG_ARENA_BYTES <= 98304U);
-    CHECK(XOCFG_ARENA_BYTES % 8U == 0U);
+    const size_t chain_rounded = (cb + 7U) & ~(size_t)7U;
+    printf("  worst case: chain %zu (arena %u), prot %zu (instance %u)\n", chain_rounded,
+           (unsigned)XOCFG_ARENA_BYTES, pb, (unsigned)XOCFG_PROT_BYTES);
+    CHECK(chain_rounded <= XOCFG_ARENA_BYTES);
+    CHECK(pb <= XOCFG_PROT_BYTES);
+    CHECK(XOCFG_ARENA_BYTES % 8U == 0U && XOCFG_PROT_BYTES % 8U == 0U);
+    CHECK(2U * XOCFG_ARENA_BYTES + XOCFG_PROT_BYTES <= 98304U);
 
     xocfg_arenas_init(&g_arenas);
     uint8_t idx = 99U;
     CHECK(xocfg_build(&g_arenas, &g_cand, &idx) == XO_OK);
     CHECK(idx == 0U);
+    CHECK(xocfg_build_protect(&g_arenas, &g_cand) == XO_OK);
+    CHECK(g_arenas.prot != NULL);
     return 0;
 }
 
@@ -150,8 +153,11 @@ static int test_build_failure_frees_arena(void)
 
     fill_worst_case(&g_cand);
     g_cand.prot.out[0].ceiling_dbfs = 5.0;
-    CHECK(xocfg_build(&g_arenas, &g_cand, &idx) == XO_E_RANGE);
-    CHECK(!g_arenas.busy[0] && !g_arenas.busy[1]);
+    CHECK(xocfg_build_protect(&g_arenas, &g_cand) == XO_E_RANGE);
+    CHECK(g_arenas.prot == NULL);
+    CHECK(xocfg_install_protect(&g_arenas, &g_engine) == XO_E_PARAM);
+    CHECK(xocfg_build_protect(NULL, &g_cand) == XO_E_PARAM);
+    CHECK(xocfg_build_protect(&g_arenas, NULL) == XO_E_PARAM);
 
     fill_worst_case(&g_cand);
     g_cand.chain.n_outputs = 0U;
@@ -194,8 +200,9 @@ static int test_engine_swap(void)
     uint8_t i1 = 99U;
     CHECK(xocfg_build(&g_arenas, &g_cand, &i0) == XO_OK);
     CHECK(i0 == 0U);
-    CHECK(xocfg_install_protect(&g_arenas, i0, &g_engine) == XO_OK);
-    CHECK(xocfg_install_protect(&g_arenas, 2U, &g_engine) == XO_E_PARAM);
+    CHECK(xocfg_build_protect(&g_arenas, &g_cand) == XO_OK);
+    CHECK(xocfg_install_protect(&g_arenas, &g_engine) == XO_OK);
+    CHECK(xocfg_install_protect(&g_arenas, NULL) == XO_E_PARAM);
     CHECK(dspengine_request_activate(&g_engine, g_arenas.chain[i0]) == DSPCHAIN_OK);
     run_blocks(&g_engine, 20U, 0.1f);
     printf("  state %d faults %u blocked %u\n", (int)dspengine_state(&g_engine),
@@ -215,10 +222,53 @@ static int test_engine_swap(void)
     return 0;
 }
 
+static uint64_t g_prot_copy[XOCFG_PROT_BYTES / 8U];
+
+/* ADR 0025: build protection, chain A, swap to chain B, release A, rebuild into A's slot:
+ * the protection pointer, its memory (filter and limiter state) and the hook stay unchanged. */
+static int test_protect_survives_swap_and_rebuild(void)
+{
+    size_t len = 0U;
+    char *raw = read_file("example_2way_sub.json", &len);
+    CHECK(raw != NULL);
+    CHECK(xocfg_validate(raw, len, NULL, XOCFG_MODE_ADMIN, &g_cand) == XO_OK);
+    free(raw);
+
+    xocfg_arenas_init(&g_arenas);
+    dspengine_init(&g_engine);
+    uint8_t ia = 99U;
+    uint8_t ib = 99U;
+    uint8_t ic = 99U;
+    CHECK(xocfg_build_protect(&g_arenas, &g_cand) == XO_OK);
+    CHECK(xocfg_install_protect(&g_arenas, &g_engine) == XO_OK);
+    const dspprot_t *prot = g_arenas.prot;
+    CHECK(xocfg_build(&g_arenas, &g_cand, &ia) == XO_OK);
+    CHECK(dspengine_request_activate(&g_engine, g_arenas.chain[ia]) == DSPCHAIN_OK);
+    run_blocks(&g_engine, 20U, 0.1f);
+    CHECK(xocfg_build(&g_arenas, &g_cand, &ib) == XO_OK);
+    CHECK(ia == 0U && ib == 1U);
+    CHECK(dspengine_request_activate(&g_engine, g_arenas.chain[ib]) == DSPCHAIN_OK);
+    run_blocks(&g_engine, 40U, 0.1f);
+    CHECK(dspengine_state(&g_engine) == DSPENGINE_RUN);
+    const dspchain_t *r = dspengine_take_retired(&g_engine);
+    CHECK(r == g_arenas.chain[ia]);
+    CHECK(xocfg_release(&g_arenas, r) == XO_OK);
+
+    (void)memcpy(g_prot_copy, g_arenas.prot_mem, sizeof g_prot_copy);
+    CHECK(xocfg_build(&g_arenas, &g_cand, &ic) == XO_OK);
+    CHECK(ic == ia);
+    CHECK(g_arenas.prot == prot);
+    CHECK(memcmp(g_prot_copy, g_arenas.prot_mem, sizeof g_prot_copy) == 0);
+    CHECK((const void *)g_arenas.prot >= (const void *)g_arenas.prot_mem);
+    CHECK((const void *)g_arenas.prot < (const void *)(g_arenas.prot_mem + XOCFG_PROT_BYTES / 8U));
+    CHECK(dspengine_state(&g_engine) == DSPENGINE_RUN);
+    return 0;
+}
+
 int main(void)
 {
     if (test_worst_case_size() != 0 || test_busy_release() != 0 || test_build_failure_frees_arena() != 0 ||
-        test_engine_swap() != 0) {
+        test_engine_swap() != 0 || test_protect_survives_swap_and_rebuild() != 0) {
         return 1;
     }
     printf("PASS: test_xocfg_build\n");
