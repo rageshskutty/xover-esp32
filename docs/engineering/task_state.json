@@ -603,8 +603,8 @@
     },
     {
       "id": "V1-31",
-      "title": "LOOPBACK-DSP DSP chain through the loopback",
-      "state": "open",
+      "title": "LOOPBACK-DSP DSP chain through the loopback (waits for V1-13)",
+      "state": "blocked",
       "inferred": false,
       "tests": [],
       "model": "sonnet"

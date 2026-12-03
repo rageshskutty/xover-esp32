@@ -260,11 +260,49 @@ Uses `dspprot_static_grid` and `dspprot_static_bound_db`. The app keeps the acti
 - **Rules:** C2, X3, C5, R4, V3.
 
 ## V1-27 TONE-2LANE: bring-up tone through both lanes
-- **Wave 5, Haiku, depends on V1-17, V1-18. Branch `task/V1-27-tone-2lane`. Est. 90 LOC.**
-- **Read only:** `main/bringup_tone.h` (whole); `main/Kconfig.projbuild` (choice block); `dspfeed.h` (`dspfeed_t` lane buffers); `tdm_pack.h`; `tdmout.h`.
-- **Create:** `firmware/main/bringup_tone2.c/.h`; Kconfig choice `XOVER_BRINGUP_MODE_TONE` ("tone at <= -30 dBFS on all six channels, speakers and amps disconnected (AGENTS S3)"). The mode: mute pin stays LOW for the whole run unless `CONFIG_XOVER_BRINGUP_TONE_UNMUTE` (default n, help text repeats S3) is set; `tdmout_init`, `tdmout_start` from a core-1 task; per 64-frame block `bringup_tone_fill(CONFIG_XOVER_BRINGUP_MAX_DBFS, CONFIG_XOVER_BRINGUP_MAX_DBFS, ...)` into six int32 channels, pack with `tdm_pack_4slot/2slot`, write both lanes. No engine, no protection (bring-up only, S3 cap enforced by `bringup_tone_fill` and the existing `_Static_assert` in `main.c`).
-- CI: add mode `tone` to the `target-build` matrix in `.github/workflows/ci.yml` (`CONFIG_XOVER_BRINGUP_MODE_TONE=y`).
-- **Rules:** S3, S2, C3, V1, V2.
+- **Wave 5, Haiku, depends on V1-17, V1-18. Branch `task/V1-27-tone-2lane`. Est. 140 LOC.**
+- **Objective:** a bring-up mode that plays the six `bringup_tone` sines (400, 700, 1100, 1700, 2300, 3100 Hz) at `CONFIG_XOVER_BRINGUP_MAX_DBFS` (<= -30 dBFS, S3) on all six DAC slots, so the maintainer can check each DAC channel with headphones or a scope after soldering. No DSP engine, no protection: bring-up only.
+- **Read only:** `firmware/main/bringup_tone.h` (whole); `firmware/main/bringup_loopback.h` and the LOOPBACK branch of `firmware/main/main.c` (pattern to copy); `firmware/main/board_config.h` (`XOVER_PIN_DAC_MUTE_N`, `XOVER_PIN_I2C_SDA/SCL`, `XOVER_I2C_FREQ_HZ`, `XOVER_DAC0..2_I2C_ADDR`, `XOVER_DAC0/1_TDM_OFFSET_BCK`); `tdm_pack.h`; `tdmout.h` (`tdmout_init`, `tdmout_start`, `tdmout_write`); `pcm5122_boot.h`; `host/tests/test_bringup_tone.c` (test style).
+- **Create:**
+  - `firmware/main/bringup_tone2.h`, `firmware/main/bringup_tone2.c` (pure C, host-tested):
+    ```c
+    #include "bringup_tone.h"
+    #include "tdm_pack.h"
+    #define BRINGUP_TONE2_FRAMES     64U
+    #define BRINGUP_TONE2_RAMP_FRAMES 960U  /* 20 ms at 48 kHz, S7 ramp-up */
+    typedef struct {
+        int32_t ch[BRINGUP_TONE_CHANNELS][BRINGUP_TONE2_FRAMES];
+        int32_t lane0[BRINGUP_TONE2_FRAMES * TDM_PACK_LANE0_SLOTS]; /* 256 words */
+        int32_t lane1[BRINGUP_TONE2_FRAMES * TDM_PACK_LANE1_SLOTS]; /* 128 words */
+    } bringup_tone2_block_t;
+    /* One block starting at start_frame: bringup_tone_fill(level_dbfs, cap_dbfs, start_frame, 64, ch),
+     * then each sample of frame n = start_frame + i with n < 960 is scaled by n / 960
+     * ((int32_t)(((int64_t)x * n) / 960), truncation toward zero), then channels 0-3 -> lane0 with
+     * tdm_pack_4slot and channels 4-5 -> lane1 with tdm_pack_2slot.
+     * Returns 0, or -1 if b is NULL or bringup_tone_fill / tdm_pack fails; on -1 lane0 and lane1 are all 0. */
+    int bringup_tone2_block(bringup_tone2_block_t *b, float level_dbfs, float cap_dbfs, uint32_t start_frame);
+    ```
+  - `firmware/main/bringup_tone2_idf.c` (target only) with `void bringup_tone2_run(void);` declared in `bringup_tone2.h` under `#ifdef ESP_PLATFORM`. Never returns. Steps:
+    1. `tdmout_init()`, `tdmout_start()`; on error log `TONE start failed: <esp_err_to_name>` and idle forever (mute stays low).
+    2. `pcm5122_boot_init(&cfg)` with cfg from `board_config.h`: SDA/SCL/I2C Hz, addresses DAC0..2, `tdm_offset_bck = {XOVER_DAC0_TDM_OFFSET_BCK, XOVER_DAC1_TDM_OFFSET_BCK}`, `lane_bck = {128, 128, 64}`, `init_dac2 = false` (H-Q14). An error is logged and the tone still runs (scope checks need the clocks only).
+    3. Create task `"tone2"` pinned to core 1, priority 20, stack 4096. Loop: `bringup_tone2_block(&b, CONFIG_XOVER_BRINGUP_MAX_DBFS, CONFIG_XOVER_BRINGUP_MAX_DBFS, frame)`, `tdmout_write(0, b.lane0, sizeof b.lane0, NULL, 20)`, `tdmout_write(1, b.lane1, sizeof b.lane1, NULL, 20)`, count non-OK writes in an atomic, `frame += 64`. No logging, no heap in the loop (R1 style).
+    4. Only if `CONFIG_XOVER_BRINGUP_TONE_UNMUTE=y`: after 100 ms (the ramp has finished), `gpio_set_level(XOVER_PIN_DAC_MUTE_N, 1)` and log `TONE unmuted (S3: speakers and amps disconnected)`. Otherwise the pin is never written (it stays low from `app_main`).
+    5. The calling task logs every 10 s: `TONE level_dbfs=%d blocks=%lu write_err=%lu dac_boot=%s muted=%s`.
+- **Modify:**
+  - `firmware/main/Kconfig.projbuild`: in the mode choice add `XOVER_BRINGUP_MODE_TONE` (`bool "TONE: six sines at <= -30 dBFS on both lanes, speakers and amps disconnected (AGENTS S3)"`); after the choice add `XOVER_BRINGUP_TONE_UNMUTE` (`bool`, `depends on XOVER_BRINGUP_MODE_TONE`, `default n`, help repeats S3: headphones or a scope only, never speakers or amps).
+  - `firmware/main/main.c`: `#include "bringup_tone2.h"` under `#if defined(CONFIG_XOVER_BRINGUP_MODE_TONE)` and a branch `#elif defined(CONFIG_XOVER_BRINGUP_MODE_TONE)` before `#else` that logs `bringup mode: TONE` and calls `bringup_tone2_run()`. The mute pin is still driven low first, as today.
+  - `firmware/main/CMakeLists.txt`: under `if(CONFIG_XOVER_BRINGUP_MODE_TONE)` append `bringup_tone.c bringup_tone2.c bringup_tone2_idf.c`; add `pcm5122` to REQUIRES if missing.
+  - `host/CMakeLists.txt`: library `bringup_tone2` (bringup_tone2.c, links `bringup_tone` and `m` last on non-MSVC; include `firmware/main` and the tdmout include dir; link the existing host library `tdm_pack`) and test `test_bringup_tone2`.
+  - `.github/workflows/ci.yml`: add mode `tone` (`CONFIG_XOVER_BRINGUP_MODE_TONE=y`) to the target-build list and the `case` (if CI-SLIM is merged: to the plan job's full mode list).
+  - `docs/bringup-log.md` header: one paragraph on how to run TONE and the S3 warning. `docs/api.md`: one line for `bringup_tone2.h`.
+- **Tests (`host/tests/test_bringup_tone2.c`, written first):**
+  - NULL block -> -1. Level -20 with cap -30 -> -1 and lane0/lane1 all 0.
+  - start_frame 0, level -30: frame 0 is all 0 in every slot (ramp n = 0).
+  - start_frame 960 (past the ramp): `lane0[4*i + c] == ch[c][i]` for c 0..3 and `lane1[2*i + c] == ch[4 + c][i]` for c 0..1, i 0..63; and `ch[c][i]` equals `bringup_tone_fill` output for the same frame exactly.
+  - start_frame 480: each sample equals `(int32_t)(((int64_t)x * n) / 960)` of the `bringup_tone_fill` value x at frame n.
+  - Peak over frames 960..48959 (750 blocks) on every slot <= 67909500 (10^(-30/20) x 2147483647 = 67909396, plus float rounding), and >= 67000000 on every slot (the tone is present).
+- **Evidence:** test output, check.py, CI target-build (tone) green. Target behaviour UNVERIFIED until the maintainer runs it (H-LISTEN); do not flash.
+- **Rules:** S2, S3, S7, R1, C2, C3, V1, V2.
 
 ## V1-28 BENCH-CHAIN: on-target timing of the worst-case block
 - **Wave 5, Sonnet, depends on V1-17. Branch `task/V1-28-bench-chain`. Est. 150 LOC.** Human runs it (H-BENCH).
@@ -383,20 +421,86 @@ No allocation, no logging, no double.
 - **Evidence:** host test failing first, then passing; check.py; CI target-build (loopback) green. The board run is not part of this card. The dispatcher runs `tools/hil_loopback.py` when the board is connected and records the result with the ADR 0024 label.
 - **Rules:** S2, S3 (pattern peak -36.1 dBFS), S6, C2, C5 (ADR 0024 exists), R2 (flags are atomics or volatile bools set by one writer), V1, X2.
 
-## V1-31 LOOPBACK-DSP: DSP chain through the loopback (outline, refined when V1-17 merges)
-- **Wave 4, Sonnet, depends on V1-17, V1-30. Branch `task/V1-31-loopback-dsp`.** The dispatcher expands this outline into a full card (exact config, tones and expected levels) once `dsptask.h` is merged, because the feed path it drives does not exist yet.
-- **Scope:**
-  - A LOOPBACK-DSP run mode that feeds a generated tone through `dspfeed_process_block` and `dsptask` (not raw patterns) into the loopback.
-  - A validated example config: `configs/examples/2way_stereo.json` or the fixture V1-12 names.
-  - The DAC mute pin stays low.
-  - The tone is at most -30 dBFS (S3).
-- **Measurements:** per output, RMS level at 3 test frequencies (100 Hz, 1 kHz, 5 kHz), compared with `xocfg_response_json` / `dspprot_static_bound_db` from the host model within 0.5 dB.
-- **Behaviour checks:**
-  - ramp-up >= 20 ms and ramp-down >= 5 ms, measured from the received samples;
-  - a NaN injected into the chain gives muted output and `fault_count` +1;
-  - no underrun over 60 s.
-- **Result lines:** `LOOPBACK-DSP ... RESULT PASS|FAIL`, captured by `tools/hil_loopback.py --mode dsp`.
-- **Rules:** S2, S3, S7, R6, C2, V1 (ADR 0024 label).
+## V1-31 LOOPBACK-DSP: DSP chain through the loopback
+- **Wave 4, Sonnet, depends on V1-13, V1-17, V1-30. Branch `task/V1-31-loopback-dsp`. Est. 380 LOC.** The dispatcher runs it on the board (COM4) after merge and records the result with the ADR 0024 label.
+- **Objective:** prove on the ESP32-S3, with no DAC and no wires, that a validated config runs through the real path: tone -> audiosrc ring -> `dsptask` (core 1) -> `dspfeed_process_block` -> engine + protection -> `tdm_pack` -> `tdmout` -> internal loopback -> reader on core 0. Check levels against the host model, the S7 ramps and the task counters.
+- **Design decisions (fixed here):**
+  - D1 `dsptask` is used unchanged. Its source is `audiosrc`, so in this mode `audiosrc_start()` creates a **tone producer** instead of the PCM1808 RX producer (lane 1 RX reads lane 1 TX here, so the RX producer would feed the output back into the input). No change to `dsptask_idf.c` or `dsptask.h`.
+  - D2 Tone producer: core 0, priority 5. Every tick (`CONFIG_FREERTOS_HZ` is 1000, so the DSP task drains 48 frames per tick) it pushes frames until `audiosrc_available() >= AUDIOSRC_TONE_FILL` (768). 768 is above `DSPTASK_PREFILL` (128) and below `DSPTASK_BACKLOG_MAX` (1024), so neither resync nor underrun should happen. Frames are the same 24-bit sample on L and R.
+  - D3 The loopback paths in `tdmout.c` are enabled for both LOOPBACK and LOOPBACK_DSP through one local macro: `#define TDMOUT_LOOPBACK (defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK) || defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP))`, then `#if TDMOUT_LOOPBACK` everywhere the file now tests LOOPBACK. Behaviour of LOOPBACK is unchanged.
+  - D4 Config: new synthetic fixture `configs/examples/loopback_dsp.json` (synthetic, so it may be committed), six outputs, inputs L and R, empty `pre`:
+
+    | id | slot | in | filters | gain_db | polarity |
+    |---|---|---|---|---|---|
+    | flat_l | 0 | L 1.0 | none | 0 | 1 |
+    | hp_r | 1 | R 1.0 | hp2 1000 Hz q 0.7071 | 0 | 1 |
+    | lp_sum | 2 | L 0.5, R 0.5 | lp2 200 Hz q 0.7071 | 0 | 1 |
+    | inv_r | 3 | R 1.0 | none | -6 | -1 |
+    | peq_l | 4 | L 1.0 | peq 1000 Hz q 1.0 gain -6 | 0 | 1 |
+    | lp_r | 5 | R 1.0 | lp2 2000 Hz q 0.7071 | -3 | 1 |
+
+    Protection block: same shape as `configs/example_2way_sub.json`, one entry per output, `weighting.filters` empty, `peak_threshold_dbfs` -6, `release_ms` 150, `ceiling_dbfs` -1, one thermal entry `rms_threshold_dbfs` -12 / `rms_tau_ms` 250, `hold_ms` 20. At a -30 dBFS tone and gains <= 0 dB no protection stage acts, so output level = model level.
+  - D5 Level: `level_db = 20*log10(sqrt(2) * rms / 2^31)` over exactly 48000 frames (whole periods of 100, 1000 and 5000 Hz), so a sine's level is its amplitude in dBFS. Expected level = tone dBFS + `dspprot_static_bound_db(cfg, out, f)` (exact for this fixture: single input, or two identical inputs with positive weights; polarity and delay do not change level).
+- **Read only:** `dsptask.h`, `dsptask_idf.c`, `dspfeed.h`, `audiosrc.h`, `audiosrc_ring.h`, `audiosrc.c` (producer task structure), `tdmout.h`, `tdmout.c` (LOOPBACK paths), `firmware/main/bringup_loopback.c` and `loopback_check.h` (pattern: readers on core 0, result lines, repeat), `xocfg.h` (`xocfg_validate`, `xocfg_arenas_t`, `xocfg_build`, `xocfg_install_protect`), `dspchain.h` (`dspengine_init`, `dspengine_request_activate`, `dspengine_request_stop`, `fault_count`, `DSPENGINE_RAMP_UP_FRAMES`/`DOWN` = 1000), `dspprot_static.h`, `tools/hil_loopback.py`, ADR 0024.
+- **Create:**
+  - `firmware/components/audiosrc/audiosrc_tone.c` + `include/audiosrc_tone.h` (pure C, host-tested):
+    ```c
+    #define AUDIOSRC_TONE_FILL 768U
+    #define AUDIOSRC_TONE_MAX_DBFS (-30.0f)
+    /* Fills n frames, left == right, sample k = start + i:
+     * lrintf(A * sinf(2*pi*((k*freq_hz) % 48000) / 48000)), A = 10^(level/20) * 8388607.
+     * freq_hz 0 -> all zero. Returns -1 (frames untouched) if f NULL with n > 0, freq_hz > 20000,
+     * level not finite, level > AUDIOSRC_TONE_MAX_DBFS or < -120. */
+    int audiosrc_tone_fill(audiosrc_frame_t *f, size_t n, uint32_t freq_hz, float level_dbfs, uint32_t start);
+    /* LOOPBACK_DSP builds only (target): set the producer's tone; atomic, any task. Same limits; -1 on bad args. */
+    int audiosrc_tone_set(uint32_t freq_hz, float level_dbfs);
+    ```
+  - `firmware/main/bringup_loopback_dsp.c/.h`: `void bringup_loopback_dsp_run(void);` never returns, mute pin stays low.
+  - `firmware/main/loopback_dsp_meter.c/.h` (pure C, host-tested): per-slot accumulator and envelope.
+    ```c
+    typedef struct { double sumsq[6]; uint32_t frames; int32_t peak[6]; } lbdsp_meter_t;
+    void lbdsp_meter_reset(lbdsp_meter_t *m);
+    /* words: lane 0 frames are 4 words (slots 0-3), lane 1 frames are 2 words (slots 4-5).
+     * Adds n_frames of one lane; lane 0 -> slots 0-3, lane 1 -> slots 4-5. */
+    void lbdsp_meter_add(lbdsp_meter_t *m, uint32_t lane, const int32_t *words, size_t n_frames);
+    /* 20*log10(sqrt(2*sumsq/frames)/2^31); -200.0 if sumsq is 0 or frames 0. */
+    double lbdsp_meter_level_db(const lbdsp_meter_t *m, uint32_t slot);
+    /* Ramp length in ms from 1 ms window peaks (48 frames each): from the first window whose peak
+     * exceeds 1 % of `steady` to the first window that reaches 99 % of it (up), or from the last
+     * window >= 99 % to the first window below 1 % (down). -1 if not found. */
+    int32_t lbdsp_ramp_ms(const int32_t *win_peak, size_t n_win, int32_t steady, bool up);
+    ```
+  - `configs/examples/loopback_dsp.json` (D4), embedded in the firmware with `EMBED_TXTFILES`.
+  - `host/tests/test_audiosrc_tone.c`, `host/tests/test_loopback_dsp_meter.c`, `host/tests/test_loopback_dsp_model.c`.
+- **Modify:**
+  - `audiosrc.c`: under `#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)` the producer body is D2 (no RX read); default tone is silence (freq 0). Other builds unchanged.
+  - `tdmout.c`: D3. `tdmout.h`: the comment on `tdmout_lane0/1_rx_read` names both modes.
+  - `firmware/main/Kconfig.projbuild`: choice `XOVER_BRINGUP_MODE_LOOPBACK_DSP` ("LOOPBACK-DSP: config through the DSP task and internal loopback, DAC mute held low"); `XOVER_LOOPBACK_RUN_S` `depends on XOVER_BRINGUP_MODE_LOOPBACK || XOVER_BRINGUP_MODE_LOOPBACK_DSP`.
+  - `firmware/main/main.c` (include + `#elif` branch like LOOPBACK), `firmware/main/CMakeLists.txt` (sources, EMBED_TXTFILES, REQUIRES `xocfg dspfeed dspchain dspprot`).
+  - `tools/hil_loopback.py`: `--mode raw|dsp` (default raw). dsp uses `CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP=y`, build dir `build/loopback-dsp`, result mark `LOOPBACK-DSP RESULT`, summary lines starting `LOOPBACK-DSP`, log `docs/bringup-logs/loopback-dsp-<stamp>.txt`.
+  - `.github/workflows/ci.yml`: mode `loopback-dsp` in the target-build list and `case` (plan job's full list if CI-SLIM is merged).
+  - `docs/adr/0024-...md`: amendment section (LOOPBACK-DSP, D1-D3, `audiosrc_tone.h` contract). `docs/api.md`: `audiosrc_tone.h` (C5). `docs/design.md`: one paragraph in the bring-up section.
+- **Run sequence (`bringup_loopback_dsp_run`, core 0):**
+  1. `tdmout_init`, `audiosrc_init`; parse the embedded fixture with `xocfg_validate(json, len, NULL, XOCFG_MODE_ADMIN, &cand)`, `xocfg_arenas_init`, `xocfg_build`, `dspengine_init`, `xocfg_install_protect`. Any error: log `LOOPBACK-DSP RESULT FAIL setup=<step> err=<name>` and idle.
+  2. Compute expected levels on core 0 (double allowed, R4): for each output and f in {100, 1000, 5000}: `-30 + bound_db`.
+  3. `dsptask_start(&engine)` (it starts tdmout and audiosrc). Start two reader tasks on core 0 (priority 6) that read 64-frame chunks with `tdmout_lane0/1_rx_read` into the meter, under a phase flag (atomic) set by the run task: OFF, ENVELOPE (store per-1 ms window peak of slot 0 into a static array of 400 windows), MEASURE (accumulate up to exactly 48000 frames per lane, then stop adding).
+  4. Ramp-up: `audiosrc_tone_set(1000, -30)`, wait 100 ms, phase ENVELOPE, `dspengine_request_activate(&e, chain)`, wait 300 ms, phase OFF. `ramp_up_ms = lbdsp_ramp_ms(win, n, steady, true)` with steady = amplitude expected on slot 0 (`10^(-30/20) * 2^31`).
+  5. For f in 100, 1000, 5000: `audiosrc_tone_set(f, -30)`, wait 500 ms (filter settling), meter reset, phase MEASURE until both lanes have 48000 frames, read the six levels.
+  6. Soak: tone 1000 Hz for `CONFIG_XOVER_LOOPBACK_RUN_S` s; record `dsptask_get_stats` and `engine.fault_count` before and after.
+  7. Ramp-down: phase ENVELOPE, `dspengine_request_stop`, wait 300 ms, `ramp_down_ms`.
+  8. Print and then repeat the result block every 10 s (like LOOPBACK):
+     - `LOOPBACK-DSP level slot=<s> id=<id> f=<f> got=<x.xx> want=<y.yy> diff=<d.dd>` (18 lines)
+     - `LOOPBACK-DSP ramp up_ms=<u> down_ms=<d>`
+     - `LOOPBACK-DSP stats blocks=<n> underrun=<n> resync=<n> tx_timeouts=<n> faults=<n> dropped=<n>` (deltas over the soak)
+     - `LOOPBACK-DSP RESULT PASS` or `LOOPBACK-DSP RESULT FAIL <first failing rule>`
+- **PASS rules:** for every level line with want >= -90.0: |diff| <= 0.5 dB; with want < -90.0: got <= -80.0. `up_ms >= 19` and `down_ms >= 4` (1000-frame ramps are 20.8 ms; 1 ms windows); soak deltas: underrun 0, resync 0, tx_timeouts 0, faults 0; `blocks` delta >= 0.99 * 750 * RUN_S.
+- **Tests (written first):**
+  - `test_audiosrc_tone`: NULL with n 5 -> -1; level -29.9 -> -1; freq 20001 -> -1; freq 0 -> all zero; 1000 Hz at -30 dBFS over 48000 frames: max |left| within 1 LSB of `lrintf(10^(-1.5) * 8388607)` = 265271, left == right everywhere, start 48 gives the same samples as frames 48.. of start 0.
+  - `test_loopback_dsp_meter`: full-scale-ish sine amplitude 2^30 on slot 1 for 48000 frames -> level -6.02 within 0.01; zeros -> -200.0; lane 1 words land on slots 4 and 5; ramp: synthetic linear 1000-frame ramp at amplitude A, windows of 48 -> up 20 or 21 ms, down likewise; constant signal -> up -1.
+  - `test_loopback_dsp_model` (host, links xocfg, dspchain, dspprot, dspfeed): the fixture validates in ADMIN mode (XO_OK) and in NETWORK mode with the candidate's own protection block as `committed`; build it, activate, feed `audiosrc_tone_fill` frames through `dspfeed_process_block` for 1.5 s per frequency (100, 1000, 5000 Hz), measure the last 48000 frames of each slot's q31 output with `lbdsp_meter`, and assert |measured - (-30 + bound_db)| <= 0.1 dB where the expected level >= -90 (proves D4: no protection stage acts). Print the 18 expected values; paste them in the PR.
+- **Evidence:** the three host tests, check.py, CI target-build (loopback-dsp) green. Board run: UNVERIFIED in the PR (the executor does not flash). After merge the dispatcher runs `python tools/hil_loopback.py --port COM4 --mode dsp`, commits the log and the `docs/bringup-log.md` entry labelled HW-VERIFIED (agent, loopback) per ADR 0024.
+- **Stop:** if a level differs on target but matches on host, do not change tolerances (V3): report the 18 lines and stop.
+- **Rules:** S2, S3, S7, R1, R2, R4, R6, C2, C5, V1 (ADR 0024 label), V3.
 
 ---
 
