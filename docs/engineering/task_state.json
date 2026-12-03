@@ -352,7 +352,9 @@
       "title": "PROT-STATIC peak-gain cap and static response in C",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [
+        "test_dspprot_static"
+      ]
     },
     {
       "id": "V1-02",
