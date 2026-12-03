@@ -464,7 +464,7 @@
     {
       "id": "V1-14",
       "title": "CFG-STORE-IDF partition backend",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
