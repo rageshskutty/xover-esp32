@@ -14,6 +14,9 @@
 #if defined(CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET)
 #include "bringup_laneoffset.h"
 #endif
+#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#include "bringup_loopback.h"
+#endif
 
 static const char *TAG = "xover";
 
@@ -42,6 +45,7 @@ static const int I2C_PROBE_TIMEOUT_MS = 50;
 static const uint16_t I2C_SCAN_ADDR_FIRST = 0x08U;
 static const uint16_t I2C_SCAN_ADDR_LAST = 0x77U;
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET)
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
 #else
 static const uint32_t IDLE_DELAY_MS = 1000U;
 #endif
@@ -167,6 +171,11 @@ void app_main(void)
     /* 4. LANEOFFSET mode (T40): never returns, mute stays low */
     ESP_LOGI(TAG, "bringup mode: LANEOFFSET (outputs muted, silence only)");
     bringup_laneoffset_run();
+
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+    /* LOOPBACK mode (ADR 0024): never returns, mute stays low */
+    ESP_LOGI(TAG, "bringup mode: LOOPBACK (outputs muted, internal loopback)");
+    bringup_loopback_run();
 
 #else
     /* 5. NONE mode (default) */

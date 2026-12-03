@@ -29,7 +29,24 @@ menu "xover-esp32 Configuration"
                 DAC mute held low) and logs WS1 minus WS0 per start, measured with
                 one MCPWM capture timer at 80 MHz. Above the 100 us budget of
                 ADR 0018 it reports and stops. Bring-up only.
+
+        config XOVER_BRINGUP_MODE_LOOPBACK
+            bool "LOOPBACK: I2S internal loopback self-test, DAC mute held low"
+            help
+                ADR 0024 self-test. Both I2S lanes read back their own data out
+                pin (din equals dout) and a checker verifies slot mapping,
+                bit-exact data, frame rate and dropped frames. The DAC mute pin
+                stays low for the whole run (AGENTS S2). Test pattern peak is
+                -36.1 dBFS (AGENTS S3). Bring-up only.
     endchoice
+
+    config XOVER_LOOPBACK_RUN_S
+        int "Loopback self-test run time (s)"
+        depends on XOVER_BRINGUP_MODE_LOOPBACK
+        range 5 600
+        default 60
+        help
+            Seconds the loopback pattern runs before the result is logged.
 
     config XOVER_BRINGUP_PINWALK_MUTE
         bool "Include DAC mute pin in pin walk"

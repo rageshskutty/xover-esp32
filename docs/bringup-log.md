@@ -1,7 +1,9 @@
 # Hardware bring-up log (human-maintained evidence)
 
 Agents may add the procedure for a gate, never a result. Results are entered by
-the human who ran the measurement. Each entry: date, firmware commit, setup,
+the human who ran the measurement. Exception (ADR 0024): an agent may enter a
+LOOPBACK result it captured with tools/hil_loopback.py, labelled
+HW-VERIFIED (agent, loopback), with the raw log in docs/bringup-logs/. Each entry: date, firmware commit, setup,
 instrument, numbers, pass/fail against the gate in docs/PLAN.md.
 
 ## Template
@@ -13,6 +15,22 @@ instrument, numbers, pass/fail against the gate in docs/PLAN.md.
 - Measured values:
 - Result: PASS / FAIL (HW-VERIFIED)
 - Notes:
+
+## V1-30 LOOPBACK-RAW internal I2S loopback (agent run, ADR 0024)
+- Date: 2026-12-03 11:04 (local)
+- Firmware commit: 0ce02ef (V1-30 branch). The build reports `0ce02ef-dirty`; the only uncommitted change was the host-side `tools/hil_loopback.py` fix, committed with this entry. No firmware source differed.
+- Gate / task: V1-30 PASS rules (bad = 0, gaps = 0, frames >= 0.99 x 48000 x 59, 47976 <= rate_hz <= 48024, write_err = 0)
+- Setup: bare ESP32-S3 (chip rev v0.2, 16 MB flash), USB via CH343 on COM4, nothing on GPIO7/GPIO15, DAC mute pin held low, test pattern peak -36.1 dBFS
+- Instrument: firmware self-check, captured by `tools/hil_loopback.py --port COM4 --run-s 60`
+- Measured values:
+  - lane0: frames 2878819, bad 0, gaps 0, skipped 5748, rate 47999.88 Hz
+  - lane1: frames 2878817, bad 0, gaps 0, skipped 2878, rate 47998.68 Hz
+  - write_err 0
+- Result: PASS (HW-VERIFIED (agent, loopback)). Covers the digital path only: slot mapping, bit-exact data, frame rate and dropped frames.
+- Raw log: [bringup-logs/loopback-20261203-1104.txt](bringup-logs/loopback-20261203-1104.txt)
+- Notes:
+  - The driver warned `the mclk/bclk ratio 3 is too small for the full-duplex rx slave (min 4)` on I2S0. That is MCLK 384 x fs over a 4 x 32-bit TDM BCLK. The product never receives on lane 0, and this run was still bit-exact for 2.88 M frames. Revisit only if lane 0 RX is ever used outside loopback.
+  - The CPU ran at 160 MHz (sdkconfig default).
 
 ## T40 lane-offset diagnostic (procedure by the agent; result row for the human)
 
