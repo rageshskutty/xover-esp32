@@ -368,9 +368,11 @@
     {
       "id": "V1-03",
       "title": "CFG-STORE A/B configuration record (pure)",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_config_slot"
+      ],
       "model": "sonnet"
     },
     {
@@ -449,8 +451,8 @@
     },
     {
       "id": "V1-14",
-      "title": "CFG-STORE-IDF partition backend (waits for V1-03)",
-      "state": "blocked",
+      "title": "CFG-STORE-IDF partition backend",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -595,10 +597,6 @@
   "deferred_tests": [
     {
       "path": "host/tests/test_app_state_machine.c",
-      "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
-    },
-    {
-      "path": "host/tests/test_config_slot.c",
       "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
     },
     {
