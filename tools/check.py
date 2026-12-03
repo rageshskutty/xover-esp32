@@ -74,6 +74,13 @@ def semantic_errors(cfg):
             taus=[st.get("rms_tau_ms") for st in rec.get("thermal",[])]
             if taus!=sorted(set(taus)):
                 errs.append("E_PROTECT: output %s thermal rms_tau_ms must be strictly increasing" % rec.get("id"))
+            try:
+                from protection_oracle import GD_MAX_MS, weighting_group_delay_ms
+                gd=weighting_group_delay_ms(rec.get("weighting",{}).get("filters",[]))
+                if gd>GD_MAX_MS:
+                    errs.append("E_PROTECT: output %s weighting group delay %.3f ms at 20 Hz exceeds 10 ms" % (rec.get("id"),gd))
+            except (ValueError,KeyError,TypeError):
+                pass
         records=protection.get("outputs",[])
         record_ids=[x.get("id") for x in records]
         if len(record_ids)!=len(set(record_ids)):

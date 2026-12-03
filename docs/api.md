@@ -170,6 +170,9 @@ the ADR 0017 peak-gain cap: `E_PROTECT` when `limit_db` is non-finite or above
 18, a slot cap is non-finite, above 18 or below `limit_db`, or the grid maximum
 exceeds `min(cap, limit)` (equal passes). Errors `E_PARAM`, `E_RANGE`,
 `E_PROTECT`; `dspprot_static_err_str` gives the names.
+V1-02: `dspprot_static_group_delay_ms(f, n, f_hz, gd_ms)` sums section group delays in ms
+(empty list 0); `dspprot_static_check_gd(p)` is `E_PROTECT` when any output's weighting
+group delay at 20 Hz exceeds `DSPPROT_GD_MAX_MS` (10 ms, ADR 0014 section 3).
 
 ### 2.2c adminwin and protstore (ADR 0022)
 
@@ -247,6 +250,30 @@ esp_err_t tdmout_lane0_rx_read(void *dst, size_t max_bytes, size_t *bytes_read,
 non-zero multiple of 4, set `*bytes_read` to 0 on entry, and may return data
 with `ESP_ERR_TIMEOUT`.
 
+### 2.7 xosec (ADR 0023 D9)
+
+`xosec.h` (pure, host-tested): upload token format and bearer check. The token
+is 32 random bytes, carried as 64 hex characters (`xosec_hex_to_token`,
+`E_FORMAT` for anything other than 64 hex digits, output zeroed; upper case
+accepted; `xosec_token_to_hex` writes lower case). `xosec_check_bearer` takes
+`Authorization: Bearer <64 hex>` (exactly 71 bytes): `E_NOTOKEN` when no token
+is stored, `E_AUTH` for a missing, malformed or wrong header, `OK` on a match
+compared with `adminwin_secret_equal` (X2). Errors `E_PARAM`, `E_FORMAT`,
+`E_NOTOKEN`, `E_AUTH`. No function prints or logs the token.
+`tdm_pack.h` is public (ADR 0023 D3): `tdm_pack_4slot` and `tdm_pack_2slot` pack
+planar int32 channels into frame-major lane words (lane 0: 4 words per frame,
+lane 1: 2 words per frame). `dspfeed.h` (V1-06) uses it to turn one 64-frame block into lane words.
+### 2.6 xoapp appsm (ADR 0023 D6)
+
+Pure state machine, no ESP-IDF include (`appsm.h`). States: BOOT, UNPROVISIONED,
+NO_CONFIG, MUTED, RUN, APPLYING, ADMIN, FAULT. `appsm_event` applies the event
+table (unlisted pair: `APPSM_E_STATE`, nothing changes; `APPSM_EV_FAULT` from
+any state latches FAULT, every other event in FAULT is `APPSM_E_STATE`).
+`appsm_tx_begin`/`appsm_tx_end` are the ADR 0011 transaction gate: one of
+APPLY, COMMIT, ADMIN_COMMIT at a time, a second begin returns `APPSM_E_BUSY`.
+COMMIT is rate limited to one per `APPSM_COMMIT_MIN_INTERVAL_MS` (10000) after
+the last successful commit, measured with wrapping `uint32_t` arithmetic.
+`appsm_tx_end` always frees the gate for the active tx.
 ### 2.5 xocfg: cfgstore (ADR 0023 D5)
 
 `cfgstore.h`, pure C, core 0 only. A/B record of the device JSON over an
@@ -259,6 +286,9 @@ writes the other slot: erase, header (marker staged), payload, read-back
 verify, marker to zero, marker read-back. A record is active only once its
 marker is zero, so power loss at any byte leaves the previous record active.
 Errors: `OK`, `E_PARAM`, `E_NONE`, `E_IO`, `E_VERIFY` (`cfgstore_err_str`).
+
+`cfgstore_part.h` (target only): `cfgstore_part_io(io)` fills `cfgstore_io_t` from the data partitions of subtype 0x40 (slot 0) and 0x41 (slot 1); `ESP_ERR_NOT_FOUND` if either is missing or smaller than `CFGSTORE_SLOT_BYTES`.
+Callbacks use `esp_partition_read`, `esp_partition_erase_range` (whole partition) and `esp_partition_write` (raw NOR, no encryption in v1) and return 0 on `ESP_OK`, -1 otherwise.
 
 ## 3. Configuration file
 
@@ -302,6 +332,30 @@ admin window (ADR 0014 P1, P3). The window is armed only by the admin button
 or the USB serial command, and while it is open the device serves its admin
 page only to clients of its open, hidden-SSID access point; commits still need
 the upload token (ADR 0022).
+
+### 4.1 Endpoints (ADR 0023 D8)
+
+Pure helpers in `xoweb_req.h` route, bound and map errors. Bodies are JSON,
+`Content-Type: application/json`, at most 32768 bytes. Routes answer only
+requests on the station address (main) or the admin AP (admin, port 8080).
+Anything else, including a wrong method or a trailing slash, is unknown.
+
+| method | path | token | body | success |
+|---|---|---|---|---|
+| GET | `/` | no | - | `index.html` |
+| GET | `/api/status` | no | - | status object |
+| GET | `/api/config` | no | - | active document, or `{"err":"E_NONE"}` 404 |
+| PUT | `/api/config` | yes | config document | `{"ok":true}` |
+| POST | `/api/config/commit` | yes | empty | `{"ok":true,"seq":N}` |
+| GET | `/api/response?id=<out id>` | no | - | `{"f_hz":[...],"db":[...]}` |
+| GET | `/admin` or `/` (8080) | no | - | `admin.html` |
+| PUT | `/admin/config` (8080) | yes | config document with protection | `{"ok":true}` |
+
+Errors are `{"err":"E_..."}` with status: `E_SCHEMA`, `E_RESOURCE`, `E_RANGE`,
+`E_UNSTABLE`, `E_EMPTY` 400; `E_AUTH`, `E_NOTOKEN` 401; `E_PROTECT` 422;
+`E_PROTECT_LOCKED` 423; `E_UNPROVISIONED`, `E_BUSY` 409; `E_TOO_LARGE` 413;
+`E_MEDIA` 415; `E_FAULT` 503; `E_NOMEM`, `E_IO` and unknown names 500;
+`E_NONE` 404.
 
 ## 5. Persistent storage
 

@@ -1,0 +1,180 @@
+#include "xoweb_req.h"
+
+#include <string.h>
+
+#define ERR_NAME_MAX 31U
+#define ID_MAX 31U
+#define ERR_PREFIX "{\"err\":\""
+#define ERR_SUFFIX "\"}"
+#define JSON_TYPE "application/json"
+#define ASCII_CASE_BIT 0x20
+
+typedef struct {
+    xoweb_method_t method;
+    const char *path;
+    xoweb_route_t route;
+} route_row_t;
+
+static const route_row_t k_main[] = {
+    {XOWEB_M_GET, "/", XOWEB_ROUTE_INDEX},
+    {XOWEB_M_GET, "/api/status", XOWEB_ROUTE_STATUS},
+    {XOWEB_M_GET, "/api/config", XOWEB_ROUTE_CONFIG_GET},
+    {XOWEB_M_PUT, "/api/config", XOWEB_ROUTE_CONFIG_PUT},
+    {XOWEB_M_POST, "/api/config/commit", XOWEB_ROUTE_CONFIG_COMMIT},
+    {XOWEB_M_GET, "/api/response", XOWEB_ROUTE_RESPONSE},
+};
+
+static const route_row_t k_admin[] = {
+    {XOWEB_M_GET, "/", XOWEB_ROUTE_ADMIN_PAGE},
+    {XOWEB_M_GET, "/admin", XOWEB_ROUTE_ADMIN_PAGE},
+    {XOWEB_M_PUT, "/admin/config", XOWEB_ROUTE_ADMIN_CONFIG_PUT},
+};
+
+typedef struct {
+    const char *name;
+    int status;
+} status_row_t;
+
+static const status_row_t k_status[] = {
+    {"E_SCHEMA", 400}, {"E_RESOURCE", 400}, {"E_RANGE", 400}, {"E_UNSTABLE", 400},
+    {"E_PROTECT", 422}, {"E_PROTECT_LOCKED", 423}, {"E_UNPROVISIONED", 409}, {"E_BUSY", 409},
+    {"E_AUTH", 401}, {"E_NOTOKEN", 401}, {"E_FAULT", 503}, {"E_TOO_LARGE", 413},
+    {"E_MEDIA", 415}, {"E_EMPTY", 400}, {"E_NOMEM", 500}, {"E_IO", 500}, {"E_NONE", 404},
+};
+
+enum { HTTP_INTERNAL = 500 };
+
+static bool path_equals(const char *uri, const char *path)
+{
+    size_t n = strlen(path);
+    return strncmp(uri, path, n) == 0 && (uri[n] == '\0' || uri[n] == '?');
+}
+
+xoweb_route_t xoweb_route(xoweb_method_t m, const char *uri, bool admin_server)
+{
+    if (uri == NULL) {
+        return XOWEB_ROUTE_UNKNOWN;
+    }
+    const route_row_t *t = admin_server ? k_admin : k_main;
+    size_t n = admin_server ? sizeof k_admin / sizeof k_admin[0] : sizeof k_main / sizeof k_main[0];
+    for (size_t i = 0U; i < n; i++) {
+        if (t[i].method == m && path_equals(uri, t[i].path)) {
+            return t[i].route;
+        }
+    }
+    return XOWEB_ROUTE_UNKNOWN;
+}
+
+bool xoweb_route_needs_token(xoweb_route_t r)
+{
+    return r == XOWEB_ROUTE_CONFIG_PUT || r == XOWEB_ROUTE_CONFIG_COMMIT || r == XOWEB_ROUTE_ADMIN_CONFIG_PUT;
+}
+
+bool xoweb_route_has_body(xoweb_route_t r)
+{
+    return r == XOWEB_ROUTE_CONFIG_PUT || r == XOWEB_ROUTE_ADMIN_CONFIG_PUT;
+}
+
+static char lower(char c)
+{
+    return (c >= 'A' && c <= 'Z') ? (char)(c | ASCII_CASE_BIT) : c;
+}
+
+static bool media_is_json(const char *ct)
+{
+    if (ct == NULL) {
+        return false;
+    }
+    size_t n = strlen(JSON_TYPE);
+    for (size_t i = 0U; i < n; i++) {
+        if (ct[i] == '\0' || lower(ct[i]) != JSON_TYPE[i]) {
+            return false;
+        }
+    }
+    return ct[n] == '\0' || ct[n] == ';';
+}
+
+xoweb_body_err_t xoweb_check_body(xoweb_route_t r, size_t content_len, const char *content_type)
+{
+    if (!xoweb_route_has_body(r)) {
+        return content_len > 0U ? XOWEB_BODY_E_TOO_LARGE : XOWEB_BODY_OK;
+    }
+    if (content_len == 0U) {
+        return XOWEB_BODY_E_EMPTY;
+    }
+    if (content_len > XOWEB_BODY_MAX) {
+        return XOWEB_BODY_E_TOO_LARGE;
+    }
+    return media_is_json(content_type) ? XOWEB_BODY_OK : XOWEB_BODY_E_MEDIA;
+}
+
+int xoweb_http_status(const char *err_name)
+{
+    if (err_name == NULL) {
+        return HTTP_INTERNAL;
+    }
+    for (size_t i = 0U; i < sizeof k_status / sizeof k_status[0]; i++) {
+        if (strcmp(err_name, k_status[i].name) == 0) {
+            return k_status[i].status;
+        }
+    }
+    return HTTP_INTERNAL;
+}
+
+size_t xoweb_err_body(const char *err_name, char *out, size_t cap)
+{
+    if (err_name == NULL || out == NULL) {
+        return 0U;
+    }
+    size_t n = 0U;
+    while (err_name[n] != '\0') {
+        char c = err_name[n];
+        if (!((c >= 'A' && c <= 'Z') || c == '_') || n >= ERR_NAME_MAX) {
+            return 0U;
+        }
+        n++;
+    }
+    size_t pre = strlen(ERR_PREFIX);
+    size_t suf = strlen(ERR_SUFFIX);
+    size_t total = pre + n + suf;
+    if (n == 0U || cap < total + 1U) {
+        return 0U;
+    }
+    memcpy(out, ERR_PREFIX, pre);
+    memcpy(out + pre, err_name, n);
+    memcpy(out + pre + n, ERR_SUFFIX, suf + 1U);
+    return total;
+}
+
+bool xoweb_request_on_sta(uint32_t local_ip, uint32_t sta_ip)
+{
+    return sta_ip != 0U && local_ip == sta_ip;
+}
+
+bool xoweb_query_id(const char *uri, char *id, size_t cap)
+{
+    static const char key[] = "?id=";
+    if (uri == NULL || id == NULL || cap == 0U) {
+        return false;
+    }
+    const char *q = strchr(uri, '?');
+    if (q == NULL || strncmp(q, key, sizeof key - 1U) != 0) {
+        return false;
+    }
+    const char *v = q + sizeof key - 1U;
+    size_t n = 0U;
+    while (v[n] != '\0') {
+        char c = v[n];
+        bool good = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
+        if (!good || n >= ID_MAX) {
+            return false;
+        }
+        n++;
+    }
+    if (n == 0U || cap < n + 1U) {
+        return false;
+    }
+    memcpy(id, v, n);
+    id[n] = '\0';
+    return true;
+}

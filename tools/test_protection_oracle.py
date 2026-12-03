@@ -283,6 +283,37 @@ class PeakGainCapTests(unittest.TestCase):
         self.assertEqual(oracle.check_peak_gain(cfg, oracle.PEAK_GAIN_GRID), "E_PROTECT")
 
 
+class WeightingGroupDelayTests(unittest.TestCase):
+    CASES = [
+        ([], 0.0, True),
+        ([filt("lp2", 30.0)], 9.0495, True),
+        ([filt("lp2", 50.0)], 5.0915, True),
+        ([filt("lp2", 80.0)], 2.9777, True),
+        ([filt("lp2", 25.0)], 10.4747, False),
+        ([filt("lp2", 20.0)], 11.2539, False),
+        ([filt("lp2", 30.0), filt("lp2", 30.0)], 18.0991, False),
+        ([filt("lp1", 20.0)], 3.9789, True),
+        ([filt("peq", 1000.0, 1.0, 6.0)], -0.1120, True),
+    ]
+
+    def test_group_delay_vectors(self):
+        for filters, want, ok in self.CASES:
+            with self.subTest(filters=filters):
+                got = oracle.weighting_group_delay_ms(filters)
+                self.assertAlmostEqual(got, want, delta=0.02)
+                self.assertEqual(got <= oracle.GD_MAX_MS, ok)
+
+    def test_check_py_rejects_long_group_delay(self):
+        import check
+        base = config([output("o", [("L", 1.0)])], protection=[record("o")])
+        self.assertEqual(check.semantic_errors(base), [])
+        bad = config([output("o", [("L", 1.0)])],
+                     protection=[record("o", weighting=[filt("lp2", 25.0)])])
+        errs = check.semantic_errors(bad)
+        self.assertEqual(len(errs), 1)
+        self.assertIn("weighting group delay", errs[0])
+
+
 class RetiredApiTests(unittest.TestCase):
     def test_curve_knot_comparator_is_gone(self):
         for name in ("interpolate_limit_curve", "compare_output", "compare_config",

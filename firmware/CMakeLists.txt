@@ -7,7 +7,7 @@ project(xover_esp32)
 # components so ESP-IDF and managed components keep their upstream warning policy.
 option(XOVER_WERROR "Treat warnings in xover-esp32 components as errors" OFF)
 if(XOVER_WERROR)
-    foreach(xover_component IN ITEMS main adminwin audiosrc dspblocks dspchain dspprot pcm5122 protstore tdmout wavdec xoaudit xocfg xoweb)
+    foreach(xover_component IN ITEMS main adminwin audiosrc dspblocks dspchain dspfeed dspprot pcm5122 protstore tdmout wavdec xoapp xoaudit xocfg xocons xosec xoweb)
         idf_component_get_property(xover_lib ${xover_component} COMPONENT_LIB)
         target_compile_options(${xover_lib} PRIVATE -Werror)
     endforeach()
