@@ -223,6 +223,17 @@ esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes,
                        size_t *bytes_written, uint32_t timeout_ms);
 ```
 
+### 2.7 xosec (ADR 0023 D9)
+
+`xosec.h` (pure, host-tested): upload token format and bearer check. The token
+is 32 random bytes, carried as 64 hex characters (`xosec_hex_to_token`,
+`E_FORMAT` for anything other than 64 hex digits, output zeroed; upper case
+accepted; `xosec_token_to_hex` writes lower case). `xosec_check_bearer` takes
+`Authorization: Bearer <64 hex>` (exactly 71 bytes): `E_NOTOKEN` when no token
+is stored, `E_AUTH` for a missing, malformed or wrong header, `OK` on a match
+compared with `adminwin_secret_equal` (X2). Errors `E_PARAM`, `E_FORMAT`,
+`E_NOTOKEN`, `E_AUTH`. No function prints or logs the token.
+
 ## 3. Configuration file
 
 The graph JSON format in the current schema is retired. The replacement

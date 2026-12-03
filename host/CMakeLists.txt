@@ -353,6 +353,18 @@ add_executable(test_admin_window tests/test_admin_window.c)
 target_link_libraries(test_admin_window PRIVATE adminwin)
 add_test(NAME test_admin_window COMMAND test_admin_window)
 
+# V1-07 TOKEN: upload token hex format and bearer check (ADR 0023 D9).
+add_library(xosec STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xosec/xosec.c
+)
+target_include_directories(xosec PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xosec/include
+)
+target_link_libraries(xosec PUBLIC adminwin)
+add_executable(test_token_auth tests/test_token_auth.c)
+target_link_libraries(test_token_auth PRIVATE xosec)
+add_test(NAME test_token_auth COMMAND test_token_auth)
+
 add_library(protstore STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/protstore/prot_block.c
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/protstore/prot_store.c
