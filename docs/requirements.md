@@ -79,7 +79,7 @@
 ## Listener EQ (draft, not implemented)
 
 Status: draft from the maintainer, 2026-12-03. Not built yet; V2-07 waits until this is
-agreed. The listener EQ is a small taste control for anyone on the user page. It is not
+agreed. Sub handling added the same day at the maintainer's request. The listener EQ is a small taste control for anyone on the user page. It is not
 speaker tuning: the crossover, room correction and protection stay with the admin.
 
 ### What the listener sees
@@ -88,12 +88,26 @@ speaker tuning: the crossover, room correction and protection stay with the admi
 - Tapping **EQ** opens a separate EQ page, the way a phone app opens a settings screen. That page
   has a **Back** button to the main page and a **Flat** button that sets every band to its
   middle position.
-- The EQ page lists seven bands by name, from the deepest sound to the highest, with one line
-  saying what each does. The page shows no frequencies or dB numbers.
+- The EQ page has two groups, because the subwoofers and the main speakers play different parts
+  of the sound:
+  - **Speakers**: six bands for the left and right speakers;
+  - **Sub**: its own bands for the subwoofers only. They never change the main speakers, and the
+    speaker bands never change the subs.
+- Each band has a name and one line saying what it does. The page shows no frequencies or dB
+  numbers. Bands are listed from the deepest sound to the highest.
+
+**Sub**
 
 | Band | What you hear | Typical use |
 |---|---|---|
-| Rumble | The deepest low end: floor rumble, thumps, wind and microphone pops. | Turn down to clean up noise you feel more than hear. |
+| Rumble | The deepest bass, felt more than heard: film rumble, organ, deep synth. | Turn up for more weight; turn down if the room booms or things rattle. |
+| Punch | The thump of a kick drum and the attack of a bass guitar. | Turn up for a tighter, harder hit; turn down if it sounds thick. |
+| Sub level | How loud the subs are against the speakers. | Match the subs to the room and the speakers. |
+
+**Speakers**
+
+| Band | What you hear | Typical use |
+|---|---|---|
 | Body | The warmth and fullness of voices and instruments. | Careful: a little more feels fuller; too much sounds muddy. |
 | Boxiness | A hollow, cardboard-box sound. | Turn down to remove the boxy sound. |
 | Mids | The middle of most instruments and voices, where clarity lives. | Careful: too much sounds honky or nasal. |
@@ -118,7 +132,12 @@ speaker tuning: the crossover, room correction and protection stay with the admi
 
 ### Technical note (for the implementer, not shown on the page)
 
-- The band shapes in ADR 0028 decision 5 stay. Its range of -12 dB to +6 dB is too wide for
+- ADR 0028 decision 5 put all seven bands on the input, before the crossover. This draft
+  instead puts Rumble, Punch and Sub level on the sub outputs only, and the six speaker bands on
+  the speaker outputs only, all before the protection stage (S5). The sub band shapes are new.
+  As a proposal: Rumble a low shelf at the bottom of the sub range, Punch a broad peak around the
+  kick drum fundamental. The designer picks them inside the sub crossover range.
+- The speaker band shapes in ADR 0028 decision 5 stay. Its range of -12 dB to +6 dB is too wide for
   this requirement. The proposed limits are a cut of at most 6 dB and a boost of at most 3 dB
   per band (the same +3 dB boost limit as room correction), in steps of about 1.5 dB. Listening
   tests decide the final figures, and the ADR is amended before V2-07 starts.
