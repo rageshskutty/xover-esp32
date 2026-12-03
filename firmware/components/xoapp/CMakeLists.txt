@@ -1,6 +1,6 @@
-# APP layer (ADR 0023). xomute.c is pure C and host-tested via xoapp_pure.
+# xoapp (ADR 0023): application layer. appsm.c and xomute.c are pure C.
 idf_component_register(
-    SRCS "xomute.c"
+    SRCS "appsm.c" "xomute.c"
     INCLUDE_DIRS "include"
     REQUIRES dspchain
 )
