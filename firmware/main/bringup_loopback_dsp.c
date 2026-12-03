@@ -296,7 +296,11 @@ static void lbdsp_main_task(void *arg)
     if (xe != XO_OK) {
         lbdsp_setup_fail("build", xo_err_str(xe));
     }
-    xe = xocfg_install_protect(&s_arenas, arena_idx, &s_engine);
+    xe = xocfg_build_protect(&s_arenas, &s_cand);
+    if (xe != XO_OK) {
+        lbdsp_setup_fail("build_protect", xo_err_str(xe));
+    }
+    xe = xocfg_install_protect(&s_arenas, &s_engine);
     if (xe != XO_OK) {
         lbdsp_setup_fail("protect", xo_err_str(xe));
     }

@@ -1,7 +1,5 @@
-/* V1-13 CFG-BUILD: two arenas, build and release bookkeeping. Core 0 only. */
+/* V1-13 CFG-BUILD: two chain arenas, one dedicated protection instance (ADR 0025). Core 0 only. */
 #include "xocfg_build.h"
-
-#define ARENA_ALIGN 8U
 
 static xo_err_t map_chain(dspchain_err_t e)
 {
@@ -32,32 +30,36 @@ void xocfg_arenas_init(xocfg_arenas_t *a)
     }
     for (uint8_t i = 0U; i < XOCFG_ARENAS; ++i) {
         a->chain[i] = NULL;
-        a->prot[i] = NULL;
         a->busy[i] = false;
     }
+    a->prot = NULL;
 }
 
 static xo_err_t build_into(xocfg_arenas_t *a, uint8_t i, const xocfg_candidate_t *cand)
 {
-    uint8_t *base = (uint8_t *)a->mem[i];
     dspchain_t *chain = NULL;
     size_t used = 0U;
-    xo_err_t rc = map_chain(dspchain_build(&cand->chain, base, XOCFG_ARENA_BYTES, &chain, &used));
-    if (rc != XO_OK) {
-        return rc;
-    }
-    const size_t off = (used + (ARENA_ALIGN - 1U)) & ~(size_t)(ARENA_ALIGN - 1U);
-    if (off > XOCFG_ARENA_BYTES) {
-        return XO_E_NOMEM;
-    }
-    dspprot_t *prot = NULL;
-    size_t pused = 0U;
-    rc = map_prot(dspprot_build(&cand->prot, base + off, XOCFG_ARENA_BYTES - off, &prot, &pused));
+    const xo_err_t rc = map_chain(dspchain_build(&cand->chain, (uint8_t *)a->mem[i], XOCFG_ARENA_BYTES,
+                                                 &chain, &used));
     if (rc != XO_OK) {
         return rc;
     }
     a->chain[i] = chain;
-    a->prot[i] = prot;
+    return XO_OK;
+}
+
+xo_err_t xocfg_build_protect(xocfg_arenas_t *a, const xocfg_candidate_t *cand)
+{
+    if (a == NULL || cand == NULL) {
+        return XO_E_PARAM;
+    }
+    dspprot_t *prot = NULL;
+    size_t used = 0U;
+    const xo_err_t rc = map_prot(dspprot_build(&cand->prot, a->prot_mem, XOCFG_PROT_BYTES, &prot, &used));
+    if (rc != XO_OK) {
+        return rc;
+    }
+    a->prot = prot;
     return XO_OK;
 }
 
@@ -73,7 +75,6 @@ xo_err_t xocfg_build(xocfg_arenas_t *a, const xocfg_candidate_t *cand, uint8_t *
         const xo_err_t rc = build_into(a, i, cand);
         if (rc != XO_OK) {
             a->chain[i] = NULL;
-            a->prot[i] = NULL;
             return rc;
         }
         a->busy[i] = true;
@@ -83,17 +84,17 @@ xo_err_t xocfg_build(xocfg_arenas_t *a, const xocfg_candidate_t *cand, uint8_t *
     return XO_E_BUSY;
 }
 
-xo_err_t xocfg_install_protect(xocfg_arenas_t *a, uint8_t idx, dspengine_t *e)
+xo_err_t xocfg_install_protect(const xocfg_arenas_t *a, dspengine_t *e)
 {
-    if (a == NULL || e == NULL || idx >= XOCFG_ARENAS || !a->busy[idx]) {
+    if (a == NULL || e == NULL || a->prot == NULL) {
         return XO_E_PARAM;
     }
     float ceil_lin[DSPCHAIN_NUM_SLOTS];
-    if (dspprot_ceilings(a->prot[idx], ceil_lin) != DSPPROT_OK) {
+    if (dspprot_ceilings(a->prot, ceil_lin) != DSPPROT_OK) {
         return XO_E_PARAM;
     }
-    const dspchain_err_t rc = dspengine_set_protect(e, dspprot_process, a->prot[idx],
-                                                    dspprot_slot_mask(a->prot[idx]), ceil_lin);
+    const dspchain_err_t rc = dspengine_set_protect(e, dspprot_process, a->prot,
+                                                    dspprot_slot_mask(a->prot), ceil_lin);
     if (rc == DSPCHAIN_E_STATE) {
         return XO_E_BUSY;
     }
@@ -109,7 +110,6 @@ xo_err_t xocfg_release(xocfg_arenas_t *a, const dspchain_t *r)
         if (a->busy[i] && a->chain[i] == r) {
             a->busy[i] = false;
             a->chain[i] = NULL;
-            a->prot[i] = NULL;
             return XO_OK;
         }
     }
@@ -123,6 +123,5 @@ xo_err_t xocfg_discard(xocfg_arenas_t *a, uint8_t idx)
     }
     a->busy[idx] = false;
     a->chain[idx] = NULL;
-    a->prot[idx] = NULL;
     return XO_OK;
 }

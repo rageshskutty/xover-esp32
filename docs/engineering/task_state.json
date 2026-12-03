@@ -458,7 +458,7 @@
     {
       "id": "V1-13",
       "title": "CFG-BUILD two arenas and swap bookkeeping",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_xocfg_build"
@@ -524,15 +524,15 @@
     {
       "id": "V1-21",
       "title": "APP-CORE product boot, transactions, mute pin, status (waits for V1-04, V1-05, V1-13, V1-14, V1-16, V1-17, V1-18)",
-      "state": "blocked",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
     },
     {
       "id": "V1-22",
-      "title": "CTRL-API main HTTP server (waits for V1-09, V1-19, V1-21)",
-      "state": "blocked",
+      "title": "CTRL-API main HTTP server",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"

@@ -1,0 +1,846 @@
+/*
+ * V1-21 APP-CORE: product boot path, transactions, mute pin, status inputs
+ * (ADR 0023 D4-D7, HLD 3.2-3.4). Core 0 only; nothing here runs in the DSP task.
+ * Fail closed (AGENTS S2): the mute pin is driven by xomute_pin_high from atomics
+ * every 10 ms and directly after every state change. This file never calls
+ * dspengine_clear_fault (ADR 0011). Runtime behaviour is UNVERIFIED.
+ */
+#include "xoapp.h"
+
+#include <stdatomic.h>
+#include <stdbool.h>
+#include <string.h>
+
+#include "driver/gpio.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "nvs_flash.h"
+
+#include "adminwin_idf.h"
+#include "appsm.h"
+#include "audiosrc.h"
+#include "board_config.h"
+#include "cfgstore.h"
+#include "cfgstore_part.h"
+#include "dspchain.h"
+#include "dsptask.h"
+#include "pcm5122_boot.h"
+#include "prot_store.h"
+#include "prot_store_nvs.h"
+#include "tdmout.h"
+#include "xoapp_priv.h"
+#include "xoaudit_nvs.h"
+#include "xocfg_build.h"
+#include "xomute.h"
+#include "xonet.h"
+#include "xosec.h"
+#include "xosec_nvs.h"
+
+#define APP_TASK_STACK        8192U
+#define APP_TASK_PRIO         5U
+#define APP_TASK_CORE         0
+#define MUTE_TICK_US          10000
+#define UNMUTE_DELAY_MS       10U      /* ADR 0023 D4: pin high, then activate */
+#define ACK_TIMEOUT_MS        250U     /* ADR 0023 D6 */
+#define STOP_TIMEOUT_MS       100U     /* ADR 0023 D4 */
+#define POLL_MS               5U
+#define LOOP_MS               100U
+#define LOCK_WAIT_MS          1500U
+#define DSP_START_WAIT_MS     500U
+#define TOKEN_LIMIT_MS        1000
+#define US_PER_MS             1000
+#define LANE0_BCK             ((uint16_t)(XOVER_TDM_SLOT_BITS * XOVER_TDM_SLOTS_PER_FRAME))
+#define LANE1_BCK             ((uint16_t)(XOVER_I2S1_SLOT_BITS * XOVER_I2S1_SLOTS_PER_FRAME))
+
+/* Audit reason byte for FAULT events (ADR 0023 D12). */
+enum { REASON_NONE = 0, REASON_DAC_INIT = 1, REASON_DSP_START = 2, REASON_ACTIVATE_TIMEOUT = 3,
+       REASON_ENGINE_FAULT = 4, REASON_RELEASE = 5, REASON_STOP_TIMEOUT = 6, REASON_AUDIO_INIT = 7,
+       REASON_MUTE_GPIO = 8, REASON_INIT = 9, REASON_NVS = 10 };
+
+static const char *TAG = "xoapp";
+
+/* ---- state, all core 0 except the atomics ---- */
+static appsm_t s_sm;
+static SemaphoreHandle_t s_tx;
+static SemaphoreHandle_t s_tok_mx;
+static dspengine_t s_engine;
+static xocfg_arenas_t s_arenas;
+static xocfg_candidate_t s_cand;
+static prot_store_scratch_t s_scratch;
+static prot_store_io_t s_prot_io;
+static cfgstore_io_t s_cfg_io;
+static xoaudit_t s_audit;
+static prot_block_t s_prot;                 /* committed protection block (P1 reference) */
+static char s_active[XOAPP_DOC_MAX + 1U];   /* active document, NUL terminated */
+static size_t s_active_len;
+static bool s_have_active;
+static uint32_t s_active_crc;
+static bool s_have_committed;
+static uint32_t s_committed_crc;
+static size_t s_committed_len;
+static uint32_t s_committed_seq;
+static uint8_t s_token[XOSEC_TOKEN_BYTES];
+static bool s_have_token;
+static bool s_prot_installed;               /* dedicated protection instance built and hooked */
+static bool s_dac_ok;                       /* DAC init succeeded: activation allowed */
+static bool s_have_fail;
+static int64_t s_last_fail_us;
+
+static _Atomic uint32_t s_state_pub = (uint32_t)APP_BOOT;
+static _Atomic bool s_prot_loaded;
+static _Atomic bool s_cfg_valid;
+static _Atomic bool s_activating;
+static _Atomic bool s_fault;
+static _Atomic bool s_pin;
+static _Atomic bool s_pub_committed;
+static _Atomic bool s_pub_dirty;
+static _Atomic uint32_t s_pub_seq;
+static _Atomic uint32_t s_app_faults;
+static portMUX_TYPE s_pin_mux = portMUX_INITIALIZER_UNLOCKED;
+
+/* ---- helpers ---- */
+static uint32_t now_ms(void)
+{
+    return (uint32_t)(esp_timer_get_time() / US_PER_MS);
+}
+
+/* At least ms long: one extra tick covers the partial first tick. */
+static void delay_ms(uint32_t ms)
+{
+    vTaskDelay(pdMS_TO_TICKS(ms) + 1U);
+}
+
+static uint32_t doc_crc(const char *doc, size_t len)
+{
+    return cfgstore_crc32_update(0U, (const uint8_t *)doc, len);
+}
+
+static void publish_state(void)
+{
+    atomic_store(&s_state_pub, (uint32_t)s_sm.state);
+    const bool dirty = s_have_active &&
+        (!s_have_committed || s_active_crc != s_committed_crc || s_active_len != s_committed_len);
+    atomic_store(&s_pub_dirty, dirty);
+    atomic_store(&s_pub_seq, s_committed_seq);
+    atomic_store(&s_pub_committed, s_have_committed);
+}
+
+static void sm_event(appsm_event_t ev)
+{
+    const appsm_err_t rc = appsm_event(&s_sm, ev);
+    if (rc != APPSM_OK) {
+        ESP_LOGD(TAG, "event %d refused in %s", (int)ev, appsm_state_str(s_sm.state));
+    }
+    publish_state();
+}
+
+/* ---- mute pin (ADR 0023 D4, AGENTS S2) ---- */
+static void mute_tick(void *arg)
+{
+    (void)arg;
+    esp_err_t rc = ESP_OK;
+    /* Inputs are loaded inside the critical section so that a preempted caller can never write
+     * a stale "high" after a later caller wrote "low". */
+    portENTER_CRITICAL(&s_pin_mux);
+    const xomute_in_t in = {
+        .prot_loaded = atomic_load(&s_prot_loaded),
+        .cfg_valid = atomic_load(&s_cfg_valid),
+        .engine = dspengine_state(&s_engine),
+        .activating = atomic_load(&s_activating),
+        .admin_mute = adminwin_idf_mute_required(),
+        .fault = atomic_load(&s_fault),
+    };
+    const bool high = xomute_pin_high(&in);
+    if (high != atomic_load(&s_pin)) {
+        rc = gpio_set_level((gpio_num_t)XOVER_PIN_DAC_MUTE_N, high ? 1U : 0U);
+        if (rc == ESP_OK) {
+            atomic_store(&s_pin, high);
+        }
+    }
+    portEXIT_CRITICAL(&s_pin_mux);
+    if (rc != ESP_OK) {
+        ESP_LOGE(TAG, "mute pin write failed: %s", esp_err_to_name(rc));
+    }
+}
+
+static void latch_fault(unsigned reason)
+{
+    if (atomic_exchange(&s_fault, true)) {
+        return;
+    }
+    if (reason != REASON_ENGINE_FAULT) {
+        atomic_fetch_add(&s_app_faults, 1U);
+    }
+    mute_tick(NULL);
+    sm_event(APPSM_EV_FAULT);
+    xoaudit_nvs_log((uint8_t)XOAUDIT_EV_FAULT, (uint8_t)reason, 0U);
+    ESP_LOGE(TAG, "FAULT latched (reason %u), outputs muted until reboot", reason);
+}
+
+/* Best effort stop request; a refusal other than "already muted" is logged. */
+static void request_stop_logged(const char *why)
+{
+    const dspchain_err_t rc = dspengine_request_stop(&s_engine);
+    if (rc != DSPCHAIN_OK && rc != DSPCHAIN_E_STATE) {
+        ESP_LOGW(TAG, "stop request (%s) refused: %d", why, (int)rc);
+    }
+}
+
+/* Frees the arena of a chain the engine has given back. */
+static void reclaim_retired(void)
+{
+    const dspchain_t *r = dspengine_take_retired(&s_engine);
+    if (r != NULL && xocfg_release(&s_arenas, r) != XO_OK) {
+        latch_fault(REASON_RELEASE);
+    }
+}
+
+/* Asks the engine to stop and waits for MUTED (at most STOP_TIMEOUT_MS). */
+static bool stop_engine_wait(void)
+{
+    if (dspengine_state(&s_engine) != DSPENGINE_MUTED) {
+        request_stop_logged("window close");
+    }
+    const int64_t t0 = esp_timer_get_time();
+    while (dspengine_state(&s_engine) != DSPENGINE_MUTED) {
+        if (dspengine_state(&s_engine) == DSPENGINE_FAULT ||
+            (esp_timer_get_time() - t0) > ((int64_t)STOP_TIMEOUT_MS * US_PER_MS)) {
+            return false;
+        }
+        delay_ms(POLL_MS);
+    }
+    return true;
+}
+
+/*
+ * D4/D6 activation of the chain in arena idx. Idle engine: pin high, 10 ms, request; the ack is
+ * RAMP_UP or RUN. Running engine (swap): the ack is the old chain coming back from the engine.
+ * XO_E_BUSY = nothing was requested (arena discarded), XO_E_FAULT = no ack in 250 ms (caller latches).
+ */
+static xo_err_t activate_chain(uint8_t idx)
+{
+    const bool idle = (dspengine_state(&s_engine) == DSPENGINE_MUTED);
+    if (idle) {
+        atomic_store(&s_activating, true);
+        mute_tick(NULL);
+        delay_ms(UNMUTE_DELAY_MS);
+        if (!atomic_load(&s_pin)) {
+            atomic_store(&s_activating, false);
+            (void)xocfg_discard(&s_arenas, idx);
+            return XO_E_BUSY;
+        }
+    }
+    const dspchain_err_t req = dspengine_request_activate(&s_engine, s_arenas.chain[idx]);
+    if (req != DSPCHAIN_OK) {
+        atomic_store(&s_activating, false);
+        mute_tick(NULL);
+        (void)xocfg_discard(&s_arenas, idx);
+        return (req == DSPCHAIN_E_PROTECT) ? XO_E_PROTECT : XO_E_BUSY;
+    }
+    bool ack = false;
+    const int64_t t0 = esp_timer_get_time();
+    while (!ack && (esp_timer_get_time() - t0) <= ((int64_t)ACK_TIMEOUT_MS * US_PER_MS)) {
+        if (idle) {
+            const dspengine_state_t st = dspengine_state(&s_engine);
+            ack = (st == DSPENGINE_RAMP_UP) || (st == DSPENGINE_RUN);
+        } else {
+            const dspchain_t *r = dspengine_take_retired(&s_engine);
+            if (r != NULL) {
+                ack = (xocfg_release(&s_arenas, r) == XO_OK);
+                if (!ack) {
+                    break;
+                }
+            }
+        }
+        if (!ack) {
+            delay_ms(POLL_MS);
+        }
+    }
+    atomic_store(&s_activating, false);
+    return ack ? XO_OK : XO_E_FAULT;
+}
+
+static void doc_set_active(const char *json, size_t len)
+{
+    (void)memcpy(s_active, json, len);
+    s_active[len] = '\0';
+    s_active_len = len;
+    s_active_crc = doc_crc(json, len);
+    s_have_active = true;
+}
+
+/* Builds and installs the dedicated protection instance from the validated candidate (ADR 0025).
+ * Only while the engine is MUTED; a no-op once installed. The candidate carries the committed
+ * protection (P1), so this installs exactly what the committed record says. */
+static xo_err_t ensure_protect(void)
+{
+    if (s_prot_installed) {
+        return XO_OK;
+    }
+    if (dspengine_state(&s_engine) != DSPENGINE_MUTED) {
+        return XO_E_BUSY;
+    }
+    xo_err_t rc = xocfg_build_protect(&s_arenas, &s_cand);
+    if (rc == XO_OK) {
+        rc = xocfg_install_protect(&s_arenas, &s_engine);
+    }
+    s_prot_installed = (rc == XO_OK);
+    return rc;
+}
+
+/* Validates the committed document in s_active (BOOT mode), installs protection if needed and
+ * builds its chain. On success *idx is the busy arena. */
+static xo_err_t build_committed(uint8_t *idx)
+{
+    xo_err_t rc = xocfg_validate(s_active, s_active_len, &s_prot, XOCFG_MODE_BOOT, &s_cand);
+    if (rc == XO_OK) {
+        rc = ensure_protect();
+    }
+    if (rc == XO_OK) {
+        rc = xocfg_build(&s_arenas, &s_cand, idx);
+    }
+    return rc;
+}
+
+/* Activation of the committed config while appsm is MUTED. */
+static void run_activation(uint8_t idx)
+{
+    const xo_err_t rc = activate_chain(idx);
+    if (rc == XO_OK) {
+        sm_event(APPSM_EV_ACTIVATE_ACK);
+        ESP_LOGI(TAG, "step 8: activation acknowledged, RUN");
+    } else if (rc == XO_E_BUSY && adminwin_idf_mute_required()) {
+        ESP_LOGW(TAG, "step 8: activation held, admin window requires mute");
+    } else {
+        sm_event(APPSM_EV_ACTIVATE_TIMEOUT);
+        latch_fault((rc == XO_E_FAULT) ? REASON_ACTIVATE_TIMEOUT : REASON_MUTE_GPIO);
+        request_stop_logged("activation failed");
+    }
+}
+
+/* HLD 3.2 steps 7-8 (appsm must be in BOOT). */
+static void boot_evaluate(void)
+{
+    atomic_store(&s_prot_loaded, false);
+    atomic_store(&s_cfg_valid, false);
+    s_prot_installed = false;
+    s_have_active = false;
+    s_have_committed = false;
+    const prot_store_err_t pr = prot_store_load(&s_prot_io, &s_scratch, &s_prot, NULL);
+    if (pr != PROT_STORE_OK) {
+        ESP_LOGW(TAG, "step 7: no protection record (%s), UNPROVISIONED, outputs stay muted",
+                 prot_store_err_str(pr));
+        sm_event(APPSM_EV_PROT_NONE);
+        return;
+    }
+    atomic_store(&s_prot_loaded, true);
+    sm_event(APPSM_EV_PROT_OK);
+    ESP_LOGI(TAG, "step 7: protection record loaded");
+
+    cfgstore_info_t info;
+    const cfgstore_err_t cr = cfgstore_load(&s_cfg_io, (uint8_t *)s_active, XOAPP_DOC_MAX, &info);
+    if (cr != CFGSTORE_OK) {
+        ESP_LOGW(TAG, "step 8: no committed config (%s), NO_CONFIG", cfgstore_err_str(cr));
+        sm_event(APPSM_EV_CFG_NONE);
+        return;
+    }
+    s_active[info.len] = '\0';
+    s_active_len = info.len;
+    uint8_t idx = 0U;
+    const xo_err_t rc = build_committed(&idx);
+    if (rc != XO_OK) {
+        ESP_LOGE(TAG, "step 8: committed config rejected: %s, NO_CONFIG", xo_err_str(rc));
+        sm_event(APPSM_EV_CFG_INVALID);
+        return;
+    }
+    s_have_committed = true;
+    s_committed_seq = info.seq;
+    s_committed_len = info.len;
+    s_committed_crc = doc_crc(s_active, info.len);
+    s_active_crc = s_committed_crc;
+    s_have_active = true;
+    atomic_store(&s_cfg_valid, true);
+    sm_event(APPSM_EV_CFG_OK);
+    ESP_LOGI(TAG, "step 8: committed config seq %lu valid, protection installed, built arena %u",
+             (unsigned long)info.seq, (unsigned)idx);
+    if (s_dac_ok) {
+        run_activation(idx);
+    } else {
+        (void)xocfg_discard(&s_arenas, idx);
+    }
+}
+
+/* App loop: a held boot activation is retried once per loop (100 ms) while every condition of
+ * ADR 0023 D4 holds. A failure other than "held" latches FAULT, so this cannot spin. */
+static void retry_activation(void)
+{
+    if (s_sm.state != APP_MUTED || !s_dac_ok || !atomic_load(&s_cfg_valid) || atomic_load(&s_fault) ||
+        adminwin_idf_mute_required() || dspengine_state(&s_engine) != DSPENGINE_MUTED) {
+        return;
+    }
+    uint8_t idx = 0U;
+    const xo_err_t rc = build_committed(&idx);
+    if (rc != XO_OK) {
+        ESP_LOGE(TAG, "activation retry: build failed: %s", xo_err_str(rc));
+        return;
+    }
+    run_activation(idx);
+}
+
+/* ---- admin window tracking (every LOOP_MS and at the start of a transaction) ---- */
+static void admin_sync_open(void)
+{
+    if (!adminwin_idf_window_open() || s_sm.state == APP_ADMIN || s_sm.state == APP_FAULT ||
+        s_sm.state == APP_BOOT) {
+        return;
+    }
+    sm_event(APPSM_EV_ADMIN_OPEN);
+    request_stop_logged("window open"); /* the pin is already low */
+    ESP_LOGW(TAG, "admin window open: outputs muted");
+}
+
+static void admin_sync_closed(void)
+{
+    if (s_sm.state != APP_ADMIN || adminwin_idf_window_open()) {
+        return;
+    }
+    sm_event(APPSM_EV_ADMIN_CLOSED);
+    atomic_store(&s_prot_loaded, false);
+    atomic_store(&s_cfg_valid, false);
+    mute_tick(NULL);
+    if (!stop_engine_wait()) {
+        latch_fault(REASON_STOP_TIMEOUT);
+        return;
+    }
+    reclaim_retired();
+    ESP_LOGI(TAG, "admin window closed: boot steps 7-8 rerun");
+    boot_evaluate();
+}
+
+static void fault_check(void)
+{
+    if (dspengine_state(&s_engine) == DSPENGINE_FAULT) {
+        latch_fault(REASON_ENGINE_FAULT);
+    }
+}
+
+/* ---- transactions ---- */
+static bool lock_tx(TickType_t wait)
+{
+    return (s_tx != NULL) && (xSemaphoreTake(s_tx, wait) == pdTRUE);
+}
+
+static xo_err_t begin_tx(appsm_tx_t tx)
+{
+    admin_sync_open();
+    if (s_sm.state == APP_FAULT) {
+        return XO_E_FAULT;
+    }
+    if (tx != APPSM_TX_ADMIN_COMMIT && s_sm.state == APP_UNPROVISIONED) {
+        return XO_E_UNPROVISIONED;
+    }
+    if (tx != APPSM_TX_ADMIN_COMMIT && (s_sm.state == APP_ADMIN || adminwin_idf_mute_required())) {
+        return XO_E_BUSY;
+    }
+    const appsm_err_t rc = appsm_tx_begin(&s_sm, tx, now_ms());
+    publish_state();
+    if (rc == APPSM_OK) {
+        return XO_OK;
+    }
+    if (rc == APPSM_E_STATE) {
+        if (tx == APPSM_TX_ADMIN_COMMIT) {
+            return XO_E_PROTECT_LOCKED;
+        }
+        return (tx == APPSM_TX_COMMIT && !s_have_active) ? XO_E_NONE : XO_E_BUSY;
+    }
+    return (rc == APPSM_E_BUSY) ? XO_E_BUSY : XO_E_PARAM;
+}
+
+static void end_tx(appsm_tx_t tx, appsm_outcome_t out)
+{
+    if (appsm_tx_end(&s_sm, tx, out, now_ms()) != APPSM_OK) {
+        ESP_LOGW(TAG, "tx end refused in %s", appsm_state_str(s_sm.state));
+    }
+    publish_state();
+}
+
+static xo_err_t apply_locked(const char *json, size_t len)
+{
+    xo_err_t rc = begin_tx(APPSM_TX_APPLY);
+    if (rc != XO_OK) {
+        return rc;
+    }
+    reclaim_retired();
+    uint8_t idx = 0U;
+    rc = xocfg_validate(json, len, &s_prot, XOCFG_MODE_NETWORK, &s_cand);
+    if (rc == XO_OK) {
+        rc = ensure_protect();
+    }
+    if (rc == XO_OK) {
+        rc = xocfg_build(&s_arenas, &s_cand, &idx);
+    }
+    if (rc != XO_OK) {
+        end_tx(APPSM_TX_APPLY, APPSM_OUT_REJECTED);
+        return rc;
+    }
+    const bool prev_valid = atomic_load(&s_cfg_valid);
+    atomic_store(&s_cfg_valid, true);
+    rc = activate_chain(idx);
+    if (rc == XO_E_FAULT) {
+        end_tx(APPSM_TX_APPLY, APPSM_OUT_TIMEOUT);
+        latch_fault(REASON_ACTIVATE_TIMEOUT);
+        request_stop_logged("activation timeout");
+        return XO_E_FAULT;
+    }
+    if (rc != XO_OK) {
+        atomic_store(&s_cfg_valid, prev_valid);
+        mute_tick(NULL);
+        end_tx(APPSM_TX_APPLY, APPSM_OUT_REJECTED);
+        return rc;
+    }
+    doc_set_active(json, len);
+    xoaudit_nvs_log((uint8_t)XOAUDIT_EV_CFG_APPLY, REASON_NONE, s_active_crc);
+    end_tx(APPSM_TX_APPLY, APPSM_OUT_ACKED);
+    return XO_OK;
+}
+
+xo_err_t xoapp_apply(const char *json, size_t len)
+{
+    if (json == NULL || len == 0U || len > XOAPP_DOC_MAX) {
+        return XO_E_PARAM;
+    }
+    if (!lock_tx(0)) {
+        return XO_E_BUSY;
+    }
+    const xo_err_t rc = apply_locked(json, len);
+    (void)xSemaphoreGive(s_tx);
+    return rc;
+}
+
+static xo_err_t commit_locked(uint32_t *seq)
+{
+    xo_err_t rc = begin_tx(APPSM_TX_COMMIT);
+    if (rc != XO_OK) {
+        return rc;
+    }
+    cfgstore_info_t info;
+    const cfgstore_err_t cr = cfgstore_save(&s_cfg_io, (const uint8_t *)s_active, s_active_len, &info);
+    if (cr != CFGSTORE_OK) {
+        ESP_LOGE(TAG, "commit failed: %s", cfgstore_err_str(cr));
+        end_tx(APPSM_TX_COMMIT, APPSM_OUT_FAILED);
+        return XO_E_IO;
+    }
+    s_have_committed = true;
+    s_committed_seq = info.seq;
+    s_committed_len = s_active_len;
+    s_committed_crc = s_active_crc;
+    xoaudit_nvs_log((uint8_t)XOAUDIT_EV_CFG_COMMIT, REASON_NONE, info.crc32);
+    end_tx(APPSM_TX_COMMIT, APPSM_OUT_DONE);
+    if (seq != NULL) {
+        *seq = info.seq;
+    }
+    return XO_OK;
+}
+
+xo_err_t xoapp_commit(uint32_t *seq)
+{
+    if (!lock_tx(0)) {
+        return XO_E_BUSY;
+    }
+    const xo_err_t rc = commit_locked(seq);
+    (void)xSemaphoreGive(s_tx);
+    return rc;
+}
+
+static xo_err_t admin_commit_locked(const char *json, size_t len)
+{
+    xo_err_t rc = begin_tx(APPSM_TX_ADMIN_COMMIT);
+    if (rc != XO_OK) {
+        return rc;
+    }
+    reclaim_retired();
+    uint8_t idx = 0U;
+    rc = xocfg_validate(json, len, atomic_load(&s_prot_loaded) ? &s_prot : NULL, XOCFG_MODE_ADMIN,
+                        &s_cand);
+    if (rc == XO_OK) {
+        rc = xocfg_build(&s_arenas, &s_cand, &idx); /* proves the document builds */
+    }
+    if (rc != XO_OK) {
+        end_tx(APPSM_TX_ADMIN_COMMIT, APPSM_OUT_FAILED);
+        return rc;
+    }
+    (void)xocfg_discard(&s_arenas, idx);
+    if (!adminwin_idf_window_open()) {
+        end_tx(APPSM_TX_ADMIN_COMMIT, APPSM_OUT_FAILED);
+        return XO_E_PROTECT_LOCKED;
+    }
+    prot_store_info_t pinfo;
+    const prot_store_err_t pr = prot_store_save(&s_prot_io, &s_scratch, &s_cand.block, &pinfo);
+    if (pr != PROT_STORE_OK) {
+        ESP_LOGE(TAG, "protection record save failed: %s", prot_store_err_str(pr));
+        end_tx(APPSM_TX_ADMIN_COMMIT, APPSM_OUT_FAILED);
+        return (pr == PROT_STORE_E_INVALID) ? XO_E_PROTECT : XO_E_IO;
+    }
+    cfgstore_info_t cinfo;
+    const cfgstore_err_t cr = cfgstore_save(&s_cfg_io, (const uint8_t *)json, len, &cinfo);
+    if (cr != CFGSTORE_OK) {
+        ESP_LOGE(TAG, "admin config save failed: %s", cfgstore_err_str(cr));
+        end_tx(APPSM_TX_ADMIN_COMMIT, APPSM_OUT_FAILED);
+        return XO_E_IO;
+    }
+    doc_set_active(json, len);
+    s_have_committed = true;
+    s_committed_seq = cinfo.seq;
+    s_committed_len = len;
+    s_committed_crc = s_active_crc;
+    xoaudit_nvs_log((uint8_t)XOAUDIT_EV_PROT_COMMIT, REASON_NONE, pinfo.crc32);
+    if (adminwin_idf_report_commit() != ESP_OK) {
+        ESP_LOGW(TAG, "admin window did not accept the commit report; it closes on timeout");
+    }
+    end_tx(APPSM_TX_ADMIN_COMMIT, APPSM_OUT_DONE);
+    return XO_OK;
+}
+
+xo_err_t xoapp_admin_commit(const char *json, size_t len)
+{
+    if (json == NULL || len == 0U || len > XOAPP_DOC_MAX) {
+        return XO_E_PARAM;
+    }
+    if (!lock_tx(0)) {
+        return XO_E_BUSY;
+    }
+    const xo_err_t rc = admin_commit_locked(json, len);
+    (void)xSemaphoreGive(s_tx);
+    return rc;
+}
+
+size_t xoapp_active_config(char *out, size_t cap)
+{
+    if (out == NULL || cap == 0U || !lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {
+        return 0U;
+    }
+    size_t n = 0U;
+    if (s_have_active && s_active_len < cap) {
+        (void)memcpy(out, s_active, s_active_len);
+        out[s_active_len] = '\0';
+        n = s_active_len;
+    }
+    (void)xSemaphoreGive(s_tx);
+    return n;
+}
+
+/* ---- upload token (ADR 0023 D9) ---- */
+void xoapp_reload_token(void)
+{
+    uint8_t tok[XOSEC_TOKEN_BYTES] = {0};
+    bool have = false;
+    if (xosec_nvs_token_load(tok, &have) != ESP_OK) {
+        have = false;
+        (void)memset(tok, 0, sizeof tok);
+        ESP_LOGE(TAG, "token load failed, token routes answer E_AUTH");
+    }
+    if (s_tok_mx != NULL && xSemaphoreTake(s_tok_mx, portMAX_DELAY) == pdTRUE) {
+        (void)memcpy(s_token, tok, sizeof s_token);
+        s_have_token = have;
+        (void)xSemaphoreGive(s_tok_mx);
+    }
+    (void)memset(tok, 0, sizeof tok);
+}
+
+xo_err_t xoapp_check_token(const char *auth_header, size_t len)
+{
+    if (s_tok_mx == NULL || xSemaphoreTake(s_tok_mx, portMAX_DELAY) != pdTRUE) {
+        return XO_E_AUTH;
+    }
+    const int64_t t = esp_timer_get_time();
+    xo_err_t rc;
+    if (s_have_fail && (t - s_last_fail_us) < ((int64_t)TOKEN_LIMIT_MS * US_PER_MS)) {
+        rc = XO_E_BUSY;
+    } else if (xosec_check_bearer(s_token, s_have_token, auth_header, len) == XOSEC_OK) {
+        rc = XO_OK;
+    } else {
+        s_have_fail = true;
+        s_last_fail_us = t;
+        rc = XO_E_AUTH;
+    }
+    (void)xSemaphoreGive(s_tok_mx);
+    return rc;
+}
+
+/* ---- status inputs ---- */
+void xoapp_snapshot(xoapp_snap_t *s)
+{
+    if (s == NULL) {
+        return;
+    }
+    dsptask_stats_t st;
+    dsptask_get_stats(&st);
+    s->app = (appsm_state_t)atomic_load(&s_state_pub);
+    s->engine = dspengine_state(&s_engine);
+    s->mute_pin = atomic_load(&s_pin);
+    s->have_committed = atomic_load(&s_pub_committed);
+    s->committed_seq = atomic_load(&s_pub_seq);
+    s->dirty = atomic_load(&s_pub_dirty);
+    s->fault_count = dspengine_fault_count(&s_engine) + atomic_load(&s_app_faults);
+    s->underrun_blocks = st.underrun_blocks;
+    s->resync_count = st.resync_count;
+    s->tx_timeouts = st.tx_timeouts;
+    s->admin_open = adminwin_idf_window_open();
+}
+
+/* ---- boot (HLD 3.2) ---- */
+static esp_err_t nvs_boot_init(void)
+{
+    esp_err_t rc = nvs_flash_init();
+    if (rc == ESP_ERR_NVS_NO_FREE_PAGES || rc == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        ESP_LOGW(TAG, "NVS needs erase (%s)", esp_err_to_name(rc));
+        rc = nvs_flash_erase();
+        if (rc == ESP_OK) {
+            rc = nvs_flash_init();
+        }
+    }
+    return rc;
+}
+
+static esp_err_t dac_boot_init(void)
+{
+    const pcm5122_boot_cfg_t cfg = {
+        .sda_gpio = XOVER_PIN_I2C_SDA,
+        .scl_gpio = XOVER_PIN_I2C_SCL,
+        .i2c_hz = XOVER_I2C_FREQ_HZ,
+        .addr = {XOVER_DAC0_I2C_ADDR, XOVER_DAC1_I2C_ADDR, XOVER_DAC2_I2C_ADDR},
+        .tdm_offset_bck = {XOVER_DAC0_TDM_OFFSET_BCK, XOVER_DAC1_TDM_OFFSET_BCK},
+        .lane_bck = {LANE0_BCK, LANE0_BCK, LANE1_BCK},
+        .init_dac2 = false,
+    };
+    return pcm5122_boot_init(&cfg);
+}
+
+/* The DSP task counts blocks as soon as it runs; none within DSP_START_WAIT_MS means its
+ * tdmout_start or audiosrc_start failed (dsptask_idf.c deletes the task in that case). */
+static bool dsp_task_running(void)
+{
+    const int64_t t0 = esp_timer_get_time();
+    dsptask_stats_t st = {0};
+    while ((esp_timer_get_time() - t0) <= ((int64_t)DSP_START_WAIT_MS * US_PER_MS)) {
+        dsptask_get_stats(&st);
+        if (st.blocks > 0U) {
+            return true;
+        }
+        delay_ms(POLL_MS);
+    }
+    return false;
+}
+
+static bool audio_boot(void)
+{
+    if (tdmout_init() != ESP_OK || audiosrc_init() != ESP_OK) {
+        latch_fault(REASON_AUDIO_INIT);
+        ESP_LOGE(TAG, "step 4: tdmout/audiosrc init failed");
+        return false;
+    }
+    if (dsptask_start(&s_engine) != ESP_OK || !dsp_task_running()) {
+        latch_fault(REASON_DSP_START);
+        ESP_LOGE(TAG, "step 4: DSP task did not start");
+        return false;
+    }
+    ESP_LOGI(TAG, "step 4: tdmout, audiosrc and the DSP task are running (engine MUTED)");
+    return true;
+}
+
+static void boot(void)
+{
+    s_tx = xSemaphoreCreateMutex();
+    s_tok_mx = xSemaphoreCreateMutex();
+    appsm_init(&s_sm);
+    dspengine_init(&s_engine);
+    xocfg_arenas_init(&s_arenas);
+    if (s_tx == NULL || s_tok_mx == NULL) {
+        latch_fault(REASON_INIT);
+        return;
+    }
+    const esp_timer_create_args_t targs = { .callback = mute_tick, .name = "xo_mute" };
+    esp_timer_handle_t timer = NULL;
+    if (esp_timer_create(&targs, &timer) != ESP_OK ||
+        esp_timer_start_periodic(timer, MUTE_TICK_US) != ESP_OK) {
+        latch_fault(REASON_MUTE_GPIO);
+        return;
+    }
+
+    const esp_err_t nvs = nvs_boot_init();
+    if (nvs != ESP_OK) {
+        ESP_LOGE(TAG, "step 2: NVS unavailable: %s", esp_err_to_name(nvs));
+        latch_fault(REASON_NVS);
+        return;
+    }
+    ESP_LOGI(TAG, "step 2: NVS ready");
+    if (xoaudit_nvs_open(&s_audit) != ESP_OK) {
+        ESP_LOGW(TAG, "audit log unavailable");
+    }
+    xoaudit_nvs_log((uint8_t)XOAUDIT_EV_BOOT, REASON_NONE, 0U);
+    xoapp_reload_token();
+    ESP_LOGI(TAG, "step 3: token %s", s_have_token ? "present" : "absent (token routes answer E_AUTH)");
+    if (xonet_start() != ESP_OK) {
+        ESP_LOGE(TAG, "step 3: Wi-Fi unavailable");
+    }
+    if (prot_store_nvs_io(&s_prot_io) != ESP_OK || cfgstore_part_io(&s_cfg_io) != ESP_OK) {
+        ESP_LOGE(TAG, "storage backends unavailable");
+        latch_fault(REASON_INIT);
+        return;
+    }
+    /* Order verified by the TONE bring-up: clocks and silence first, then the DACs (Q21). */
+    const bool audio_ok = audio_boot();
+    if (audio_ok) {
+        const esp_err_t dac = dac_boot_init();
+        if (dac == ESP_OK) {
+            s_dac_ok = true;
+            ESP_LOGI(TAG, "step 5: DAC0 and DAC1 initialised (DAC2 init skipped, docs/questions.md Q14)");
+        } else {
+            ESP_LOGE(TAG, "step 5: DAC init failed: %s", esp_err_to_name(dac));
+            latch_fault(REASON_DAC_INIT);
+        }
+    }
+    /* Started before step 8 so that the unmute edge can rise (adminwin_idf_mute_required is true
+     * until its first poll); the window can still only be armed by the physical action (ADR 0025). */
+    if (adminwin_idf_start() != ESP_OK) {
+        ESP_LOGE(TAG, "step 6: admin window unavailable, outputs stay muted");
+        latch_fault(REASON_INIT);
+        return;
+    }
+    ESP_LOGI(TAG, "step 6: admin window glue started");
+    if (s_dac_ok) {
+        boot_evaluate();
+    }
+}
+
+static void app_task(void *arg)
+{
+    (void)arg;
+    boot();
+    for (;;) {
+        delay_ms(LOOP_MS);
+        if (!lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {
+            continue;
+        }
+        fault_check();
+        reclaim_retired();
+        admin_sync_open();
+        admin_sync_closed();
+        retry_activation();
+        (void)xSemaphoreGive(s_tx);
+    }
+}
+
+void xoapp_run(void)
+{
+    if (xTaskCreatePinnedToCore(app_task, "xo_app", APP_TASK_STACK, NULL, APP_TASK_PRIO, NULL,
+                                APP_TASK_CORE) != pdPASS) {
+        ESP_LOGE(TAG, "app task create failed, outputs stay muted");
+    }
+    for (;;) {
+        vTaskDelay(portMAX_DELAY);
+    }
+}
