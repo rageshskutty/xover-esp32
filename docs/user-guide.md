@@ -179,6 +179,119 @@ back in (at least 5 ms down, 20 ms up); it never unmutes anything that the
 protection and configuration rules keep muted. An unknown or unavailable source
 name is refused with `E_RANGE` and nothing changes.
 
+### 6.2 Listening check: AUX stereo on all three DACs
+
+Goal: hear (or scope) the AUX line input on all six DAC outputs, left on slots 0, 2, 4 and right on
+slots 1, 3, 5. The rules from section 2 apply throughout this section.
+
+**S3 rule.** Until a human records HW-VERIFIED protection limits in `docs/bringup-log.md`, play
+nothing above -30 dBFS. Keep speakers and amplifiers disconnected. Listen only through a line-level
+input of at least 1 kOhm (for example a PC sound-card line-in) or measure on a scope. Never plug
+headphones into the Adafruit PCM5122 breakout jack: it cannot drive them
+(`docs/hardware/adafruit-pcm5122-breakout.md`).
+
+**Known limit (Q14).** Both paths below initialise DAC0 and DAC1 only. DAC2 (slots 4 and 5) gets
+no register setup until the I2S format code in `docs/questions.md` Q14 is recorded, so it may stay
+silent or play wrongly. Record what you see.
+
+Both paths use the ESP-IDF 5.5.6 PowerShell. Flash through the board's UART connector ("COM"). Use
+the COM port that connector creates; it was COM4 on the bench laptop.
+
+#### Quick path: PASSTHRU bring-up build (no protection block needed)
+
+PASSTHRU plays AUX L on slots 0/2/4 and R on 1/3/5. Its fixed gain keeps a full-scale input at or
+below `CONFIG_XOVER_BRINGUP_MAX_DBFS`, which is never above -30 dBFS. It has no DSP and no protection
+stage. Without `CONFIG_XOVER_BRINGUP_PASSTHRU_UNMUTE=y`, the DAC mute pin stays low and you hear
+nothing. Do a first run without it and check the log line. Then rebuild with it to listen.
+
+1. Build. Leave out the second line in `mode.defaults` for the muted first run.
+
+   ```powershell
+   cd firmware
+   New-Item -ItemType Directory -Force build\passthru | Out-Null
+   Set-Content -Path build\passthru\mode.defaults -Value "CONFIG_XOVER_BRINGUP_MODE_PASSTHRU=y`nCONFIG_XOVER_BRINGUP_PASSTHRU_UNMUTE=y"
+   idf.py -B build\passthru -DIDF_TARGET=esp32s3 "-DSDKCONFIG=$PWD\build\passthru\sdkconfig" "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;build\passthru\mode.defaults" build
+   ```
+
+   If you change `mode.defaults`, delete `build\passthru\sdkconfig` before you build again.
+2. Flash and watch the log:
+
+   ```powershell
+   idf.py -B build\passthru -p COM4 flash monitor
+   ```
+
+3. Every 10 s the log prints `PASSTHRU frames=... underruns=... dropped=... in_peak_dbfs=...
+   write_err=... muted=...`. Check that `in_peak_dbfs` follows your AUX source, that `underruns`
+   and `write_err` stay at 0, and that `muted=0` appears only in the unmute build.
+4. To return to the product app, flash the normal build (step 1 of the full path).
+
+#### Full path: product app with the stereo configuration
+
+The configuration `configs/examples/stereo_all_dacs.json` has inputs L and R and six outputs: slots
+0/2/4 = L and 1/3/5 = R. It is full range, with no crossover filters and no EQ. Every output gain is
+-30 dB, so a full-scale input stays at -30 dBFS. Do not raise these gains while the S3 rule applies.
+The file has no protection block. The product app keeps the outputs muted until a protection block
+is committed (section 2), and those values are the maintainer's to supply (step 3).
+
+1. Build and flash the product firmware. If you built a bring-up mode in the default folder
+   before, delete `firmware\sdkconfig` first, so the mode returns to NONE (the product app).
+
+   ```powershell
+   cd firmware
+   idf.py set-target esp32s3
+   idf.py build
+   idf.py -p COM4 flash monitor
+   ```
+
+2. If you have not done so yet, do the first boot steps in section 4. You need an upload token from
+   `token gen`.
+3. Fill in the protection block. Copy `configs/examples/stereo_all_dacs.json` to a working file
+   outside the repository (do not commit it). Add the `protection` block below, with one record per
+   output, using values from your driver, amplifier and supply data. Every `<FILL>` must become a
+   number from that data. The agent does not supply these values (AGENTS S1, S4).
+
+   | field (per output) | meaning | your value |
+   |---|---|---|
+   | `weighting.filters` | up to 4 filters weighting the detector (may be `[]`); group delay at 20 Hz at most 10 ms | `<FILL>` |
+   | `peak_threshold_dbfs` | peak limiter threshold, -120 to 0 | `<FILL>` |
+   | `hold_ms` | peak hold, 0 to 100 | `<FILL>` |
+   | `release_ms` | release, 20 to 5000 | `<FILL>` |
+   | `ceiling_dbfs` | hard ceiling, -120 to 0 | `<FILL>` |
+   | `thermal` | 1 or 2 stages of `rms_threshold_dbfs` (-120 to 0) and `rms_tau_ms` (100 to 60000, increasing) | `<FILL>` |
+   | `peak_gain_cap_db` (optional) | largest allowed static chain gain, at most 18; must not be below this chain's -30 dB peak | `<FILL>` or omit |
+
+   ```json
+   "protection": {
+     "outputs": [
+       {"id": "dac0_l", "weighting": {"filters": []}, "peak_threshold_dbfs": "<FILL>",
+        "hold_ms": "<FILL>", "release_ms": "<FILL>", "ceiling_dbfs": "<FILL>",
+        "thermal": [{"rms_threshold_dbfs": "<FILL>", "rms_tau_ms": "<FILL>"}]}
+     ]
+   }
+   ```
+
+   Repeat the record for `dac0_r`, `dac1_l`, `dac1_r`, `dac2_l` and `dac2_r`. The records must cover
+   exactly these six ids. Check the file before uploading; it must print no errors:
+
+   ```powershell
+   python -c "import json,sys; sys.path.insert(0,'tools'); import check; c=json.load(open(sys.argv[1])); print(check.schema_errors(c, json.load(open('configs/schema.json'))) or check.semantic_errors(c) or 'OK')" C:\path\to\your-stereo.json
+   ```
+
+4. Open the admin window. Hold the BOOT (admin) button for 5 s after boot has finished, or type
+   `admin arm` on the USB console. Join the hidden open network `xover-admin-XXXX` and open
+   `http://192.168.4.1:8080/` (section 5).
+5. Tick the acknowledgement, paste the upload token, choose your filled-in file and press "Upload
+   configuration". On success the page shows "Saved. The admin window is now closed". This upload
+   is also the commit: the protection block and the configuration are stored in flash together.
+6. The device runs its boot-like path. With DAC init OK, a committed protection block and a valid
+   configuration, it ramps the outputs up. The source is `aux` (section 6.1). Play your AUX source
+   and listen on the line input or scope.
+7. Later changes outside a window, such as the gains (still -30 dB while S3 applies), use the
+   station page (section 6): paste the token, "Validate and apply", then "Commit to flash". The
+   upload must carry the same protection block, otherwise you get `E_PROTECT_LOCKED`.
+
+Record what you heard or measured in `docs/bringup-log.md`. Only a human writes HW-VERIFIED.
+
 ## 7. Errors and faults
 
 Errors come back as `{"err":"E_..."}` with an HTTP status (full table in
