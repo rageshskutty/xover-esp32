@@ -43,6 +43,7 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
 - **Rules:** S4, X2, X3, X5, C5, C7, V1, V2.
 
 ## V2-07 USER-EQ: user volume and seven-band EQ
+- **Deferred (maintainer, 2026-12-03):** not started. It waits until the listener EQ draft in docs/requirements.md is agreed (EQ button opening its own page, bands named in words, small range). The card is revised to match before it opens.
 - **Sonnet, depends on V2-06. Branch `task/V2-07-user-eq`. Est. 250 LOC.**
 - **Read only:** ADR 0028 decision 5; `dspchain` (pre stage, `dspchain_design_filter`); `dspengine` (swap and ramps); ADR 0026 (prime).
 - **Create / change:**

@@ -76,6 +76,53 @@
   ramps and mute.
 - No network/API path may modify protected data.
 
+## Listener EQ (draft, not implemented)
+
+Status: draft from the maintainer, 2026-12-03. Not built yet; V2-07 waits until this is
+agreed. The listener EQ is a small taste control for anyone on the user page. It is not
+speaker tuning: the crossover, room correction and protection stay with the admin.
+
+### What the listener sees
+
+- The main user page shows the source and the volume, plus one **EQ** button.
+- Tapping **EQ** opens a separate EQ page, the way a phone app opens a settings screen. That page
+  has a **Back** button to the main page and a **Flat** button that sets every band to its
+  middle position.
+- The EQ page lists seven bands by name, from the deepest sound to the highest, with one line
+  saying what each does. The page shows no frequencies or dB numbers.
+
+| Band | What you hear | Typical use |
+|---|---|---|
+| Rumble | The deepest low end: floor rumble, thumps, wind and microphone pops. | Turn down to clean up noise you feel more than hear. |
+| Body | The warmth and fullness of voices and instruments. | Careful: a little more feels fuller; too much sounds muddy. |
+| Boxiness | A hollow, cardboard-box sound. | Turn down to remove the boxy sound. |
+| Mids | The middle of most instruments and voices, where clarity lives. | Careful: too much sounds honky or nasal. |
+| Presence | How close and forward voices sound. | Turn up to bring vocals forward. |
+| Sibilance | The hiss in "s", "t" and "ch" sounds. | Turn down when these sound harsh or spitty. |
+| Air | Sparkle and openness at the very top. | Turn up for brightness and sheen. |
+
+### How far a band can move
+
+- Each band moves in a few small steps from its middle (flat) position, labelled in words, for
+  example "less", "a little less", "flat", "a little more", "more". It is not a free slider with
+  a large range.
+- The range is deliberately small: only as far as still sounds good. No setting of any band, or
+  of all bands together, may make an ordinary source (music, speech, film) unpleasant: no
+  boominess, muddiness, harshness or audible distortion.
+- Turning a band down may go a little further than turning it up, because a cut rarely sounds
+  bad and a boost easily does.
+- Turning bands up never makes the system louder overall: the device lowers the volume to make
+  room, so a boost cannot cause clipping or push the speakers harder (protection rules above).
+- Changes are smooth, with no clicks or jumps in level.
+- The setting is kept across a power cycle.
+
+### Technical note (for the implementer, not shown on the page)
+
+- The band shapes in ADR 0028 decision 5 stay. Its range of -12 dB to +6 dB is too wide for
+  this requirement. The proposed limits are a cut of at most 6 dB and a boost of at most 3 dB
+  per band (the same +3 dB boost limit as room correction), in steps of about 1.5 dB. Listening
+  tests decide the final figures, and the ADR is amended before V2-07 starts.
+
 ## Human-owned decisions
 
 - Exact ESP32-S3 module, flash size, PSRAM availability, and memory budget.
