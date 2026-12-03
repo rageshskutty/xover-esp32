@@ -9,7 +9,8 @@ One coordinating session (Opus) runs the V1 cards from `task_state.json` until d
 4. When an agent reports `DONE`:
    - `git fetch origin <branch>`; read the diff stat and check it touches only the card's files plus the shared files.
    - CI on the branch head: `curl -s https://api.github.com/repos/rageshskutty/xover-esp32/commits/<sha>/check-runs`; every run must be `completed` / `success` (wait for `in_progress`). Target-only cards need the `target-build` runs green.
-   - Merge locally: `git merge --no-ff <branch>`; resolve conflicts in the shared files by keeping both sides. Run `python tools/check.py` and the host build plus CTest (`host/build-gcc`). Set the card `merged` in `task_state.json`, flip newly unblocked cards to `open`, commit, `git push origin main`.
+   - Before merging, add one commit to the card branch: set the card `merged` in `task_state.json` and flip newly unblocked cards to `open` (merge `origin/main` into the branch first if it is behind; resolve shared files by keeping both sides). Run `python tools/check.py` and the host build plus CTest (`host/build-gcc`).
+   - `main` accepts changes only through a PR with the `guardrails` check: `gh pr create --base main --head <branch>`, wait for `gh pr checks <n> --watch`, then `gh pr merge <n> --merge --delete-branch`. If `gh` is not logged in, run it with `GH_TOKEN` from `git credential fill` (approved by the maintainer 2026-12-03).
 5. When an agent reports `STOPPED`, or CI fails after one fix round by a new agent on the same branch: put the question in `docs/questions.md`, set the card `blocked` with the reason in its title, and continue with the other cards.
 6. Repeat until no card is `open` and no agent is running.
 
