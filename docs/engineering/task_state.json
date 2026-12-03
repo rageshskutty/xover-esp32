@@ -560,7 +560,9 @@
       "title": "ADMIN-UI admin.html",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_admin_html"
+      ],
       "model": "haiku"
     },
     {

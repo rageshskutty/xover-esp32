@@ -1,2 +1,98 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>xover admin</title><body><main><h1>xover admin window</h1><p>Admin window open. Outputs are muted. Changing protection can damage speakers and amplifiers.</p><p>Upload page placeholder: send the configuration with PUT /admin/config (Authorization: Bearer token, Content-Type: application/json). The window closes after one successful commit.</p></main></body></html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xover admin</title>
+<style>
+body{font-family:sans-serif;margin:0;padding:1em;max-width:40em}
+h1{font-size:1.3em}
+.warn{border:2px solid #b00;background:#fee;padding:.8em;margin:1em 0}
+label{display:block;margin:.6em 0}
+input[type=password],input[type=file]{width:100%;box-sizing:border-box;margin-top:.3em}
+button{margin-top:1em;padding:.5em 1em}
+#res{margin-top:1em;font-weight:bold}
+.bad{color:#b00}
+.ok{color:#060}
+</style>
+<body>
+<main>
+<h1>xover admin window</h1>
+<div class="warn">
+<p><strong>Warning.</strong> Changing protection can damage speakers and amplifiers. Test with speakers and amplifiers disconnected, as the bring-up rules require.</p>
+<p>The window closes after one successful commit. Outputs stay muted while it is open.</p>
+</div>
+<label><input type="checkbox" id="ack"> I understand that changing protection can damage speakers and amplifiers</label>
+<label>Upload token (64 hex characters)
+<input type="password" id="tok" autocomplete="off" disabled></label>
+<label>Configuration file (JSON)
+<input type="file" id="file" accept="application/json,.json" disabled></label>
+<button id="send" type="button" disabled>Upload configuration</button>
+<p id="res" role="status"></p>
+</main>
+<script>
+(function () {
+  var ack = document.getElementById("ack");
+  var tok = document.getElementById("tok");
+  var file = document.getElementById("file");
+  var send = document.getElementById("send");
+  var res = document.getElementById("res");
+
+  function show(text, cls) {
+    res.className = cls;
+    res.textContent = text;
+  }
+
+  function refresh() {
+    var on = ack.checked;
+    tok.disabled = !on;
+    file.disabled = !on;
+    send.disabled = !on;
+  }
+
+  ack.addEventListener("change", refresh);
+
+  send.addEventListener("click", function () {
+    var f = file.files && file.files[0];
+    var token = tok.value.trim();
+    if (!f) {
+      show("Choose a JSON file first.", "bad");
+      return;
+    }
+    if (!/^[0-9a-fA-F]{64}$/.test(token)) {
+      show("The token must be 64 hex characters.", "bad");
+      return;
+    }
+    send.disabled = true;
+    show("Uploading...", "");
+    f.text().then(function (body) {
+      return fetch("/admin/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: body
+      });
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        tok.value = "";
+        if (r.ok && j.ok === true) {
+          show("Saved. The admin window is now closed.", "ok");
+          file.value = "";
+          ack.checked = false;
+          refresh();
+        } else {
+          var code = (typeof j.err === "string") ? j.err : "E_UNKNOWN";
+          show("Rejected (" + r.status + "): " + code, "bad");
+          send.disabled = false;
+        }
+      });
+    }).catch(function () {
+      tok.value = "";
+      show("Network error: the result is unknown. Reload the page and check the device before retrying.", "bad");
+      send.disabled = false;
+    });
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
