@@ -396,9 +396,11 @@
     {
       "id": "V1-06",
       "title": "FEED block feeder (RT) and public tdm_pack.h",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_dspfeed"
+      ],
       "model": "sonnet"
     },
     {
@@ -477,8 +479,8 @@
     },
     {
       "id": "V1-17",
-      "title": "DSP-TASK core-1 audio task (T41) (waits for V1-06)",
-      "state": "blocked",
+      "title": "DSP-TASK core-1 audio task (T41)",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
