@@ -55,9 +55,9 @@ Facts this depends on:
    - User routes need **no upload token**. Joining the WPA2 network (or being on the home network)
      is the access control. The upload token stays required for `PUT /api/config` and commit.
    - Routes, identical on the station server and the user AP server:
-     - `GET /api/user`: `{"src":"aux","list":["aux"],"vol_db":-20,"eq":{"bass_db":0,"treble_db":0}}`;
+     - `GET /api/user`: `{"src":"aux","list":["aux"],"vol_db":-20,"eq":{"rumble":0,"body":0,"boxiness":0,"mids":0,"presence":0,"sibilance":0,"air":0}}`;
      - `PUT /api/user`: any subset of `src`, `vol_db`, `eq`;
-     - `index.html` gains a user panel (source, volume, bass, treble).
+     - `index.html` gains a user panel (source, volume and the seven named EQ bands).
    - The admin routes (`/admin`, port 8080) are never on the user AP or the station server (S4).
    - The user AP serves only the user panel and `GET /api/status`. Config upload and commit stay
      on the station server with the token.
@@ -72,10 +72,27 @@ Facts this depends on:
      runs after it (S5).
    - Volume: -60 to 0 dB in 1 dB steps. 0 dB is the admin's configured level; the user can only
      turn down from there.
-   - Bass: low shelf at 100 Hz; treble: high shelf at 8 kHz. Each is -12 to +6 dB in 1 dB steps.
-     A boost is pre-compensated by lowering the volume by the same amount, so the user layer never
-     adds net gain above 0 dB (S5: the protection weighting stays conservative for any in-spec
-     edit).
+   - Seven named bands (amendment 2026-12-03, from the maintainer's band chart). Each band is
+     -12 to +6 dB in 1 dB steps, default 0. Centre frequencies are the geometric centre of the
+     band; peak Q is centre / bandwidth:
+
+     | Key | Band | Filter | Typical use |
+     |---|---|---|---|
+     | `rumble` | 20-80 Hz | low shelf at 80 Hz | cut low-end noise and plosives |
+     | `body` | 80-200 Hz | peak 126 Hz, Q 1.05 | fullness; too much sounds muddy |
+     | `boxiness` | 200-500 Hz | peak 316 Hz, Q 1.05 | cut a "cardboard" sound |
+     | `mids` | 500 Hz-1 kHz | peak 707 Hz, Q 1.41 | clarity; too much sounds honky |
+     | `presence` | 1-4 kHz | peak 2 kHz, Q 0.67 | bring vocals forward |
+     | `sibilance` | 4-7 kHz | peak 5.3 kHz, Q 1.76 | cut harsh "s", "t", "ch" |
+     | `air` | 8-16 kHz | high shelf at 8 kHz | brightness and sheen |
+
+     The "typical use" column is guidance shown on the page only; every band can cut or boost.
+   - No net boost: after designing the seven bands, core 0 computes the combined magnitude on a
+     log grid from 20 Hz to Nyquist and lowers the volume by the peak (when it is above 0 dB), so
+     the user layer never adds net gain above 0 dB, including where neighbouring boosts overlap
+     (S5: the protection weighting stays conservative for any in-spec edit).
+   - Cost: seven biquads per input channel (14 in total) in the `pre` stage; the WCET budget in
+     design.md section 8 is updated by V2-07 (R5).
    - The new coefficients are designed on core 0 (R4) and swapped atomically (R2), with a gain
      ramp of at least 5 ms down and 20 ms up for volume steps above 1 dB (S7).
    - Stored in NVS (`xover_app`/`user`) and restored at boot.

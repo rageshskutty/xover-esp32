@@ -42,16 +42,19 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
 - **Evidence (human, board):** internal heap with AP+STA and a client connected.
 - **Rules:** S4, X2, X3, X5, C5, C7, V1, V2.
 
-## V2-07 USER-EQ: user volume, bass and treble
-- **Sonnet, depends on V2-06. Branch `task/V2-07-user-eq`. Est. 200 LOC.**
+## V2-07 USER-EQ: user volume and seven-band EQ
+- **Sonnet, depends on V2-06. Branch `task/V2-07-user-eq`. Est. 250 LOC.**
 - **Read only:** ADR 0028 decision 5; `dspchain` (pre stage, `dspchain_design_filter`); `dspengine` (swap and ramps); ADR 0026 (prime).
 - **Create / change:**
-  - the user layer: volume, bass shelf at 100 Hz, treble shelf at 8 kHz;
-  - boost compensation so the net gain is never above 0 dB;
+  - the user layer: volume and the seven bands of ADR 0028 decision 5 (`rumble`, `body`, `boxiness`, `mids`, `presence`, `sibilance`, `air`);
+  - boost compensation from the combined response peak, so the net gain is never above 0 dB;
+  - the band sliders in the user panel, with the band name, range and typical use;
+  - the WCET budget for 14 biquads in design.md section 8;
   - design on core 0, atomic swap, ramps;
   - NVS `xover_app`/`user`.
 - **Tests (host, golden against scipy, C2):**
-  - shelf responses at the bounds;
+  - each band's response at its bounds (shelves and peaks);
+  - overlapping boosts (for example `body` and `boxiness` both at +6 dB) still give a combined peak <= 0 dB;
   - the combined user layer peak gain is <= 0 dB at every grid point for every allowed setting;
   - a volume step ramps for >= 5 ms down and >= 20 ms up;
   - protection still runs after the user layer, and a violating chain is still rejected (S6).
