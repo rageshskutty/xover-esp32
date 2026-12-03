@@ -303,3 +303,7 @@ bounded request size/depth, and no firmware outbound traffic beyond the
 approved API. Unknown JSON keys are rejected. Protected data is never
 writable through the network. Flash writes occur only on explicit user
 commit and must obey a human-approved endurance budget.
+
+The only radio besides the station and the admin AP is BLE in the separate provisioning boot mode
+(ADR 0027, docs/api.md "BLE provisioning"): it never runs with audio, outputs stay muted, and it can
+write only the station SSID and password.

@@ -33,6 +33,7 @@
 #include "tdmout.h"
 #include "xoapp_priv.h"
 #include "xoaudit_nvs.h"
+#include "xoprov.h"
 #include "xocfg_build.h"
 #include "xocfg_resp.h"
 #include "xomute.h"
@@ -875,6 +876,12 @@ static void app_task(void *arg)
 
 void xoapp_run(void)
 {
+    /* Boot step 1 (ADR 0027): a one-shot flag set by the physical gesture or the console starts the
+     * provisioning mode instead of the normal path. The mute pin is already low (app_main); nothing
+     * in that mode drives it high (S2). The flag is cleared before the mode starts. */
+    if (nvs_boot_init() == ESP_OK && xoprov_boot_take()) {
+        xoprov_run();
+    }
     if (xTaskCreatePinnedToCore(app_task, "xo_app", APP_TASK_STACK, NULL, APP_TASK_PRIO, NULL,
                                 APP_TASK_CORE) != pdPASS) {
         ESP_LOGE(TAG, "app task create failed, outputs stay muted");

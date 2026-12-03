@@ -143,6 +143,20 @@ static xocons_err_t parse_admin(const words_t *w, xocons_req_t *out)
     return XOCONS_E_UNKNOWN;
 }
 
+static xocons_err_t parse_prov(const words_t *w, xocons_req_t *out)
+{
+    if (w->n < 2U) {
+        return XOCONS_E_ARGS;
+    }
+    if (word_eq(w, 1U, "start")) {
+        return fixed(w, 2U, XOCONS_CMD_PROV_START, out);
+    }
+    if (word_eq(w, 1U, "pop")) {
+        return fixed(w, 2U, XOCONS_CMD_PROV_POP, out);
+    }
+    return XOCONS_E_UNKNOWN;
+}
+
 static xocons_err_t dispatch(const words_t *w, xocons_req_t *out)
 {
     if (w->n == 0U) {
@@ -165,6 +179,9 @@ static xocons_err_t dispatch(const words_t *w, xocons_req_t *out)
     }
     if (word_eq(w, 0U, "admin")) {
         return parse_admin(w, out);
+    }
+    if (word_eq(w, 0U, "prov")) {
+        return parse_prov(w, out);
     }
     return XOCONS_E_UNKNOWN;
 }
@@ -213,5 +230,7 @@ const char *xocons_help_text(void)
            "token gen\n"
            "token clear\n"
            "admin arm\n"
+           "prov start\n"
+           "prov pop\n"
            "reboot\n";
 }

@@ -485,6 +485,19 @@ target_include_directories(xocons_parse PUBLIC
 add_executable(test_xocons_parse tests/test_xocons_parse.c)
 target_link_libraries(test_xocons_parse PRIVATE xocons_parse)
 add_test(NAME test_xocons_parse COMMAND test_xocons_parse)
+# V2-02 BLE-PROV: provisioning boot mode logic (ADR 0027), pure C.
+add_library(xoprov_logic STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoprov/xoprov_logic.c
+)
+target_include_directories(xoprov_logic PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoprov/include
+)
+add_executable(test_xoprov tests/test_xoprov.c)
+target_link_libraries(test_xoprov PRIVATE xoprov_logic)
+target_compile_definitions(test_xoprov PRIVATE
+    XOPROV_IDF_SRC="${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoprov/xoprov_idf.c"
+    XOCONS_IDF_SRC="${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocons/xocons_idf.c")
+add_test(NAME test_xoprov COMMAND test_xoprov)
 # APP-SM (ADR 0023 D6): application state machine and transaction gate.
 add_library(xoapp_pure STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/appsm.c

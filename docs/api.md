@@ -454,6 +454,33 @@ Shared buffer: the main and admin servers share one 32 KB document buffer under
 a lock. Every main-server route except `GET /` and `POST /api/config/commit`
 takes that lock, and a request that finds it held gets `E_BUSY` 409.
 
+### BLE provisioning (ADR 0027, V2-02)
+
+A separate boot mode, not a network API. It is entered only by the physical gesture
+(`prov_gesture_take_event`, V2-01) or the USB console command `prov start`; both set a one-shot flag
+(NVS namespace `xover_sec`, key `prov_boot`) and reboot. Nothing over HTTP, JSON or BLE can set it.
+Boot step 1 (`xoapp_run`) reads and clears the flag first (`xoprov_boot_take`); a flag that cannot be
+cleared is ignored. In the mode the mute pin stays low (S2), and no audio pipeline, DSP engine or HTTP
+server runs.
+
+- Transport: BLE peripheral (NimBLE), name `xover-prov-XXXX` (last two bytes of the BT MAC, upper-case
+  hex). ESP-IDF `wifi_provisioning` with `protocomm`, default service UUIDs, so the ESP BLE Provisioning
+  app (Android, iOS) and `esp-prov` work. Radio interface: BLE, only in this mode, up to 180 s (X5).
+- Security: protocomm security 2 (SRP6a, AES-GCM), user name `wifiprov`. Security 0 and 1 are not
+  offered. The proof of possession is 10 characters from `0123456789ABCDEFGHJKMNPQRSTVWXYZ`
+  (`xoprov_pop_valid`), generated once from `esp_fill_random` and stored in NVS `xover_sec`, key
+  `prov_pop`. It is shown only by the console command `prov pop` (`OK <pop>`), never logged (X2).
+- Writes: only the station SSID (1 to 32 bytes) and password (empty or 8 to 64 bytes) through
+  `xosec_nvs_wifi_set`, and only after the device joined the network (`WIFI_PROV_CRED_SUCCESS`).
+  It cannot read or change the protection block, the upload token or any configuration. Wi-Fi
+  credentials are kept in RAM by the Wi-Fi driver, not in its own NVS area.
+- End: 180 s timeout, any error or a success all reboot into normal mode; a timeout or error leaves the
+  old credentials unchanged. LED: steady while advertising, 1 Hz while a phone is connected.
+- Public pure API `xoprov_logic.h`: `xoprov_boot_decide`, `xoprov_timed_out`, `xoprov_pop_from_random`,
+  `xoprov_pop_valid`, `xoprov_pop_resolve`, `xoprov_name`, `xoprov_creds_valid`. Glue `xoprov.h`:
+  `xoprov_boot_take`, `xoprov_request`, `xoprov_pop_get`, `xoprov_run`. Console parser gains
+  `XOCONS_CMD_PROV_START` and `XOCONS_CMD_PROV_POP`.
+
 ## 5. Persistent storage
 
 - The committed protection block is a versioned two-slot NVS record

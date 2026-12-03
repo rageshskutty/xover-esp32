@@ -647,7 +647,9 @@
       "title": "BLE-PROV provisioning boot mode",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xoprov"
+      ],
       "model": "sonnet"
     },
     {

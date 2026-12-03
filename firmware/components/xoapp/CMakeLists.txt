@@ -4,6 +4,6 @@ idf_component_register(
     SRCS "appsm.c" "xomute.c" "xoapp_idf.c" "xoapp_status.c"
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "../../main"
-    REQUIRES dspchain xocfg dspfeed protstore adminwin xosec xoaudit pcm5122 xonet
+    REQUIRES dspchain xocfg dspfeed protstore adminwin xosec xoprov xoaudit pcm5122 xonet
     PRIV_REQUIRES driver esp_timer esp_app_format freertos log nvs_flash audiosrc tdmout xoweb
 )

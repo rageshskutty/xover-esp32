@@ -116,6 +116,17 @@ int main(void)
     CHECK(expect_err("Admin arm", strlen("Admin arm"), XOCONS_E_UNKNOWN));
     CHECK(expect_err("format", strlen("format"), XOCONS_E_UNKNOWN));
 
+    CHECK(parse_ok("prov start", strlen("prov start"), &r));
+    CHECK(r.cmd == XOCONS_CMD_PROV_START);
+    CHECK(parse_ok("prov pop", strlen("prov pop"), &r));
+    CHECK(r.cmd == XOCONS_CMD_PROV_POP);
+    CHECK(expect_err("prov", strlen("prov"), XOCONS_E_ARGS));
+    CHECK(expect_err("prov start now", strlen("prov start now"), XOCONS_E_ARGS));
+    CHECK(expect_err("prov pop x", strlen("prov pop x"), XOCONS_E_ARGS));
+    CHECK(expect_err("prov foo", strlen("prov foo"), XOCONS_E_UNKNOWN));
+    CHECK(strstr(xocons_help_text(), "prov start") != NULL);
+    CHECK(strstr(xocons_help_text(), "prov pop") != NULL);
+
     CHECK(parse_ok("reboot", strlen("reboot"), &r));
     CHECK(r.cmd == XOCONS_CMD_REBOOT);
     CHECK(expect_err("help x", strlen("help x"), XOCONS_E_ARGS));
