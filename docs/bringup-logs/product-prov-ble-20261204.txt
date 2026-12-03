@@ -1,0 +1,304 @@
+prov start
+OK rebooting into provisioning mode
+I (49461) wifi:flush txq
+I (49461) wifi:stop sw txq
+I (49461) wifi:lmac stop hw txq
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x8 (SPI_FAST_FLASH_BOOT)
+Saved PC:0x40380e95
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (24) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (24) boot: compile time Dec  3 2026 23:59:59
+I (24) boot: chip revision: v0.2
+I (24) boot.esp32s3: Boot SPI Speed : 80MHz
+I (28) boot.esp32s3: SPI Mode       : DIO
+I (32) boot.esp32s3: SPI Flash Size : 16MB
+I (36) boot: Partition Table:
+I (38) boot: ## Label            Usage          Type ST Offset   Length
+I (44) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (51) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (57) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (64) boot:  3 ota_0            OTA app          00 10 00020000 00300000
+I (70) boot:  4 ota_1            OTA app          00 11 00320000 00300000
+I (77) boot:  5 xocfg_a          Unknown data     01 40 00620000 00010000
+I (83) boot:  6 xocfg_b          Unknown data     01 41 00630000 00010000
+I (90) boot:  7 storage          Unknown data     01 82 00640000 009c0000
+I (97) esp_image: segment 0: paddr=00020020 vaddr=3c110020 size=358a4h (219300) map
+I (143) esp_image: segment 1: paddr=000558cc vaddr=3fc9b900 size=059e8h ( 23016) load
+I (149) esp_image: segment 2: paddr=0005b2bc vaddr=40374000 size=04d5ch ( 19804) load
+I (153) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=10811ch (1081628) map
+I (349) esp_image: segment 4: paddr=00168144 vaddr=40378d5c size=12b28h ( 76584) load
+I (366) esp_image: segment 5: paddr=0017ac74 vaddr=50000000 size=00020h (    32) load
+I (376) boot: Loaded app from partition at offset 0x20000
+I (382) octal_psram: vendor id    : 0x0d (AP)
+I (383) octal_psram: dev id       : 0x02 (generation 3)
+I (383) octal_psram: density      : 0x03 (64 Mbit)
+I (385) octal_psram: good-die     : 0x01 (Pass)
+I (389) octal_psram: Latency      : 0x01 (Fixed)
+I (393) octal_psram: VCC          : 0x01 (3V)
+I (397) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (402) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (407) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (412) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (417) octal_psram: DriveStrength: 0x00 (1/1)
+I (421) MSPI Timing: Enter psram timing tuning
+I (426) esp_psram: Found 8MB PSRAM device
+I (429) esp_psram: Speed: 80MHz
+I (432) cpu_start: Multicore app
+I (868) esp_psram: SPI SRAM memory test OK
+I (877) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (878) cpu_start: Pro cpu start user code
+I (878) cpu_start: cpu freq: 240000000 Hz
+I (879) app_init: Application information:
+I (883) app_init: Project name:     xover_esp32
+I (887) app_init: App version:      74d581e-dirty
+I (892) app_init: Compile time:     Dec  3 2026 23:56:58
+I (897) app_init: ELF file SHA256:  5b99ea80c...
+I (901) app_init: ESP-IDF:          v5.5.6
+I (905) efuse_init: Min chip rev:     v0.0
+I (909) efuse_init: Max chip rev:     v0.99 
+I (913) efuse_init: Chip rev:         v0.2
+I (917) heap_init: Initializing. RAM available for dynamic allocation:
+I (923) heap_init: At 3FCCBF88 len 0001D788 (117 KiB): RAM
+I (928) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (933) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (938) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (944) esp_psram: Adding pool of 8147K of PSRAM memory to heap allocator
+I (951) spi_flash: detected chip: boya
+I (954) spi_flash: flash io: dio
+I (957) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (963) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (978) main_task: Started on CPU0
+I (981) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (989) main_task: Calling app_main()
+I (992) xover: bringup mode: NONE (product application)
+I (1047) xoprov: provisioning mode: outputs muted, no audio, no HTTP
+I (1050) pp: pp rom version: e7ae62f
+I (1050) net80211: net80211 rom version: e7ae62f
+I (1052) wifi:wifi driver task: 3fced6e8, prio:23, stack:6656, core=0
+I (1065) wifi:wifi firmware version: c6dceae
+I (1066) wifi:wifi certification version: v7.0
+I (1066) wifi:config NVS flash: enabled
+I (1068) wifi:config nano formatting: disabled
+I (1072) wifi:Init data frame dynamic rx buffer num: 32
+I (1077) wifi:Init static rx mgmt buffer num: 5
+I (1081) wifi:Init management short buffer num: 32
+I (1086) wifi:Init static tx buffer num: 16
+I (1090) wifi:Init tx cache buffer num: 32
+I (1093) wifi:Init static tx FG buffer num: 2
+I (1097) wifi:Init static rx buffer size: 1600
+I (1101) wifi:Init static rx buffer num: 10
+I (1105) wifi:Init dynamic rx buffer num: 32
+I (1110) wifi_init: rx ba win: 16
+I (1112) wifi_init: accept mbox: 6
+I (1115) wifi_init: tcpip mbox: 32
+I (1119) wifi_init: udp mbox: 6
+I (1121) wifi_init: tcp mbox: 6
+I (1124) wifi_init: tcp tx win: 5760
+I (1128) wifi_init: tcp rx win: 5760
+I (1131) wifi_init: tcp mss: 1440
+I (1134) wifi_init: WiFi/LWIP prefer SPIRAM
+I (1272) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
+I (1310) phy_init: Saving new calibration data due to checksum failure or outdated calibration data, mode(0)
+I (1321) wifi:mode : sta (c4:9e:7e:38:7e:c4)
+I (1321) wifi:enable tsf
+I (1325) BLE_INIT: BT controller compile version [51d9dfd]
+I (1325) BLE_INIT: Put all controller code in flash
+I (1326) BLE_INIT: Using main XTAL as clock source
+I (1331) BLE_INIT: Bluetooth MAC: c4:9e:7e:38:7e:c6
+I (1340) protocomm_nimble: BLE Host Task Started
+I (1346) NimBLE: GAP procedure initiated: stop advertising.
+
+I (1348) NimBLE: GAP procedure initiated: stop advertising.
+
+I (1354) NimBLE: GAP procedure initiated: advertise; 
+I (1355) NimBLE: disc_mode=2
+I (1358) NimBLE:  adv_channel_map=0 own_addr_type=0 adv_filter_policy=0 adv_itvl_min=256 adv_itvl_max=256
+I (1367) NimBLE: 
+
+I (1372) wifi_prov_mgr: Provisioning started with service name : xover-prov-7EC6 
+I (1376) xoprov: advertising as xover-prov-7EC6, timeout 180 s
+I (14710) protocomm_nimble: mtu update event; conn_handle=1 cid=4 mtu=256
+I (78371) security2: Using salt and verifier to generate public key...
+W (79572) wifi:Password length matches WPA2 standards, authmode threshold changes from OPEN to WPA2
+I (79585) xoprov: credentials received, trying the network
+I (85502) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (85503) wifi:state: init -> auth (0xb0)
+I (85509) wifi:state: auth -> assoc (0x0)
+I (85515) wifi:state: assoc -> run (0x10)
+I (85538) wifi:connected with xover-test, aid = 2, channel 11, BW20, bssid = 06:d3:b0:aa:0c:94
+I (85538) wifi:security: WPA2-PSK, phy: bgn, rssi: -30, cipher(pairwise:0x3, group:0x3), pmf:0
+I (85551) wifi:pm start, type: 1
+
+I (85552) wifi:dp: 1, bi: 102400, li: 3, scale listen interval from 307200 us to 307200 us
+I (85555) wifi:set rx beacon pti, rx_bcn_pti: 14, bcn_timeout: 25000, mt_pti: 14, mt_time: 10000
+I (85601) wifi:AP's beacon interval = 102400 us, DTIM period = 3
+I (87211) esp_netif_handlers: sta ip: 192.168.137.146, mask: 255.255.255.0, gw: 192.168.137.1
+I (87212) wifi_prov_mgr: STA Got IP
+I (87266) xoprov: success: network credentials stored
+I (90366) xoprov: leaving provisioning mode (success), rebooting into normal mode
+I (90866) wifi:state: run -> init (0x0)
+I (90869) wifi:pm stop, total sleep time: 4303450 us / 5317051 us
+
+I (90892) wifi:flush txq
+I (90892) wifi:stop sw txq
+I (90892) wifi:lmac stop hw txq
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0xc (RTC_SW_CPU_RST),boot:0x8 (SPI_FAST_FLASH_BOOT)
+Saved PC:0x40380e95
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (24) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (24) boot: compile time Dec  3 2026 23:59:59
+I (24) boot: chip revision: v0.2
+I (24) boot.esp32s3: Boot SPI Speed : 80MHz
+I (28) boot.esp32s3: SPI Mode       : DIO
+I (32) boot.esp32s3: SPI Flash Size : 16MB
+I (36) boot: Partition Table:
+I (38) boot: ## Label            Usage          Type ST Offset   Length
+I (44) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (51) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (57) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (64) boot:  3 ota_0            OTA app          00 10 00020000 00300000
+I (70) boot:  4 ota_1            OTA app          00 11 00320000 00300000
+I (77) boot:  5 xocfg_a          Unknown data     01 40 00620000 00010000
+I (83) boot:  6 xocfg_b          Unknown data     01 41 00630000 00010000
+I (90) boot:  7 storage          Unknown data     01 82 00640000 009c0000
+I (97) esp_image: segment 0: paddr=00020020 vaddr=3c110020 size=358a4h (219300) map
+I (143) esp_image: segment 1: paddr=000558cc vaddr=3fc9b900 size=059e8h ( 23016) load
+I (149) esp_image: segment 2: paddr=0005b2bc vaddr=40374000 size=04d5ch ( 19804) load
+I (153) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=10811ch (1081628) map
+I (349) esp_image: segment 4: paddr=00168144 vaddr=40378d5c size=12b28h ( 76584) load
+I (366) esp_image: segment 5: paddr=0017ac74 vaddr=50000000 size=00020h (    32) load
+I (376) boot: Loaded app from partition at offset 0x20000
+I (382) octal_psram: vendor id    : 0x0d (AP)
+I (383) octal_psram: dev id       : 0x02 (generation 3)
+I (383) octal_psram: density      : 0x03 (64 Mbit)
+I (385) octal_psram: good-die     : 0x01 (Pass)
+I (389) octal_psram: Latency      : 0x01 (Fixed)
+I (393) octal_psram: VCC          : 0x01 (3V)
+I (397) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (402) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (407) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (412) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (417) octal_psram: DriveStrength: 0x00 (1/1)
+I (421) MSPI Timing: Enter psram timing tuning
+I (426) esp_psram: Found 8MB PSRAM device
+I (429) esp_psram: Speed: 80MHz
+I (432) cpu_start: Multicore app
+I (868) esp_psram: SPI SRAM memory test OK
+I (877) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (878) cpu_start: Pro cpu start user code
+I (878) cpu_start: cpu freq: 240000000 Hz
+I (879) app_init: Application information:
+I (883) app_init: Project name:     xover_esp32
+I (887) app_init: App version:      74d581e-dirty
+I (892) app_init: Compile time:     Dec  3 2026 23:56:58
+I (897) app_init: ELF file SHA256:  5b99ea80c...
+I (901) app_init: ESP-IDF:          v5.5.6
+I (905) efuse_init: Min chip rev:     v0.0
+I (909) efuse_init: Max chip rev:     v0.99 
+I (913) efuse_init: Chip rev:         v0.2
+I (917) heap_init: Initializing. RAM available for dynamic allocation:
+I (923) heap_init: At 3FCCBF88 len 0001D788 (117 KiB): RAM
+I (928) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (933) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (938) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (944) esp_psram: Adding pool of 8147K of PSRAM memory to heap allocator
+I (951) spi_flash: detected chip: boya
+I (954) spi_flash: flash io: dio
+I (957) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (963) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (978) main_task: Started on CPU0
+I (981) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (989) main_task: Calling app_main()
+I (992) xover: bringup mode: NONE (product application)
+I (1047) xoapp: step 2: NVS ready
+I (1052) xoaudit_nvs: audit seq=1567 ev=8 reason=0 detail=00000000
+I (1053) xoapp: source: aux
+I (1053) xoapp: step 3: token absent (token routes answer E_AUTH)
+I (1057) pp: pp rom version: e7ae62f
+I (1059) net80211: net80211 rom version: e7ae62f
+I (1065) wifi:wifi driver task: 3fcdcbb0, prio:23, stack:6656, core=0
+I (1079) wifi:wifi firmware version: c6dceae
+I (1079) wifi:wifi certification version: v7.0
+I (1079) wifi:config NVS flash: enabled
+I (1081) wifi:config nano formatting: disabled
+I (1085) wifi:Init data frame dynamic rx buffer num: 32
+I (1090) wifi:Init static rx mgmt buffer num: 5
+I (1094) wifi:Init management short buffer num: 32
+I (1099) wifi:Init static tx buffer num: 16
+I (1103) wifi:Init tx cache buffer num: 32
+I (1107) wifi:Init static tx FG buffer num: 2
+I (1111) wifi:Init static rx buffer size: 1600
+I (1115) wifi:Init static rx buffer num: 10
+I (1119) wifi:Init dynamic rx buffer num: 32
+I (1124) wifi_init: rx ba win: 16
+I (1126) wifi_init: accept mbox: 6
+I (1129) wifi_init: tcpip mbox: 32
+I (1132) wifi_init: udp mbox: 6
+I (1135) wifi_init: tcp mbox: 6
+I (1138) wifi_init: tcp tx win: 5760
+I (1141) wifi_init: tcp rx win: 5760
+I (1144) wifi_init: tcp mss: 1440
+I (1147) wifi_init: WiFi/LWIP prefer SPIRAM
+W (1152) wifi:Password length matches WPA2 standards, authmode threshold changes from OPEN to WPA2
+I (1161) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
+I (1204) wifi:mode : sta (c4:9e:7e:38:7e:c4)
+I (1205) wifi:enable tsf
+W (1211) i2s_common: the rx channel on I2S1 is switched from master to slave for full-duplex mode
+I (1225) xoapp: step 4: tdmout, audiosrc and the DSP task are running (engine MUTED)
+W (1225) i2c.master: Please check pull-up resistances whether be connected properly. Otherwise unexpected behavior would happen. For more detailed information, please read docs
+I (1256) wifi:new:<11,0>, old:<1,0>, ap:<255,255>, sta:<11,0>, prof:1, snd_ch_cfg:0x0
+I (1257) wifi:state: init -> auth (0xb0)
+E (1287) pcm5122_boot: DAC0 init failed
+E (1287) xoapp: step 5: DAC init failed: ESP_FAIL
+I (1291) xoaudit_nvs: audit seq=1568 ev=7 reason=1 detail=00000000
+E (1292) xoapp: FAULT latched (reason 1), outputs muted until reboot
+I (1297) wifi:mode : sta (c4:9e:7e:38:7e:c4) + softAP (c4:9e:7e:38:7e:c5)
+I (1303) wifi:Total power save buffer number: 8
+I (1307) wifi:Init max length of beacon: 752/752
+I (1311) wifi:Init max length of beacon: 752/752
+I (1370) wifi:Total power save buffer number: 8
+I (1371) xouserap: user AP up: SSID "xover-7EC5" (WPA2), page on port 80
+I (1372) xouserap: user AP up: internal heap free 12659 bytes, largest block 7680 bytes
+I (1375) esp_netif_lwip: DHCP server started on interface WIFI_AP_DEF with IP: 192.168.4.1
+I (1379) wifi:state: auth -> assoc (0x0)
+W (1389) wifi:m f assoc req l=253
+
+I (1380) xoapp: step 6: admin window glue started
+I (1394) esp_netif_lwip: DHCP server started on interface WIFI_AP_DEF with IP: 192.168.4.1
+I (2392) wifi:state: assoc -> init (0x400)
+W (7395) wifi:m f probe req l=0
+
+W (7430) wifi:m f probe req l=0
+
+W (7582) wifi:m f probe req l=0
+
+W (7733) wifi:m f probe req l=0
+
+W (7885) wifi:m f probe req l=0
+
+W (8037) wifi:m f probe req l=0
+
+W (8189) wifi:m f probe req l=0
+
+W (8341) wifi:m f probe req l=0
+
+W (8493) wifi:m f probe req l=0
+
+W (8644) wifi:m f probe req l=0
+
+W (8796) wifi:m f probe req l=0
+
