@@ -406,9 +406,11 @@
     {
       "id": "V1-07",
       "title": "TOKEN upload token format and check",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_token_auth"
+      ],
       "model": "haiku"
     },
     {
@@ -463,8 +465,8 @@
     },
     {
       "id": "V1-15",
-      "title": "SECRETS-NVS token and Wi-Fi credentials (waits for V1-07)",
-      "state": "blocked",
+      "title": "SECRETS-NVS token and Wi-Fi credentials",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "haiku"
@@ -601,10 +603,6 @@
   "deferred_tests": [
     {
       "path": "host/tests/test_request_bounds.c",
-      "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
-    },
-    {
-      "path": "host/tests/test_token_auth.c",
       "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
     }
   ],
