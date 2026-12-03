@@ -350,200 +350,228 @@
     {
       "id": "V1-01",
       "title": "PROT-STATIC peak-gain cap and static response in C",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_dspprot_static"
-      ]
+      ],
+      "model": "sonnet"
     },
     {
       "id": "V1-02",
-      "title": "PROT-GD weighting group-delay check (waits for V1-01)",
-      "state": "blocked",
+      "title": "PROT-GD weighting group-delay check",
+      "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-03",
       "title": "CFG-STORE A/B configuration record (pure)",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-04",
       "title": "APP-SM application state machine and transaction gate",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-05",
       "title": "MUTE-POLICY DAC mute pin predicate",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "haiku"
     },
     {
       "id": "V1-06",
       "title": "FEED block feeder (RT) and public tdm_pack.h",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-07",
       "title": "TOKEN upload token format and check",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "haiku"
     },
     {
       "id": "V1-08",
       "title": "CONSOLE-PARSE USB console line parser",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "haiku"
     },
     {
       "id": "V1-09",
       "title": "HTTP-REQ routes, bounds, auth, error map",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-10",
       "title": "AUDIT bounded event log (pure)",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "haiku"
     },
     {
       "id": "V1-12",
       "title": "CFG-VALIDATE validation facade and S6 fixtures (waits for V1-01, V1-02)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-13",
       "title": "CFG-BUILD two arenas and swap bookkeeping (waits for V1-12)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-14",
       "title": "CFG-STORE-IDF partition backend (waits for V1-03)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-15",
       "title": "SECRETS-NVS token and Wi-Fi credentials (waits for V1-07)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "haiku"
     },
     {
       "id": "V1-16",
       "title": "AUDIT-NVS audit backend (waits for V1-10)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "haiku"
     },
     {
       "id": "V1-17",
       "title": "DSP-TASK core-1 audio task (T41) (waits for V1-06)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-18",
       "title": "DAC-INIT PCM5122 init at boot",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-19",
       "title": "NET-WIFI xonet and admin glue refactor (waits for V1-15)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-20",
       "title": "CONSOLE USB Serial/JTAG console (T43) (waits for V1-08, V1-15, V1-19)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-21",
       "title": "APP-CORE product boot, transactions, mute pin, status (waits for V1-04, V1-05, V1-13, V1-14, V1-16, V1-17, V1-18)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-22",
       "title": "CTRL-API main HTTP server (waits for V1-09, V1-19, V1-21)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-23",
       "title": "ADMIN-API admin routes (waits for V1-21, V1-22)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-24",
       "title": "WEB-UI index.html (waits for V1-22)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "haiku"
     },
     {
       "id": "V1-25",
       "title": "ADMIN-UI admin.html (waits for V1-23)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "haiku"
     },
     {
       "id": "V1-26",
       "title": "RESP-API magnitude response endpoint (waits for V1-01, V1-22)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-27",
       "title": "TONE-2LANE bring-up tone through both lanes (waits for V1-17, V1-18)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "haiku"
     },
     {
       "id": "V1-28",
       "title": "BENCH-CHAIN on-target timing (waits for V1-17)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "sonnet"
     },
     {
       "id": "V1-29",
       "title": "DOCS-V1 user guide (waits for V1-22, V1-23, V1-24, V1-25)",
       "state": "blocked",
       "inferred": false,
-      "tests": []
+      "tests": [],
+      "model": "haiku"
     }
   ],
   "deferred_tests": [
