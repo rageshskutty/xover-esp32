@@ -622,7 +622,7 @@
     {
       "id": "V1-32",
       "title": "ENGINE-PRIME prime the protection lookahead before every ramp-up (S7, ADR 0026)",
-      "state": "review",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_dspengine_prime"
