@@ -1,10 +1,10 @@
 /*
- * ESP-IDF glue for the admin window (ADR 0014 P3, ADR 0021). Core 0 only.
+ * ESP-IDF glue for the admin window (ADR 0014 P3, ADR 0022). Core 0 only.
  *
  * One task owns the state machine. Other tasks (Wi-Fi event loop, HTTP
  * server, USB serial console) only post events to its queue. The admin AP is
  * open (no Wi-Fi password) and hidden; the physical button and the timeouts
- * are the gate, and every commit still needs the upload token (ADR 0021).
+ * are the gate, and every commit still needs the upload token (ADR 0022).
  * The HTTP server answers only requests that arrive on the AP interface from
  * an AP client. Behaviour on hardware is UNVERIFIED.
  */
@@ -36,7 +36,7 @@
  * Button level. GPIO0 is a strapping pin (ESP32-S3-WROOM-1 datasheet v1.8,
  * section 4, as recorded in docs/hw-pinmap.md); the dev board's BOOT key pulls
  * it low to select the download boot, so "pressed" is level 0 with the
- * internal pull-up enabled. Not in board_config.h yet: docs/questions.md Q16.
+ * internal pull-up enabled. Not in board_config.h yet: docs/questions.md Q19.
  * A wrong level still needs a physical key press to open the window.
  */
 #define BUTTON_PRESSED_LEVEL 0
@@ -123,7 +123,7 @@ static bool sockaddr_ipv4(const struct sockaddr_storage *ss, uint32_t *ip)
 }
 
 /* True only for a request from a client of the admin AP, received on the AP
- * interface ("only devices in the same network", ADR 0021). */
+ * interface ("only devices in the same network", ADR 0022). */
 static bool request_from_admin_ap(httpd_req_t *req)
 {
     esp_netif_ip_info_t info;
@@ -237,7 +237,7 @@ static esp_err_t ap_start(void)
     rc = ap_ssid(&cfg);
     if (rc == ESP_OK) {
         cfg.ap.channel = (uint8_t)CONFIG_XOVER_ADMIN_AP_CHANNEL;
-        cfg.ap.authmode = WIFI_AUTH_OPEN; /* maintainer decision 2026-12-03, ADR 0021 */
+        cfg.ap.authmode = WIFI_AUTH_OPEN; /* maintainer decision 2026-12-03, ADR 0022 */
         cfg.ap.ssid_hidden = 1U;
         cfg.ap.max_connection = (uint8_t)AP_MAX_STATIONS;
         rc = esp_wifi_set_config(WIFI_IF_AP, &cfg);

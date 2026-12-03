@@ -1,5 +1,5 @@
 /*
- * NVS backend for prot_store (ADR 0021). Core 0. Every write is committed
+ * NVS backend for prot_store (ADR 0022). Core 0. Every write is committed
  * before it returns, so prot_store's read-back sees flash, not a cache.
  * Record contents are never logged.
  */

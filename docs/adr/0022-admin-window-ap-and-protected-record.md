@@ -1,4 +1,4 @@
-# ADR 0021: Admin window access point and the committed protected-block record
+# ADR 0022: Admin window access point and the committed protected-block record
 
 - Status: accepted (maintainer decisions 2026-12-03, and 2026-12-03 03:40 for the open AP; agent autonomy granted 2026-12-03). Hardware behaviour UNVERIFIED.
 - Date: 2026-12-03
@@ -116,9 +116,9 @@ in fixed little-endian fields.
 - `main.c` starts the glue in the NONE bring-up mode only.
 - Open: the persistent audit event log size, HTTPS for the admin routes,
   whether the serial arm command stays in production builds (ADR 0014), the
-  button active level and LED polarity in `board_config.h` (Q16), connect
-  timeout and AP channel (Q17 c, d). SSID naming and the Wi-Fi password were
-  answered by the 03:40 decision (Q17 a, b).
+  button active level and LED polarity in `board_config.h` (Q19), connect
+  timeout and AP channel (Q20 c, d). SSID naming and the Wi-Fi password were
+  answered by the 03:40 decision (Q20 a, b).
 
 ## Verification
 HOST-VERIFIED: state machine, default SSID, AP-client predicate, record

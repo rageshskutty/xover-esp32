@@ -1,4 +1,4 @@
-/* PROT-STORE: admin window state machine (ADR 0014 P3, ADR 0021). */
+/* PROT-STORE: admin window state machine (ADR 0014 P3, ADR 0022). */
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>

@@ -1,5 +1,5 @@
 /*
- * Two-slot protected-block record store (ADR 0021). Core 0. Format in
+ * Two-slot protected-block record store (ADR 0022). Core 0. Format in
  * prot_store.h. No logging: record contents are protection values.
  */
 #include "prot_store.h"

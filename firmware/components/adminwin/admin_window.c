@@ -1,5 +1,5 @@
 /*
- * Admin window state machine (ADR 0014 section 6 P3, ADR 0021). Core 0.
+ * Admin window state machine (ADR 0014 section 6 P3, ADR 0022). Core 0.
  *
  * Fields of adminwin_t:
  *   btn_down     last button sample; init assumes "held" so a release must be

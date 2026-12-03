@@ -2,7 +2,7 @@
 #define ADMINWIN_IDF_H
 
 /*
- * ESP-IDF glue for the admin window (ADR 0014 P3, ADR 0021). Runs one task on
+ * ESP-IDF glue for the admin window (ADR 0014 P3, ADR 0022). Runs one task on
  * core 0 that polls the admin button, drives the admin LED, starts and stops
  * the hidden-SSID admin access point and its HTTP server, and feeds the pure
  * state machine in admin_window.h. Behaviour on hardware is UNVERIFIED.

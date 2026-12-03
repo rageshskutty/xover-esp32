@@ -113,7 +113,7 @@ Engine (`dspengine_t`, one instance for all six slots):
 
 The builder must append mandatory protection stages and system-owned output
 stages. User JSON cannot remove, reorder, or bypass them. See ADRs 0012,
-0013 and 0019. The limiter and detectors are not part of this contract.
+0013 and 0019. The limiter and detectors are section 2.2b (ADR 0021).
 
 ### 2.2a dspchain_cfg (ADR 0020)
 
@@ -128,7 +128,38 @@ the DACs). On failure the output struct is zeroed. Protection and links are
 schema-checked only; their semantics are PROT-STATIC. `dspchain_cfg_err_str`
 gives the code name.
 
-### 2.2b adminwin and protstore (ADR 0021)
+### 2.2b dspprot (ADR 0021)
+
+Component `firmware/components/dspprot`, public header `dspprot.h`, no
+ESP-IDF includes. Implements ADR 0014 section 3 from abstract designer
+parameters only (guide: `docs/protection-parameters.md`). Constants:
+`XOVER_LIMITER_LOOKAHEAD_SAMPLES` 576, `XOVER_LIMITER_ATTACK_SAMPLES` 96,
+minimum hold L - A + 1 = 481 samples.
+
+Core 0:
+- `dspprot_size(cfg, &bytes)`, `dspprot_size_max()`, `dspprot_build(cfg,
+  arena, bytes, &p, &used)`: `dspprot_cfg_t` holds per slot the weighting
+  filters (`dspchain_filter_t`, at most 4), peak threshold, hold, 1-2 thermal
+  stages, release, ceiling, plus up to 4 link groups of slots. All-or-nothing,
+  8-byte aligned caller arena; `E_PARAM` structure, `E_RANGE` numbers (schema
+  ranges, thermal tau strictly increasing), `E_UNSTABLE`, `E_NOMEM`.
+- `dspprot_slot_mask(p)`, `dspprot_ceilings(p, ceil[6])` (for
+  `dspengine_set_protect`), `dspprot_reset(p)` (engine MUTED or FAULT only).
+- `dspprot_cfg_from_json(json, len, &cfg)` (`dspprot_cfg.h`): runs
+  `dspchain_cfg_parse`, then joins protection records to outputs by id (slot)
+  and link ids to slots. `E_SCHEMA`/`E_RESOURCE` from the chain parser,
+  `E_UNPROVISIONED` without a protection block (outputs stay muted),
+  `E_PROTECT` for the check.py protection and link rules; the peak-gain cap
+  is PROT-STATIC.
+
+RT:
+- `dspprot_process(ctx, buf[6], slot_mask, n_frames)` is the
+  `dspengine_protect_fn`: weighted peak with hold, RMS stages, attack minimum
+  and moving average, release, link-group minimum, 576-sample delay, clamp to
+  the ceiling. Other slots are not touched; 0 or more than 64 frames zero the
+  covered buffers.
+
+### 2.2c adminwin and protstore (ADR 0022)
 
 `admin_window.h` (pure, host-tested): admin window state machine. Inputs:
 `adminwin_button(pressed, t)`, `adminwin_boot_finished`, `adminwin_serial_arm`,
@@ -233,15 +264,15 @@ No HTTP or network path can modify the committed protection block outside an
 admin window (ADR 0014 P1, P3). The window is armed only by the admin button
 or the USB serial command, and while it is open the device serves its admin
 page only to clients of its open, hidden-SSID access point; commits still need
-the upload token (ADR 0021).
+the upload token (ADR 0022).
 
 ## 5. Persistent storage
 
 - The committed protection block is a versioned two-slot NVS record
-  (namespace `xover_prot`, keys `prot_a`/`prot_b`, ADR 0021), written only by
+  (namespace `xover_prot`, keys `prot_a`/`prot_b`, ADR 0022), written only by
   a commit inside an admin window. Missing or corrupt means muted.
 - The admin AP is open and hidden; its SSID is `xover-admin-XXXX` from the
-  soft-AP MAC or the Kconfig `XOVER_ADMIN_AP_SSID` override (ADR 0021). The
+  soft-AP MAC or the Kconfig `XOVER_ADMIN_AP_SSID` override (ADR 0022). The
   upload token is a per-device NVS secret (X2, T43).
 - User configuration uses the existing A/B slot concept, with header,
   version, length, and CRC validation.
@@ -265,7 +296,8 @@ the selected module.
   remains separate from the chain architecture.
 - ADR 0019: dspchain runtime contract (proposed).
 - ADR 0020: dspchain configuration parser.
-- ADR 0021: admin window access point, LED patterns and the protected-block record.
+- ADR 0021: dspprot protection DSP (proposed).
+- ADR 0022: admin window access point, LED patterns and the protected-block record.
 
 On conflict between this document, an ADR, source headers, or a task bundle,
 stop and escalate. No implementation task may infer a missing signature or

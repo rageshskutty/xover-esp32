@@ -300,14 +300,17 @@
     },
     {
       "id": "PROT-DSP",
-      "title": "Protection detectors, thermal stages, limiter, link-min (stub, STEP4)",
-      "state": "blocked",
+      "title": "Protection detectors, thermal stages, limiter, link-min (ADR 0021); unblocked 2026-12-03 by the maintainer: generic blocks driven only by designer-exported parameters (ADR 0014 section 1)",
+      "state": "open",
       "inferred": true,
-      "tests": []
+      "tests": [
+        "test_dspprot",
+        "test_dspprot_cfg"
+      ]
     },
     {
       "id": "PROT-STORE",
-      "title": "Protected-block record, P1 lock and admin window (T07b, ADR 0021)",
+      "title": "Protected-block record, P1 lock and admin window (T07b, ADR 0022)",
       "state": "review",
       "inferred": false,
       "tests": [

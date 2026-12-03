@@ -3,7 +3,7 @@
 
 /*
  * Parsed protection block (configs/schema.json $defs/protection, ADR 0014
- * section 2) and the P1 lock comparison (ADR 0014 section 6, ADR 0021).
+ * section 2) and the P1 lock comparison (ADR 0014 section 6, ADR 0022).
  * Core 0 only (cJSON allocates). No ESP-IDF includes. Protection values are
  * never logged (ADR 0014 P3 audit rule).
  */

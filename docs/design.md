@@ -139,7 +139,7 @@ checks.
 
 Device protection is the `protection` block of the device JSON (ADR 0014
 section 2: detector weighting, thresholds, time constants, release, ceiling).
-The committed block is a two-slot NVS record (ADR 0021). Outside an admin
+The committed block is a two-slot NVS record (ADR 0022). Outside an admin
 window a network upload must carry a block exactly equal to the record, or it
 is rejected with `E_PROTECT_LOCKED` (ADR 0014 P1). The window opens only on a
 5 s hold of the admin button after boot, or the USB serial command; it then
@@ -251,6 +251,7 @@ fresh validation; this is provisional and requires human safety review.
 | DSP noise floor | <= -110 dBFS unweighted 20 Hz-20 kHz target |
 | Swap click | no step above -60 dBFS target |
 | Allowed blocking calls in RT | I2S write and documented ring read |
+| `dspprot_process` (ADR 0021) | budget 200 us per 64-frame block for 6 slots with 4 weighting filters each; UNVERIFIED, to be measured by the T40/bench timing assertions |
 
 The 96-section cap and timing targets are not measured feasibility claims.
 The target report must record worst-case per-output chain cost, cycles,
@@ -273,7 +274,7 @@ full-block service, and deadline margin must be reported separately.
 ## 10. Security
 
 Admin access only through the admin window's open hidden-SSID access point,
-and only from its clients (ADR 0021); the button and timeouts are the gate,
+and only from its clients (ADR 0022); the button and timeouts are the gate,
 the upload token protects every commit.
 LAN-only control with bearer token for writes, constant-time comparison,
 bounded request size/depth, and no firmware outbound traffic beyond the

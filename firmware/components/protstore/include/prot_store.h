@@ -2,7 +2,7 @@
 #define PROT_STORE_H
 
 /*
- * Committed protected-block record (ADR 0021): a versioned binary record in
+ * Committed protected-block record (ADR 0022): a versioned binary record in
  * two storage slots (NVS keys on target, a RAM shim in host tests).
  *
  * Record = 20-byte header + payload, all little endian:

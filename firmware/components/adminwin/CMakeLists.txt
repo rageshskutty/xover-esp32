@@ -1,4 +1,4 @@
-# PROT-STORE (ADR 0021): admin window state machine (host-tested) and its
+# PROT-STORE (ADR 0022): admin window state machine (host-tested) and its
 # ESP-IDF glue (button, LED, open hidden-SSID AP, AP-only placeholder status page). Core 0.
 idf_component_register(
     SRCS "admin_window.c" "adminwin_idf.c"

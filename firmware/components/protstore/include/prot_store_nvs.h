@@ -2,7 +2,7 @@
 #define PROT_STORE_NVS_H
 
 /*
- * NVS backend for prot_store (ADR 0021): namespace "xover_prot", blob keys
+ * NVS backend for prot_store (ADR 0022): namespace "xover_prot", blob keys
  * "prot_a" (slot 0) and "prot_b" (slot 1). Target only; UNVERIFIED on hardware.
  */
 

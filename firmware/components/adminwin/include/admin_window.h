@@ -2,7 +2,7 @@
 #define ADMIN_WINDOW_H
 
 /*
- * Admin window state machine (ADR 0014 section 6 P3, ADR 0021).
+ * Admin window state machine (ADR 0014 section 6 P3, ADR 0022).
  * Pure C, no ESP-IDF includes: the ESP-IDF glue (adminwin_idf.c) feeds it
  * button samples, Wi-Fi station events and auth/commit events, and applies
  * its outputs (AP on/off, LED pattern, mute request).
@@ -18,11 +18,11 @@
 
 #define ADMINWIN_HOLD_MS            5000U   /* XOVER_ADMIN_HOLD_MS, ADR 0014 P3 */
 #define ADMINWIN_WINDOW_MS          300000U /* XOVER_ADMIN_WINDOW_S = 300, ADR 0014 P3 */
-#define ADMINWIN_CONNECT_DEFAULT_MS 120000U /* Kconfig XOVER_ADMIN_CONNECT_TIMEOUT_S default, ADR 0021 */
+#define ADMINWIN_CONNECT_DEFAULT_MS 120000U /* Kconfig XOVER_ADMIN_CONNECT_TIMEOUT_S default, ADR 0022 */
 #define ADMINWIN_MAX_AUTH_FAIL      5U      /* ADR 0014 P3 */
 #define ADMINWIN_AUTH_RETRY_MS      1000U   /* one failed attempt per second, ADR 0014 P3 */
 
-/* LED patterns (ADR 0021): period and on-time in ms. */
+/* LED patterns (ADR 0022): period and on-time in ms. */
 #define ADMINWIN_LED_FAST_PERIOD_MS 200U    /* 5 Hz, 50 % duty: waiting for a station */
 #define ADMINWIN_LED_FAST_ON_MS     100U
 #define ADMINWIN_LED_SLOW_PERIOD_MS 1000U   /* 1 Hz, 50 % duty: station connected */
@@ -148,7 +148,7 @@ int adminwin_secret_equal(const uint8_t *expected, size_t expected_len,
                           const uint8_t *provided, size_t provided_len,
                           size_t max_len);
 
-/* ---- Admin access point helpers (ADR 0021, maintainer decision 2026-12-03 03:40) ---- */
+/* ---- Admin access point helpers (ADR 0022, maintainer decision 2026-12-03 03:40) ---- */
 
 #define ADMINWIN_SSID_PREFIX   "xover-admin-"
 #define ADMINWIN_SSID_MAX      32U  /* 802.11 SSID length */
