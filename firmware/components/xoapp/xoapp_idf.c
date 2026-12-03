@@ -34,8 +34,10 @@
 #include "xoapp_priv.h"
 #include "xoaudit_nvs.h"
 #include "xocfg_build.h"
+#include "xocfg_resp.h"
 #include "xomute.h"
 #include "xonet.h"
+#include "xoweb_srv.h"
 #include "xosec.h"
 #include "xosec_nvs.h"
 
@@ -48,6 +50,7 @@
 #define STOP_TIMEOUT_MS       100U     /* ADR 0023 D4 */
 #define POLL_MS               5U
 #define LOOP_MS               100U
+#define WEB_RETRY_TICKS       10U      /* xoweb_start retry every 1 s (V1-22) */
 #define LOCK_WAIT_MS          1500U
 #define DSP_START_WAIT_MS     500U
 #define TOKEN_LIMIT_MS        1000
@@ -632,6 +635,16 @@ size_t xoapp_active_config(char *out, size_t cap)
     return n;
 }
 
+size_t xoapp_response_json(const char *id, char *out, size_t cap)
+{
+    if (id == NULL || out == NULL || cap == 0U || !lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {
+        return 0U;
+    }
+    const size_t n = s_have_active ? xocfg_response_json(&s_cand, id, out, cap) : 0U;
+    (void)xSemaphoreGive(s_tx);
+    return n;
+}
+
 /* ---- upload token (ADR 0023 D9) ---- */
 void xoapp_reload_token(void)
 {
@@ -820,6 +833,8 @@ static void app_task(void *arg)
 {
     (void)arg;
     boot();
+    bool web_up = false;
+    uint32_t web_tick = 0U;
     for (;;) {
         delay_ms(LOOP_MS);
         if (!lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {
@@ -831,6 +846,11 @@ static void app_task(void *arg)
         admin_sync_closed();
         retry_activation();
         (void)xSemaphoreGive(s_tx);
+        web_tick++;
+        if (!web_up && web_tick >= WEB_RETRY_TICKS && xonet_sta_connected()) {
+            web_tick = 0U;
+            web_up = (xoweb_start() == ESP_OK);
+        }
     }
 }
 

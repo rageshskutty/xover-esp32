@@ -339,6 +339,10 @@ mode the P1 lock against `committed` (`E_PROTECT_LOCKED`, also when `committed`
 is NULL). `ADMIN` skips only the P1 lock. On failure `*out` is zeroed.
 `xo_err_str` names the 15 `xo_err_t` codes without the `XO_` prefix.
 
+### 2.5b2 xocfg: response JSON (V1-26)
+
+`xocfg_resp.h`, core 0 only. `xocfg_response_json(cand, id, out, cap)` writes `{"id":"<id>","f_hz":[983 numbers %.6g],"db":[983 numbers %.3f]}` for the output whose id matches in `cand` (grid `dspprot_static_grid`, bound `dspprot_static_bound_db`, about 18 KB). It returns the length, or 0 for NULL arguments, unknown id or too small `cap`. `xoapp_response_json(id, out, cap)` runs it on the last validated candidate under the app transaction lock. `GET /api/response?id=<id>` (no token, station interface only) answers 200 JSON, 400 `E_SCHEMA` for a missing or malformed `id`, 404 `E_NONE` for no active config or unknown id.
+
 ### 2.5c xocfg: arenas and build (ADR 0023, amended by ADR 0025)
 
 `xocfg_build.h`, core 0 only. `xocfg_arenas_t` holds two chain arenas of
@@ -402,6 +406,8 @@ page only to clients of its open, hidden-SSID access point; commits still need
 the upload token (ADR 0022).
 
 ### 4.1 Endpoints (ADR 0023 D8)
+
+`xoweb_srv.h` (V1-22, target only): `esp_err_t xoweb_start(void)` starts the main server on port 80 (control port 32768, 8 handlers, LRU purge, task stack 32768 bytes because `xoapp_apply` validates and builds on the handler stack (about 21.3 KB measured on the board, LOOPBACK-DSP; the PUT log line prints the stack high-water mark); a body receive fails after 3 consecutive recv timeouts). One wildcard handler per method (GET, PUT, POST) answers only on the station address; the request body goes through one static 32769-byte buffer. `xoapp_run` retries `xoweb_start` every second once `xonet_sta_connected()`. No route arms the admin window (S4).
 
 Pure helpers in `xoweb_req.h` route, bound and map errors. Bodies are JSON,
 `Content-Type: application/json`, at most 32768 bytes. Routes answer only
