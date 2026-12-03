@@ -15,3 +15,7 @@ CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
 CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
 CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
 CONFIG_BT_NIMBLE_NVS_PERSIST=n
+# Without PSRAM the app is within about 2 KB of the DRAM limit; BLE controller code in flash frees
+# shared SRAM (IDF help: over 20 KB). BLE runs only in the provisioning mode, so the slower
+# controller does not matter there.
+CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
