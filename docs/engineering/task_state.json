@@ -572,7 +572,7 @@
     {
       "id": "V1-27",
       "title": "TONE-2LANE bring-up tone through both lanes",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_bringup_tone2"
@@ -582,7 +582,7 @@
     {
       "id": "V1-28",
       "title": "BENCH-CHAIN on-target timing",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
