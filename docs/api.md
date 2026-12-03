@@ -22,6 +22,7 @@ The following semantic categories remain relevant to the new chain loader:
 | E_VAR_UNDEFINED | undefined variable, if retained by the final schema |
 | E_LIMIT | requested value outside declared operating limits |
 | E_PROTECT | static response or protected-block violation |
+| E_PROTECT_LOCKED | network upload outside an admin window whose protection block differs from the committed record, or no record (ADR 0014 P1) |
 | E_RESOURCE | too many stages, sections, or required bytes |
 | E_UNSUPPORTED | valid but unsupported stage or protected driver model |
 | E_AUTH | missing or wrong write token |
@@ -112,7 +113,7 @@ Engine (`dspengine_t`, one instance for all six slots):
 
 The builder must append mandatory protection stages and system-owned output
 stages. User JSON cannot remove, reorder, or bypass them. See ADRs 0012,
-0013 and 0019. The limiter and detectors are not part of this contract.
+0013 and 0019. The limiter and detectors are section 2.2b (ADR 0021).
 
 ### 2.2a dspchain_cfg (ADR 0020)
 
@@ -126,6 +127,66 @@ biquads over pre, output and weighting filters; more outputs or slots than
 the DACs). On failure the output struct is zeroed. Protection and links are
 schema-checked only; their semantics are PROT-STATIC. `dspchain_cfg_err_str`
 gives the code name.
+
+### 2.2b dspprot (ADR 0021)
+
+Component `firmware/components/dspprot`, public header `dspprot.h`, no
+ESP-IDF includes. Implements ADR 0014 section 3 from abstract designer
+parameters only (guide: `docs/protection-parameters.md`). Constants:
+`XOVER_LIMITER_LOOKAHEAD_SAMPLES` 576, `XOVER_LIMITER_ATTACK_SAMPLES` 96,
+minimum hold L - A + 1 = 481 samples.
+
+Core 0:
+- `dspprot_size(cfg, &bytes)`, `dspprot_size_max()`, `dspprot_build(cfg,
+  arena, bytes, &p, &used)`: `dspprot_cfg_t` holds per slot the weighting
+  filters (`dspchain_filter_t`, at most 4), peak threshold, hold, 1-2 thermal
+  stages, release, ceiling, plus up to 4 link groups of slots. All-or-nothing,
+  8-byte aligned caller arena; `E_PARAM` structure, `E_RANGE` numbers (schema
+  ranges, thermal tau strictly increasing), `E_UNSTABLE`, `E_NOMEM`.
+- `dspprot_slot_mask(p)`, `dspprot_ceilings(p, ceil[6])` (for
+  `dspengine_set_protect`), `dspprot_reset(p)` (engine MUTED or FAULT only).
+- `dspprot_cfg_from_json(json, len, &cfg)` (`dspprot_cfg.h`): runs
+  `dspchain_cfg_parse`, then joins protection records to outputs by id (slot)
+  and link ids to slots. `E_SCHEMA`/`E_RESOURCE` from the chain parser,
+  `E_UNPROVISIONED` without a protection block (outputs stay muted),
+  `E_PROTECT` for the check.py protection and link rules; the peak-gain cap
+  is PROT-STATIC.
+
+RT:
+- `dspprot_process(ctx, buf[6], slot_mask, n_frames)` is the
+  `dspengine_protect_fn`: weighted peak with hold, RMS stages, attack minimum
+  and moving average, release, link-group minimum, 576-sample delay, clamp to
+  the ceiling. Other slots are not touched; 0 or more than 64 frames zero the
+  covered buffers.
+
+### 2.2c adminwin and protstore (ADR 0022)
+
+`admin_window.h` (pure, host-tested): admin window state machine. Inputs:
+`adminwin_button(pressed, t)`, `adminwin_boot_finished`, `adminwin_serial_arm`,
+`adminwin_station(associated)`, `adminwin_ap_failed`, `adminwin_auth_fail`,
+`adminwin_commit`, `adminwin_tick`. Outputs: state (`CLOSED`, `WAIT_STATION`,
+`CONNECTED`), `ap_on`, `mute_required` (true while open), LED pattern
+(`OFF`, `FAST` 5 Hz, `SLOW` 1 Hz), last close reason. Errors `E_PARAM`,
+`E_STATE`. `adminwin_secret_equal` is the constant-time token compare (X2).
+`adminwin_default_ssid(mac, out, cap)` builds `xover-admin-XXXX`;
+`adminwin_request_on_admin_ap(local, peer, ap_ip, ap_mask)` is true only for
+a request received on the AP address from an AP-subnet client (admin routes
+answer others like an unknown path); `adminwin_ipv4_from_mapped` unwraps
+`::ffff:a.b.c.d`.
+`adminwin_idf.h` (target): `adminwin_idf_start`, `adminwin_idf_mute_required`,
+`adminwin_idf_window_open`, and event posts `adminwin_idf_serial_arm`,
+`adminwin_idf_report_auth_fail`, `adminwin_idf_report_commit`.
+
+`prot_block.h`: `prot_block_from_json(json, len, &blk)` extracts the
+protection block of a document that passed `dspchain_cfg_parse`
+(`E_ABSENT`, `E_SCHEMA`); `prot_block_check_locked(committed, candidate)`
+is ADR 0014 P1, exact equality per output id, `E_PROTECT_LOCKED` on any
+difference or a NULL committed block. `prot_store.h`: two-slot NVS record
+with header, schema version, sequence and CRC-32; `prot_store_load` gives
+`E_NONE` for missing, corrupt or ambiguous records (stay muted);
+`prot_store_save` writes the inactive slot, reads it back (`E_IO`,
+`E_VERIFY` leave the old record active). `prot_store_nvs.h` is the NVS backend.
+No function logs protection values or secrets.
 
 ### 2.3 audiosrc
 
@@ -199,13 +260,20 @@ proposed 250 ms acknowledgement timeout is provisional and requires human
 approval. See ADR 0011 for the transaction ordering and unresolved preview /
 apply / commit details.
 
-No HTTP or network path can modify protected data or provisioned limit curves.
+No HTTP or network path can modify the committed protection block outside an
+admin window (ADR 0014 P1, P3). The window is armed only by the admin button
+or the USB serial command, and while it is open the device serves its admin
+page only to clients of its open, hidden-SSID access point; commits still need
+the upload token (ADR 0022).
 
 ## 5. Persistent storage
 
-- The `drv`, `amp`, and `supply` protected block is stored separately
-  from ordinary user configuration and is writable only through the
-  owner-controlled provisioning process.
+- The committed protection block is a versioned two-slot NVS record
+  (namespace `xover_prot`, keys `prot_a`/`prot_b`, ADR 0022), written only by
+  a commit inside an admin window. Missing or corrupt means muted.
+- The admin AP is open and hidden; its SSID is `xover-admin-XXXX` from the
+  soft-AP MAC or the Kconfig `XOVER_ADMIN_AP_SSID` override (ADR 0022). The
+  upload token is a per-device NVS secret (X2, T43).
 - User configuration uses the existing A/B slot concept, with header,
   version, length, and CRC validation.
 - An inactive slot is not considered active merely because it was staged.
@@ -228,6 +296,8 @@ the selected module.
   remains separate from the chain architecture.
 - ADR 0019: dspchain runtime contract (proposed).
 - ADR 0020: dspchain configuration parser.
+- ADR 0021: dspprot protection DSP (proposed).
+- ADR 0022: admin window access point, LED patterns and the protected-block record.
 
 On conflict between this document, an ADR, source headers, or a task bundle,
 stop and escalate. No implementation task may infer a missing signature or

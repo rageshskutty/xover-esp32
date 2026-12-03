@@ -12,7 +12,7 @@ List exact files changed, production LOC count, test names, command lines and ex
 These cards are retained in Git history only. They specify graph-era APIs and dependencies that do not exist in chain-per-output v1. They are not queued, blocked implementation work, and must not be used as 7B instructions. In particular, do not implement `dspg_protect_check`, `dspg_protect_record_valid`, `dspg_protect_grid`, or `dspg_node_response` from these cards. A replacement chain-v1 protection plan requires a reviewed numerical contract and oracle before cards are authored.
 
 ## T07b — Protection storage and provisioning
-**State:** human-blocked. Requires owner-approved record values/ranges, NVS layout, serial provisioning transport and CODEOWNERS approval. No task card until these facts are provided. Runtime must remain muted with missing/corrupt records.
+**State:** carried by PROT-STORE (`07_task_cards_chain_runtime_v1.md`, ADR 0022, in review). Runtime must remain muted with missing/corrupt records.
 
 ## T08 — Board and DAC integration
 **State:** split into micro-cards T23–T27. The pin map is merged (`docs/hw-pinmap.md`) and PCM5122 register values are taken from cited datasheet sections (`docs/hw-verification-notes.md`); neither is hardware-verified. T23, T24, T25 and T26 are merged; T27 implemented the tdmout ESP-IDF TDM driver with a 12.288 MHz MCLK/BCLK register override (HISTORICAL; replaced by the two-master `tdmout` of T29b, ADR 0018). T27 is now `needs_rework`: the single 8 x 32-bit frame is not possible on the ESP32-S3 (ADR 0015, Proposed), and the rework is carried by T28, T29a–T29c, T30, T30b and T33 below. Procedure for the human bring-up is `docs/prebringup.md`; results go only in `docs/bringup-log.md`.

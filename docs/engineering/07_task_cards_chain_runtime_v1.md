@@ -15,8 +15,8 @@
 | CFG-PARSE | blocked | CHAIN-RT merged | 600 | 500 |
 | T41 (addendum) | blocked | T29b merged, CHAIN-RT merged, T40 result | 300 | 100 |
 | PROT-STATIC | blocked | STEP4 gates, numerical contract | 500 | 400 |
-| PROT-DSP | blocked | STEP4 gates, CHAIN-RT merged | 600 | 600 |
-| PROT-STORE (T07b) | blocked | human facts | 400 | 250 |
+| PROT-DSP | open (in review, branch `task/PROT-DSP`) | CHAIN-RT merged | 600 | 600 |
+| PROT-STORE (T07b) | review | ADR 0022 (maintainer decision 2026-12-03) | 400 | 250 |
 | CFG-LIFECYCLE | blocked | CHAIN-RT, CFG-PARSE, PROT-STORE | 500 | 400 |
 | CTRL-API | blocked | CFG-LIFECYCLE, maintainer decisions | 800 | 400 |
 | WEB-UI | blocked | CTRL-API | 600 | 0 |
@@ -75,14 +75,17 @@ Already carded elsewhere (not repeated): T29c, T33, T39 (`03_task_catalog.md`), 
 **Rules (5):** C1, C5, S1, S4, V3.
 
 ## PROT-DSP — detectors, thermal stages, limiter, link-min
-**State:** blocked on STEP4 (as above) and CHAIN-RT merged.
+**State:** open. Unblocked by the maintainer on 2026-12-03: the ESP implements generic protection blocks driven only by abstract designer-exported parameters from the JSON (weighting filters and peak threshold model Xmax, RMS stages model thermal, the ceiling models clipping); nothing speaker-specific is hardcoded (ADR 0014 section 1). Contract: ADR 0021; designer guide: `docs/protection-parameters.md`.
 **Scope:** implement ADR 0014 section 3 reference algorithm (weighting filter, peak detector with hold and release, 1 to 2 thermal RMS stages, link-min across `links` groups, fixed-lookahead limiter) behind `dspengine_protect_fn` of ADR 0019. The block-level hook lets a linked group take the minimum gain of its members.
 **Normative sources:** ADR 0014 section 3, `tools/protection_oracle.py` for detector and limiter vectors.
 **Missing before a card can be written:** the numerical-contract approval, per-output state layout and memory budget on target (R3), and the lookahead and latency decision (the schema fixes `lookahead_ms` to 0).
 **Rules (5):** R1, R3, R6, S2, S7.
 
 ## PROT-STORE (T07b) — protected-block storage and provisioning
-**State:** blocked, human gate unchanged from T07b in `03_task_catalog.md`: owner-approved record values and ranges, NVS layout, serial provisioning transport, CODEOWNERS approval. No executable card until those facts are committed. The runtime stays muted with a missing or corrupt record (S2). Estimates in the table above are placeholders for planning only.
+**State:** review. Unblocked by the maintainer decision of 2026-12-03 recorded in ADR 0022 (admin access point, LED patterns, two-slot NVS record). Record values and ranges stay those of `configs/schema.json`; the serial provisioning transport is T43 (docs/questions.md Q17). The runtime stays muted with a missing or corrupt record (S2).
+**Delivered:** `firmware/components/adminwin/` (pure state machine `admin_window.c`, ESP-IDF glue `adminwin_idf.c`, Kconfig), `firmware/components/protstore/` (`prot_block.c` P1 lock, `prot_store.c` two-slot record, `prot_store_nvs.c`), host tests `test_admin_window`, `test_prot_store`, `test_prot_lock` (S6: every `configs/invalid` fixture is still rejected on the network path).
+**Acceptance:** state machine cases (early release, hold before boot, connect timeout, 5 min timeout, 5 failures, single use, second hold); record survives power loss at every byte and every single-bit flip is rejected; P1 locks on a one-ulp change of every field; `python tools/check.py` PASS; target build with -Werror. Hardware behaviour UNVERIFIED.
+**Not in scope:** admin HTTP routes and upload page (CTRL-API, WEB-UI), the commit transaction and activation check (CFG-LIFECYCLE), the USB serial console (T43), the persistent audit log.
 
 ## CFG-LIFECYCLE — configuration transaction, persistence and activation
 **State:** blocked on CHAIN-RT, CFG-PARSE and PROT-STORE merged.
