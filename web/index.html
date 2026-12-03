@@ -1,2 +1,209 @@
 <!doctype html>
-<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>xover</title><body><main><h1>xover</h1><p>Configuration UI placeholder. Implement file upload, validation feedback and response plots after the device API is stable.</p></main></body></html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xover</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:12px;background:#f5f5f5;color:#111}
+main{max-width:720px;margin:0 auto}
+h1{font-size:1.4em;margin:4px 0 12px}
+h2{font-size:1.1em;margin:16px 0 6px}
+section{background:#fff;border:1px solid #ccc;border-radius:6px;padding:10px;margin-bottom:12px}
+table{border-collapse:collapse;width:100%}
+td{padding:3px 6px;border-bottom:1px solid #eee;font-size:0.95em}
+td.k{color:#555;width:45%}
+code{font-family:ui-monospace,monospace}
+#banner{display:none;background:#b00020;color:#fff;padding:10px;border-radius:6px;margin-bottom:12px;font-weight:bold}
+#err{color:#b00020;min-height:1.2em;margin:6px 0}
+#ok{color:#0a6b1e;min-height:1.2em;margin:6px 0}
+textarea{width:100%;box-sizing:border-box;height:220px;font-family:ui-monospace,monospace;font-size:0.9em}
+input[type=password]{width:100%;box-sizing:border-box;font-family:ui-monospace,monospace}
+button{margin:4px 6px 4px 0;padding:6px 10px}
+</style>
+<body>
+<main>
+<h1>xover</h1>
+
+<div id="banner">Fault latched: power-cycle the device</div>
+
+<section>
+<h2>Status</h2>
+<table>
+<tr><td class="k">App state</td><td id="s_app">-</td></tr>
+<tr><td class="k">Engine</td><td id="s_engine">-</td></tr>
+<tr><td class="k">Mute pin</td><td id="s_mute">-</td></tr>
+<tr><td class="k">Committed sequence</td><td id="s_seq">-</td></tr>
+<tr><td class="k">Unsaved changes (dirty)</td><td id="s_dirty">-</td></tr>
+<tr><td class="k">Fault count</td><td id="s_fault">-</td></tr>
+<tr><td class="k">Underrun blocks</td><td id="s_underrun">-</td></tr>
+<tr><td class="k">Resync count</td><td id="s_resync">-</td></tr>
+<tr><td class="k">TX timeouts</td><td id="s_tx">-</td></tr>
+<tr><td class="k">Admin window open</td><td id="s_admin">-</td></tr>
+<tr><td class="k">Firmware</td><td id="s_fw">-</td></tr>
+</table>
+<div id="offline" style="color:#b00020"></div>
+</section>
+
+<section>
+<h2>Upload token</h2>
+<input id="token" type="password" autocomplete="off" placeholder="64 hex characters">
+<p style="font-size:0.85em;color:#555">Kept in this browser tab only (sessionStorage), never sent anywhere except this device.</p>
+</section>
+
+<section>
+<h2>Configuration</h2>
+<input id="file" type="file" accept=".json,application/json">
+<br>
+<textarea id="doc" spellcheck="false" placeholder="Paste or pick a configuration JSON document"></textarea>
+<div>
+<button id="apply">Validate and apply</button>
+<button id="commit" disabled>Commit to flash</button>
+<button id="download">Download active</button>
+</div>
+<div id="err"></div>
+<div id="ok"></div>
+</section>
+</main>
+
+<script>
+"use strict";
+var MAX_BODY = 32768;
+var ERRORS = {
+  E_NONE: "No configuration is stored on the device yet.",
+  E_SCHEMA: "The configuration does not match the schema.",
+  E_RESOURCE: "The configuration needs more DSP resources than the device has.",
+  E_RANGE: "A parameter is outside its allowed range.",
+  E_UNSTABLE: "A filter in the configuration is unstable.",
+  E_PROTECT: "The protection stage rejected this configuration.",
+  E_PROTECT_LOCKED: "Protection settings are locked and change only in an admin window.",
+  E_UNPROVISIONED: "The device has no upload token yet; set one on the USB console.",
+  E_AUTH: "Upload token missing or wrong.",
+  E_BUSY: "The device is busy or rate-limited; wait a moment and retry.",
+  E_FAULT: "The device is in a fault state; power-cycle it.",
+  E_TOO_LARGE: "The document is larger than 32 KB.",
+  E_MEDIA: "The device refused the content type.",
+  E_NOMEM: "The device ran out of memory.",
+  E_IO: "The device could not access its flash storage."
+};
+
+function $(id) { return document.getElementById(id); }
+
+function setText(id, v) {
+  $(id).textContent = (v === null || v === undefined) ? "-" : String(v);
+}
+
+function explain(code) {
+  if (ERRORS.hasOwnProperty(code)) { return code + ": " + ERRORS[code]; }
+  return code ? code + ": unknown error" : "Request failed.";
+}
+
+function showError(msg) { $("ok").textContent = ""; $("err").textContent = msg; }
+function showOk(msg) { $("err").textContent = ""; $("ok").textContent = msg; }
+
+function token() { return sessionStorage.getItem("xover_token") || ""; }
+
+function authHeaders() {
+  var t = $("token").value.trim();
+  if (t.length === 0) { t = token(); }
+  return t.length === 0 ? {} : { "Authorization": "Bearer " + t };
+}
+
+function renderStatus(s) {
+  setText("s_app", s.app);
+  setText("s_engine", s.engine);
+  setText("s_mute", s.mute_pin);
+  setText("s_seq", s.committed_seq);
+  setText("s_dirty", s.dirty ? "yes" : "no");
+  setText("s_fault", s.fault_count);
+  setText("s_underrun", s.underrun_blocks);
+  setText("s_resync", s.resync_count);
+  setText("s_tx", s.tx_timeouts);
+  setText("s_admin", s.admin_open ? "yes" : "no");
+  setText("s_fw", s.fw);
+  $("banner").style.display = (s.app === "FAULT") ? "block" : "none";
+  $("commit").disabled = !s.dirty;
+  $("offline").textContent = "";
+}
+
+function poll() {
+  fetch("/api/status", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(renderStatus)
+    .catch(function () { $("offline").textContent = "Device not reachable."; });
+}
+
+function readError(r) {
+  return r.text().then(function (body) {
+    var code = "";
+    try { code = JSON.parse(body).err || ""; } catch (e) { code = ""; }
+    return code;
+  });
+}
+
+function apply() {
+  showOk("");
+  var body = $("doc").value;
+  if (body.length === 0) { showError("Pick or paste a configuration first."); return; }
+  if (body.length > MAX_BODY) { showError(explain("E_TOO_LARGE")); return; }
+  var headers = authHeaders();
+  headers["Content-Type"] = "application/json";
+  fetch("/api/config", { method: "PUT", headers: headers, body: body })
+    .then(function (r) {
+      if (r.ok) { showOk("Applied. Commit to flash to keep it after reboot."); poll(); return; }
+      return readError(r).then(function (code) { showError(explain(code)); });
+    })
+    .catch(function () { showError("Request failed: device not reachable."); });
+}
+
+function commit() {
+  showOk("");
+  var headers = authHeaders();
+  fetch("/api/config/commit", { method: "POST", headers: headers })
+    .then(function (r) {
+      if (r.ok) { return r.json().then(function (j) { showOk("Committed as sequence " + j.seq + "."); poll(); }); }
+      return readError(r).then(function (code) { showError(explain(code)); });
+    })
+    .catch(function () { showError("Request failed: device not reachable."); });
+}
+
+function download() {
+  showOk("");
+  fetch("/api/config", { cache: "no-store" })
+    .then(function (r) {
+      if (r.ok) { return r.blob().then(saveBlob); }
+      return readError(r).then(function (code) { showError(explain(code)); });
+    })
+    .catch(function () { showError("Request failed: device not reachable."); });
+}
+
+function saveBlob(blob) {
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "xover-active.json";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(a.href);
+}
+
+$("token").addEventListener("input", function () {
+  sessionStorage.setItem("xover_token", $("token").value.trim());
+});
+$("file").addEventListener("change", function () {
+  var f = $("file").files[0];
+  if (!f) { return; }
+  if (f.size > MAX_BODY) { showError(explain("E_TOO_LARGE")); return; }
+  var reader = new FileReader();
+  reader.onload = function () { $("doc").value = String(reader.result); showOk("Loaded " + f.name + "."); };
+  reader.readAsText(f);
+});
+$("apply").addEventListener("click", apply);
+$("commit").addEventListener("click", commit);
+$("download").addEventListener("click", download);
+
+$("token").value = token();
+poll();
+setInterval(poll, 2000);
+</script>
+</body>
+</html>
