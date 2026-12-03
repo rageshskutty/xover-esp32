@@ -631,6 +631,22 @@
       "tests": [
         "test_dspengine_prime"
       ]
+    },
+    {
+      "id": "V2-01",
+      "title": "PROV-GESTURE button gesture for BLE provisioning (waits for ADR-0027)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
+    },
+    {
+      "id": "V2-02",
+      "title": "BLE-PROV provisioning boot mode (waits for V2-01)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
     }
   ],
   "deferred_tests": [],
