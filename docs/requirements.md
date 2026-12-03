@@ -135,8 +135,10 @@ speaker tuning: the crossover, room correction and protection stay with the admi
 - ADR 0028 decision 5 put all seven bands on the input, before the crossover. This draft
   instead puts Rumble, Punch and Sub level on the sub outputs only, and the six speaker bands on
   the speaker outputs only, all before the protection stage (S5). The sub band shapes are new.
-  As a proposal: Rumble a low shelf at the bottom of the sub range, Punch a broad peak around the
-  kick drum fundamental. The designer picks them inside the sub crossover range.
+- The Sub group covers everything below 80 Hz (maintainer, 2026-12-03); the speaker bands work
+  above it. As a proposal, both sub bands stay below 80 Hz: Rumble a low shelf for the deepest
+  octave (roughly below 40 Hz), Punch a broad peak on the kick drum fundamental (roughly 50 to
+  70 Hz). Sub level is a plain gain on the sub outputs.
 - The speaker band shapes in ADR 0028 decision 5 stay. Its range of -12 dB to +6 dB is too wide for
   this requirement. The proposed limits are a cut of at most 6 dB and a boost of at most 3 dB
   per band (the same +3 dB boost limit as room correction), in steps of about 1.5 dB. Listening
