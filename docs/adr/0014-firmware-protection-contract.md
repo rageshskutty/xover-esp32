@@ -136,7 +136,7 @@ The device JSON stays one document and contains the protection block. The commit
 - **Decided 2026-11-22 by the maintainer, pending CODEOWNERS and hardware-safety review:** limiter lookahead 12 ms with attack 2 ms (section 3), and the protection mutation policy (section 6).
 - **Proposed by the maintainer 2026-11-23, hardened in section 6 P3, pending CODEOWNERS and hardware-safety review:** the admin window (physical 5 s hold or USB serial command, single use, 5-minute timeout, token required).
 - Still open for T07b: HTTPS for the admin routes, whether the serial arm command stays in production builds, and the size of the persistent event log.
-- A load-time group-delay check for the weighting (validator task).
+- A load-time group-delay check for the weighting: the check now exists (V1-02: `weighting_group_delay_ms` in tools/protection_oracle.py, enforced in tools/check.py, and `dspprot_static_check_gd` in C); wiring it into the load path remains with the validator task.
 - Exact ESP32-S3 module and verified memory budget.
 - Final numeric protection limits and coefficients for each real output, supplied by the designer tool from sourced data and reviewed by the owner.
 - Hardware mute GPIO, DC-blocking implementation, fuse/PTC selection, and bench measurements.

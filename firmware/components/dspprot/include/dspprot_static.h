@@ -44,6 +44,16 @@ dspprot_static_err_t dspprot_static_bound_db(const dspchain_cfg_t *cfg, size_t o
 dspprot_static_err_t dspprot_static_check(const dspchain_cfg_t *cfg,
                                           const dspprot_static_limits_t *lim,
                                           double max_db[DSPCHAIN_MAX_OUTPUTS]);
+/* V1-02, ADR 0014 section 3 design rule: weighting group delay at 20 Hz must not exceed
+ * (lookahead - attack) / fs = 10 ms. */
+#define DSPPROT_GD_F_HZ   20.0
+#define DSPPROT_GD_MAX_MS ((double)(XOVER_LIMITER_LOOKAHEAD_SAMPLES - XOVER_LIMITER_ATTACK_SAMPLES) * 1000.0 / 48000.0)
+/* Group delay in ms of the cascade at f_hz (sum of sections). Empty list gives 0. */
+dspprot_static_err_t dspprot_static_group_delay_ms(const dspchain_filter_t *f, size_t n,
+                                                   double f_hz, double *gd_ms);
+/* E_PROTECT if any output's weighting group delay at 20 Hz > DSPPROT_GD_MAX_MS. */
+dspprot_static_err_t dspprot_static_check_gd(const dspprot_cfg_t *p);
+
 const char *dspprot_static_err_str(dspprot_static_err_t e); /* "OK","E_PARAM","E_RANGE","E_PROTECT" */
 
 #endif /* DSPPROT_STATIC_H */

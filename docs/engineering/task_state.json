@@ -360,7 +360,7 @@
     {
       "id": "V1-02",
       "title": "PROT-GD weighting group-delay check",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -445,8 +445,8 @@
     },
     {
       "id": "V1-12",
-      "title": "CFG-VALIDATE validation facade and S6 fixtures (waits for V1-01, V1-02)",
-      "state": "blocked",
+      "title": "CFG-VALIDATE validation facade and S6 fixtures",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"

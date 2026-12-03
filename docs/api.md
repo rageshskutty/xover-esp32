@@ -170,6 +170,9 @@ the ADR 0017 peak-gain cap: `E_PROTECT` when `limit_db` is non-finite or above
 18, a slot cap is non-finite, above 18 or below `limit_db`, or the grid maximum
 exceeds `min(cap, limit)` (equal passes). Errors `E_PARAM`, `E_RANGE`,
 `E_PROTECT`; `dspprot_static_err_str` gives the names.
+V1-02: `dspprot_static_group_delay_ms(f, n, f_hz, gd_ms)` sums section group delays in ms
+(empty list 0); `dspprot_static_check_gd(p)` is `E_PROTECT` when any output's weighting
+group delay at 20 Hz exceeds `DSPPROT_GD_MAX_MS` (10 ms, ADR 0014 section 3).
 
 ### 2.2c adminwin and protstore (ADR 0022)
 

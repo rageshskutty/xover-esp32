@@ -166,9 +166,72 @@ static int test_limits(void)
     return 0;
 }
 
+static dspchain_filter_t gd_filter(dspchain_ftype_t t, double f, double q, double g)
+{
+    dspchain_filter_t x;
+    memset(&x, 0, sizeof(x));
+    x.type = t;
+    x.f_hz = f;
+    x.q = q;
+    x.gain_db = g;
+    return x;
+}
+
+static int gd_case(const dspchain_filter_t *f, size_t n, double want, int pass)
+{
+    double gd = 99.0;
+    dspprot_cfg_t p;
+    CHECK(dspprot_static_group_delay_ms(f, n, DSPPROT_GD_F_HZ, &gd) == DSPPROT_STATIC_OK);
+    CHECK(fabs(gd - want) <= 0.02);
+    memset(&p, 0, sizeof(p));
+    p.n_outputs = 1U;
+    p.out[0].n_weighting = (uint8_t)n;
+    for (size_t i = 0U; i < n; i++) {
+        p.out[0].weighting[i] = f[i];
+    }
+    CHECK((dspprot_static_check_gd(&p) == DSPPROT_STATIC_OK) == (pass != 0));
+    if (!pass) {
+        CHECK(dspprot_static_check_gd(&p) == DSPPROT_STATIC_E_PROTECT);
+    }
+    return 0;
+}
+
+static int test_group_delay(void)
+{
+    const double q = 0.7071;
+    dspchain_filter_t f[2];
+    double gd = 0.0;
+    CHECK(fabs(DSPPROT_GD_MAX_MS - 10.0) < 1e-12);
+    CHECK(gd_case(NULL, 0U, 0.0, 1) == 0);
+    f[0] = gd_filter(DSPCHAIN_F_LP2, 30.0, q, 0.0);
+    CHECK(gd_case(f, 1U, 9.0495, 1) == 0);
+    f[0] = gd_filter(DSPCHAIN_F_LP2, 50.0, q, 0.0);
+    CHECK(gd_case(f, 1U, 5.0915, 1) == 0);
+    f[0] = gd_filter(DSPCHAIN_F_LP2, 80.0, q, 0.0);
+    CHECK(gd_case(f, 1U, 2.9777, 1) == 0);
+    f[0] = gd_filter(DSPCHAIN_F_LP2, 25.0, q, 0.0);
+    CHECK(gd_case(f, 1U, 10.4747, 0) == 0);
+    f[0] = gd_filter(DSPCHAIN_F_LP2, 20.0, q, 0.0);
+    CHECK(gd_case(f, 1U, 11.2539, 0) == 0);
+    f[0] = gd_filter(DSPCHAIN_F_LP2, 30.0, q, 0.0);
+    f[1] = f[0];
+    CHECK(gd_case(f, 2U, 18.0991, 0) == 0);
+    f[0] = gd_filter(DSPCHAIN_F_LP1, 20.0, q, 0.0);
+    CHECK(gd_case(f, 1U, 3.9789, 1) == 0);
+    f[0] = gd_filter(DSPCHAIN_F_PEQ, 1000.0, 1.0, 6.0);
+    CHECK(gd_case(f, 1U, -0.1120, 1) == 0);
+    CHECK(dspprot_static_group_delay_ms(NULL, 1U, 20.0, &gd) == DSPPROT_STATIC_E_PARAM);
+    CHECK(dspprot_static_group_delay_ms(f, 1U, 20.0, NULL) == DSPPROT_STATIC_E_PARAM);
+    CHECK(dspprot_static_check_gd(NULL) == DSPPROT_STATIC_E_PARAM);
+    f[0] = gd_filter(DSPCHAIN_F_LP2, 5.0, q, 0.0);
+    CHECK(dspprot_static_group_delay_ms(f, 1U, 20.0, &gd) == DSPPROT_STATIC_E_RANGE);
+    return 0;
+}
+
 int main(void)
 {
-    if (test_vectors() != 0 || test_grid() != 0 || test_examples() != 0 || test_limits() != 0) {
+    if (test_vectors() != 0 || test_grid() != 0 || test_examples() != 0 || test_limits() != 0 ||
+        test_group_delay() != 0) {
         return 1;
     }
     puts("PASS: test_dspprot_static");
