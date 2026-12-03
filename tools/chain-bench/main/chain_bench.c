@@ -153,7 +153,7 @@ static bool cb_setup(void)
     dspfeed_init(&s_feed);
     dspengine_init(&s_engine);
     if (dspengine_set_protect(&s_engine, dspprot_process, prot, dspprot_slot_mask(prot),
-                              ceil_lin) != DSPCHAIN_OK ||
+                              ceil_lin, XOVER_LIMITER_LOOKAHEAD_SAMPLES) != DSPCHAIN_OK ||
         dspengine_request_activate(&s_engine, chain) != DSPCHAIN_OK) {
         printf("CHAIN-BENCH FAIL engine\n");
         return false;
