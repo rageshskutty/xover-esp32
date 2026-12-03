@@ -360,7 +360,7 @@
     {
       "id": "V1-02",
       "title": "PROT-GD weighting group-delay check",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -388,41 +388,51 @@
     {
       "id": "V1-05",
       "title": "MUTE-POLICY DAC mute pin predicate",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xomute"
+      ],
       "model": "haiku"
     },
     {
       "id": "V1-06",
       "title": "FEED block feeder (RT) and public tdm_pack.h",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_dspfeed"
+      ],
       "model": "sonnet"
     },
     {
       "id": "V1-07",
       "title": "TOKEN upload token format and check",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_token_auth"
+      ],
       "model": "haiku"
     },
     {
       "id": "V1-08",
       "title": "CONSOLE-PARSE USB console line parser",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xocons_parse"
+      ],
       "model": "haiku"
     },
     {
       "id": "V1-09",
       "title": "HTTP-REQ routes, bounds, auth, error map",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_request_bounds"
+      ],
       "model": "sonnet"
     },
     {
@@ -437,8 +447,8 @@
     },
     {
       "id": "V1-12",
-      "title": "CFG-VALIDATE validation facade and S6 fixtures (waits for V1-01, V1-02)",
-      "state": "blocked",
+      "title": "CFG-VALIDATE validation facade and S6 fixtures",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -461,8 +471,8 @@
     },
     {
       "id": "V1-15",
-      "title": "SECRETS-NVS token and Wi-Fi credentials (waits for V1-07)",
-      "state": "blocked",
+      "title": "SECRETS-NVS token and Wi-Fi credentials",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "haiku"
@@ -470,15 +480,15 @@
     {
       "id": "V1-16",
       "title": "AUDIT-NVS audit backend",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "haiku"
     },
     {
       "id": "V1-17",
-      "title": "DSP-TASK core-1 audio task (T41) (waits for V1-06)",
-      "state": "blocked",
+      "title": "DSP-TASK core-1 audio task (T41)",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -486,7 +496,7 @@
     {
       "id": "V1-18",
       "title": "DAC-INIT PCM5122 init at boot",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
@@ -578,18 +588,25 @@
       "inferred": false,
       "tests": [],
       "model": "haiku"
-    }
-  ],
-  "deferred_tests": [
-    {
-      "path": "host/tests/test_request_bounds.c",
-      "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
     },
     {
-      "path": "host/tests/test_token_auth.c",
-      "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
+      "id": "V1-30",
+      "title": "LOOPBACK-RAW I2S internal loopback self-test (ADR 0024)",
+      "state": "open",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
+    },
+    {
+      "id": "V1-31",
+      "title": "LOOPBACK-DSP DSP chain through the loopback (waits for V1-17, V1-30)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
     }
   ],
+  "deferred_tests": [],
   "blocked": [
     {
       "id": "STEP4",

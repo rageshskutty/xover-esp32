@@ -17,7 +17,7 @@ import math
 from pathlib import Path
 
 import numpy as np
-from scipy.signal import sosfreqz
+from scipy.signal import group_delay, sosfreqz
 
 FS_HZ = 48000.0
 ZERO_FLOOR_DB = -200.0
@@ -32,6 +32,7 @@ GAIN_TYPES = ("peq", "lshelf", "hshelf")
 FILTER_TYPES = ("lp1", "hp1", "lp2", "hp2", "peq", "lshelf", "hshelf",
                 "ap1", "ap2", "notch")
 PEAK_GAIN_CAP_DB = 18.0
+GD_MAX_MS = 10.0  # (576 - 96) / 48 kHz, ADR 0014 section 3
 PEAK_GAIN_STEPS = math.floor(96.0 * math.log2((FS_HZ / 2.0) / F_MIN_HZ))
 PEAK_GAIN_GRID = np.append(
     20.0 * 2.0 ** (np.arange(PEAK_GAIN_STEPS + 1) / 96.0), FS_HZ / 2.0)
@@ -198,6 +199,16 @@ def filter_response(filters, frequencies_hz, fs_hz=FS_HZ):
     if not np.all(np.isfinite(h.real)) or not np.all(np.isfinite(h.imag)):
         raise ValueError("filter response is non-finite")
     return h
+
+
+def weighting_group_delay_ms(filters, f_hz=20.0, fs_hz=FS_HZ):
+    """Sum of section group delays (scipy.signal.group_delay) at f_hz, in ms."""
+    total = 0.0
+    for item in filters:
+        row = design_filter(item, fs_hz)
+        _, gd = group_delay((row[:3], row[3:]), w=[f_hz], fs=fs_hz)
+        total += float(gd[0])
+    return total * 1000.0 / fs_hz
 
 
 def _mix_weight(value):
