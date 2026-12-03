@@ -28,3 +28,15 @@ CONFIG_BT_NIMBLE_NVS_PERSIST=n
 # BLE controller code in flash frees shared SRAM (IDF help: over 20 KB) for the IRAM DSP path (ADR 0029). BLE runs only in the provisioning mode, so the slower
 # controller does not matter there.
 CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
+# Internal RAM budget (ADR 0029 amendment, measured on the board 2026-12-03). With PSRAM on, IDF
+# defaults to 16 static RX and 16 static TX Wi-Fi buffers in internal RAM; together with the 46 KB
+# I2S DMA that left no stack for the audio input task and no beacon buffer for the soft-AP (panic).
+# Few clients and low throughput are enough here: 10 static RX, dynamic TX (PSRAM first).
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=10
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER=y
+CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=32
+# Wi-Fi and lwIP code in flash instead of IRAM: frees internal SRAM for the heap; only peak Wi-Fi
+# throughput drops. The DSP path keeps its own IRAM (ADR 0029 decision 4).
+CONFIG_ESP_WIFI_IRAM_OPT=n
+CONFIG_ESP_WIFI_RX_IRAM_OPT=n
+CONFIG_LWIP_IRAM_OPTIMIZATION=n

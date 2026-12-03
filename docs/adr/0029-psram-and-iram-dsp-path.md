@@ -41,3 +41,19 @@ datasheet v1.8 Table 1-1; docs/bom.md).
 - `IRAM_ATTR` on each function: same result, but spreads a target attribute through host-tested
   pure C files. Linker fragments keep the sources unchanged.
 - Leave PSRAM off: rejected by the maintainer; every new feature competed for the same 512 KB.
+
+## Amendment 2026-12-03 (V2-08b): internal RAM budget, measured on the board
+The first board boot with PSRAM (and the firmware before it) panicked in the Wi-Fi soft-AP start
+(`alloc eb len=752 fail`, then LoadProhibited in `ieee80211_hostap_attach`), and the audio input task
+failed with `ESP_ERR_NO_MEM`. Debug heap logs (agent capture on the board, product firmware, not
+HW-VERIFIED; raw logs in docs/bringup-logs/product-boot-20261203-heap-*.txt) showed:
+- before: internal free 57623 bytes before `tdmout_init`, 10451 after it (I2S DMA about 47 KB);
+- PSRAM had switched the IDF Wi-Fi defaults to 16 static RX and 16 static TX buffers (internal).
+
+Decision: 10 static RX buffers, dynamic TX buffers (PSRAM first), and Wi-Fi and lwIP code in flash
+(`ESP_WIFI_IRAM_OPT`, `ESP_WIFI_RX_IRAM_OPT`, `LWIP_IRAM_OPTIMIZATION` off). The I2S DMA sizes are
+unchanged (verified by the loopback runs). After: internal free 86147 bytes before `tdmout_init`;
+audio task running (engine muted); user AP up with 22463 bytes internal free, largest block 14336;
+no panic in 25 s. Static DIRAM use 275095 of 341760 bytes (80.49 %). Peak Wi-Fi throughput is lower,
+which the control page does not need. Margin above about 20 KB internal is still small: new core 0
+features must log internal heap with the user AP up.
