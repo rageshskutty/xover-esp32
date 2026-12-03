@@ -159,6 +159,18 @@ RT:
   the ceiling. Other slots are not touched; 0 or more than 64 frames zero the
   covered buffers.
 
+### 2.2d dspprot_static (V1-01, ADR 0017)
+
+`dspprot_static.h` (core 0, double precision): `dspprot_static_grid` fills the
+983-point grid (20 Hz * 2^(k/96), k = 0..981, then 24 kHz).
+`dspprot_static_bound_db(cfg, out_index, f_hz, n, bound_db)` is the conservative
+bound of one output in dB (sum of |w| * pre * output chain * gain; polarity and
+delay ignored; 0 gives -400 dB). `dspprot_static_check(cfg, lim, max_db)` is
+the ADR 0017 peak-gain cap: `E_PROTECT` when `limit_db` is non-finite or above
+18, a slot cap is non-finite, above 18 or below `limit_db`, or the grid maximum
+exceeds `min(cap, limit)` (equal passes). Errors `E_PARAM`, `E_RANGE`,
+`E_PROTECT`; `dspprot_static_err_str` gives the names.
+
 ### 2.2c adminwin and protstore (ADR 0022)
 
 `admin_window.h` (pure, host-tested): admin window state machine. Inputs:
@@ -222,6 +234,43 @@ esp_err_t tdmout_deinit(void);
 esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes,
                        size_t *bytes_written, uint32_t timeout_ms);
 ```
+
+### 2.7 xosec (ADR 0023 D9)
+
+`xosec.h` (pure, host-tested): upload token format and bearer check. The token
+is 32 random bytes, carried as 64 hex characters (`xosec_hex_to_token`,
+`E_FORMAT` for anything other than 64 hex digits, output zeroed; upper case
+accepted; `xosec_token_to_hex` writes lower case). `xosec_check_bearer` takes
+`Authorization: Bearer <64 hex>` (exactly 71 bytes): `E_NOTOKEN` when no token
+is stored, `E_AUTH` for a missing, malformed or wrong header, `OK` on a match
+compared with `adminwin_secret_equal` (X2). Errors `E_PARAM`, `E_FORMAT`,
+`E_NOTOKEN`, `E_AUTH`. No function prints or logs the token.
+`tdm_pack.h` is public (ADR 0023 D3): `tdm_pack_4slot` and `tdm_pack_2slot` pack
+planar int32 channels into frame-major lane words (lane 0: 4 words per frame,
+lane 1: 2 words per frame). `dspfeed.h` (V1-06) uses it to turn one 64-frame block into lane words.
+### 2.6 xoapp appsm (ADR 0023 D6)
+
+Pure state machine, no ESP-IDF include (`appsm.h`). States: BOOT, UNPROVISIONED,
+NO_CONFIG, MUTED, RUN, APPLYING, ADMIN, FAULT. `appsm_event` applies the event
+table (unlisted pair: `APPSM_E_STATE`, nothing changes; `APPSM_EV_FAULT` from
+any state latches FAULT, every other event in FAULT is `APPSM_E_STATE`).
+`appsm_tx_begin`/`appsm_tx_end` are the ADR 0011 transaction gate: one of
+APPLY, COMMIT, ADMIN_COMMIT at a time, a second begin returns `APPSM_E_BUSY`.
+COMMIT is rate limited to one per `APPSM_COMMIT_MIN_INTERVAL_MS` (10000) after
+the last successful commit, measured with wrapping `uint32_t` arithmetic.
+`appsm_tx_end` always frees the gate for the active tx.
+### 2.5 xocfg: cfgstore (ADR 0023 D5)
+
+`cfgstore.h`, pure C, core 0 only. A/B record of the device JSON over an
+injected flash shim `cfgstore_io_t` (read, erase, NOR write; all return 0 on
+success). Record: 32-byte header (magic `XCF1`, schema 1, seq, length 1..32768,
+CRC-32 over header bytes 0..15 and payload, commit marker at offset 20) then
+the payload. `cfgstore_load` returns the committed record with the newest
+wrap-safe seq (`E_NONE` if none; `E_PARAM` if `cap < len`). `cfgstore_save`
+writes the other slot: erase, header (marker staged), payload, read-back
+verify, marker to zero, marker read-back. A record is active only once its
+marker is zero, so power loss at any byte leaves the previous record active.
+Errors: `OK`, `E_PARAM`, `E_NONE`, `E_IO`, `E_VERIFY` (`cfgstore_err_str`).
 
 ## 3. Configuration file
 

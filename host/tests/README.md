@@ -18,7 +18,6 @@ The following files are present under `host/tests/` but are intentionally not re
 | `test_s7_ramp.c` | `dsp_s7_ramp.h` | Orphaned ramp helper test |
 | `test_spsc_ring.c` | `audiosrc_ring.h` | Orphaned audio ring test |
 | `test_tdm_pack.c` | `tdm_pack.h` | Orphaned TDM packer test |
-| `test_token_auth.c` | `xoweb_auth.h` | Orphaned web token-auth test |
 
 This inventory is based on source/header presence in the inspected branch tree. It is not a claim that these modules are unnecessary; preserve the source files until a maintainer decides whether to restore, port, or remove them.
 
