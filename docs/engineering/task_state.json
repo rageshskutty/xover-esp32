@@ -651,17 +651,9 @@
       "model": "sonnet"
     },
     {
-      "id": "V2-04",
-      "title": "SRC-CLICK source button and click detector",
-      "state": "open",
-      "inferred": false,
-      "tests": [],
-      "model": "sonnet"
-    },
-    {
       "id": "V2-05",
-      "title": "SRC-SELECT source list and prompt (waits for V2-04)",
-      "state": "blocked",
+      "title": "SRC-SELECT source list and web selection",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
