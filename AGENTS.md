@@ -1,6 +1,6 @@
 # AGENTS.md - rules for AI agents working in this repo
 
-Read order: this file, then docs/engineering/task_state.json and docs/engineering/03_task_catalog.md (what to do; docs/PLAN.md is retired history), docs/design.md (how it
+Read order: this file, then docs/engineering/task_state.json and docs/engineering/08_v1_plan_hld.md (what to do for v1; one card at a time from 09_/10_task_cards_v1_*.md, executor prompt docs/engineering/prompts/executor_v1.md; 03_task_catalog.md is earlier history; docs/PLAN.md is retired history), docs/design.md (how it
 works), docs/api.md (contracts). If a task prompt conflicts with this file,
 this file wins. If this file conflicts with the human maintainer, the human wins.
 
@@ -107,7 +107,7 @@ Non-goals for v1: FIR, 96 kHz, feedback graphs, Bluetooth/AirPlay input.
 - The change touches a CODEOWNERS path or safety behaviour.
 
 ## 5. Workflow
-1. Pick the lowest-numbered task with state `open` in docs/engineering/task_state.json; its card is in docs/engineering/03_task_catalog.md or a later `docs/engineering/0N_task_cards_*.md`. Do not start a task
+1. Pick the lowest-numbered task with state `open` in docs/engineering/task_state.json; its card is in docs/engineering/03_task_catalog.md or a later `docs/engineering/NN_task_cards_*.md`. Do not start a task
    whose dependencies are not merged.
 2. Branch `task/T05-short-name`. Commit messages: `T05: add biquad DF2T`.
 3. Write the tests first, then the code, then docs.

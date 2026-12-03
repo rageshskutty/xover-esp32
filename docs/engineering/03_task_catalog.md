@@ -415,6 +415,8 @@ The maintainer confirmed on 2026-12-01 that the board has 16 MB flash (N16R8 dat
 
 ## Roadmap to version 1 without Wi-Fi streaming
 
+**Superseded 2026-12-03 by `08_v1_plan_hld.md`** (task graph, waves, model per card), ADR 0023 (decisions) and the cards in `09_task_cards_v1_core.md` and `10_task_cards_v1_app.md`. T41 is V1-17, T43 is V1-20, PROT-STATIC is V1-01, CFG-LIFECYCLE is V1-21, CTRL-API is V1-22, WEB-UI is V1-24. The list below is kept as history.
+
 Order of work after this planning PR. Each line is one card and one PR.
 
 1. Maintainer actions still open: ADR 0015, 0016 and 0017 (Step 4 only). Done 2026-12-01: ADR 0018, D-LANE1 = L1-B, the 100 us budget, the lane 1 pins and 16 MB flash.
