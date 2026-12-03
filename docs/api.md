@@ -330,7 +330,28 @@ application never calls `dspengine_clear_fault`.
   latched). It never unmutes outside the S2 rules; a muted engine is only re-stored.
 - NVS: namespace `xover_app`, key `src` (u8 id), written on a successful change only.
 - `src` field of `/api/user` (`PUT`: `"src":"aux"`; `GET`: `"src"` and `"list"` of available
-  names): the HTTP route is card V2-06; this card ships only the parse and apply above.
+  names): the HTTP routes are in section 3 (V2-06).
+
+### 2.6d xoapp xouser, xouserap: user access point (ADR 0028 decision 4, V2-06)
+
+`xouser.h`, pure C: `xouser_parse(body, len, &req)` reads the `PUT /api/user` body. Only `src` is known in
+this version; any subset (including `{}`) is accepted. Malformed JSON, a wrong type, a duplicate key, depth
+over 8, over 64 members or a length outside 1..256: `XOUSER_E_SCHEMA`. An unknown key (`vol_db` and `eq` are
+rejected until V2-07) or a `src` over 32 characters: `XOUSER_E_RANGE`. `xouser_get_json` builds
+`{"src":"aux","list":["aux"]}`. `xorate_t`/`xorate_allow`: at most 4 calls in any 1000 ms, denied calls use no slot.
+`xoapp.h`: `xoapp_user_apply(json, len)` (rate limit, parse, then `xoapp_src_apply`; `XO_E_BUSY` over 4 per
+second or while a transaction runs, `XO_E_SCHEMA`, `XO_E_RANGE`; nothing changes on error) and
+`xoapp_user_json(out, cap)` (0 on error).
+
+`userap_plan.h`, pure C: hand-over state machine (`userap_hand_event/next/done`, `userap_hand_admin_ap_allowed`):
+the user AP is stopped before the admin AP starts and started again after the window closes, for every
+close reason; the two are never requested together. `userap_pass_valid` (8..63 printable ASCII),
+`userap_pass_generate` (12 characters, 32-symbol alphabet without look-alikes), `userap_ssid` (`xover-XXXX`).
+`xouserap.h` (target): `xouserap_start`, `xouserap_set_pass`, `xouserap_set_enabled`, `xouserap_show`,
+`xouserap_set_routes`. NVS namespace `xover_sec`, keys `uap_pass` (string) and `uap_on` (u8, default on); the
+passphrase is never logged. `xonet_ap_start_wpa2(ssid, pass, channel, max_stations)`: visible WPA2-PSK soft-AP
+(the user AP uses up to 4 clients and the admin AP channel setting). `adminwin_idf_set_handover(before, after)`:
+hooks around the admin AP start and stop. Console: `userap set <pass>|show|off|on`.
 
 ### 2.5 xocfg: cfgstore (ADR 0023 D5)
 
@@ -444,8 +465,14 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 | PUT | `/api/config` | yes | config document | `{"ok":true}` |
 | POST | `/api/config/commit` | yes | empty | `{"ok":true,"seq":N}` |
 | GET | `/api/response?id=<out id>` | no | - | `{"f_hz":[...],"db":[...]}` |
+| GET | `/api/user` | no | - | `{"src":"aux","list":["aux"]}` (`vol_db` and `eq` with V2-07) |
+| PUT | `/api/user` | no | `{"src":"aux"}`, at most 256 bytes | `{"ok":true}`; `E_RANGE`, `E_SCHEMA`, `E_BUSY` (over 4 per second or busy) |
 | GET | `/admin` or `/` (8080) | no | - | `admin.html` |
 | PUT | `/admin/config` (8080) | yes | config document with protection | `{"ok":true}` |
+
+The user AP server (WPA2 soft-AP, port 8081 because port 80 belongs to the station server) serves only
+`/`, `/api/status`, `GET` and `PUT /api/user`, and only to clients of the AP interface; the admin and
+config routes are never registered on it. The `/api/user` routes need no token on either server.
 
 Errors are `{"err":"E_..."}` with status: `E_SCHEMA`, `E_RESOURCE`, `E_RANGE`,
 `E_UNSTABLE`, `E_EMPTY` 400; `E_AUTH`, `E_NOTOKEN` 401; `E_PROTECT` 422;

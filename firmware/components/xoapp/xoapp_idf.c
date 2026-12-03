@@ -38,6 +38,8 @@
 #include "xocfg_resp.h"
 #include "xomute.h"
 #include "xosrc.h"
+#include "xouser.h"
+#include "xouserap.h"
 #include "xonet.h"
 #include "xoweb_srv.h"
 #include "xosec.h"
@@ -678,6 +680,39 @@ xo_err_t xoapp_src_apply(const char *name)
     return rc;
 }
 
+/* ---- /api/user (ADR 0028 decision 4, V2-06): no token; at most 4 changes per second ---- */
+static xorate_t s_user_rate;
+static portMUX_TYPE s_user_rate_mux = portMUX_INITIALIZER_UNLOCKED;
+
+xo_err_t xoapp_user_apply(const char *json, size_t len)
+{
+    portENTER_CRITICAL(&s_user_rate_mux);
+    const bool allowed = xorate_allow(&s_user_rate, now_ms());
+    portEXIT_CRITICAL(&s_user_rate_mux);
+    if (!allowed) {
+        return XO_E_BUSY;
+    }
+    xouser_req_t req;
+    const xouser_err_t pe = xouser_parse(json, len, &req);   /* nothing changes unless the whole body is valid */
+    if (pe == XOUSER_E_RANGE) {
+        return XO_E_RANGE;
+    }
+    if (pe != XOUSER_OK) {
+        return XO_E_SCHEMA;
+    }
+    return req.has_src ? xoapp_src_apply(req.src) : XO_OK;
+}
+
+size_t xoapp_user_json(char *out, size_t cap)
+{
+    if (out == NULL || cap == 0U || !lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {
+        return 0U;
+    }
+    const size_t n = xouser_get_json(&s_src, out, cap);
+    (void)xSemaphoreGive(s_tx);
+    return n;
+}
+
 xo_err_t xoapp_commit(uint32_t *seq)
 {
     if (!lock_tx(0)) {
@@ -967,6 +1002,11 @@ static void boot(void)
         ESP_LOGE(TAG, "step 6: admin routes not registered, outputs stay muted");
         latch_fault(REASON_INIT);
         return;
+    }
+    /* The user AP is not safety relevant: a failure here is logged and the outputs are unaffected. The
+     * hand-over hooks are registered before adminwin_idf_start so the window stops the user AP first. */
+    if (xoweb_user_register() != ESP_OK || xouserap_start() != ESP_OK) {
+        ESP_LOGE(TAG, "step 6: user access point unavailable");
     }
     if (adminwin_idf_start() != ESP_OK) {
         ESP_LOGE(TAG, "step 6: admin window unavailable, outputs stay muted");

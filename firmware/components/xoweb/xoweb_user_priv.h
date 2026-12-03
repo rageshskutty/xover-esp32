@@ -1,0 +1,8 @@
+#pragma once
+/* /api/user handlers shared by the station server and the user AP server (V2-06). Target only. */
+#include "esp_err.h"
+#include "esp_http_server.h"
+#include "xoweb_req.h"
+
+/* GET/PUT /api/user. Uses a small stack buffer, so the station server need not take its shared document buffer. */
+esp_err_t xoweb_user_route(httpd_req_t *req, xoweb_route_t route);

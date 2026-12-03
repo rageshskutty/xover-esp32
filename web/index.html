@@ -45,6 +45,12 @@ button{margin:4px 6px 4px 0;padding:6px 10px}
 </section>
 
 <section>
+<h2>Source</h2>
+<select id="src" disabled></select>
+<div id="uerr" style="color:#b00020;min-height:1.2em;margin:6px 0"></div>
+</section>
+
+<section>
 <h2>Upload token</h2>
 <input id="token" type="password" autocomplete="off" placeholder="64 hex characters">
 <p style="font-size:0.85em;color:#555">Kept in this browser tab only (sessionStorage), never sent anywhere except this device.</p>
@@ -132,6 +138,35 @@ function poll() {
     .catch(function () { $("offline").textContent = "Device not reachable."; });
 }
 
+function loadUser() {
+  fetch("/api/user", { cache: "no-store" })
+    .then(function (r) { return r.json(); })
+    .then(function (u) {
+      var sel = $("src");
+      if (document.activeElement === sel) { return; }
+      sel.textContent = "";
+      (u.list || []).forEach(function (n) {
+        var o = document.createElement("option");
+        o.value = n; o.textContent = n;
+        sel.appendChild(o);
+      });
+      sel.value = u.src;
+      sel.disabled = false;
+    })
+    .catch(function () { $("src").disabled = true; });
+}
+
+function putSource() {
+  $("uerr").textContent = "";
+  fetch("/api/user", { method: "PUT", headers: { "Content-Type": "application/json" },
+                       body: JSON.stringify({ src: $("src").value }) })
+    .then(function (r) {
+      if (r.ok) { loadUser(); return; }
+      return readError(r).then(function (code) { $("uerr").textContent = explain(code); loadUser(); });
+    })
+    .catch(function () { $("uerr").textContent = "Request failed: device not reachable."; });
+}
+
 function readError(r) {
   return r.text().then(function (body) {
     var code = "";
@@ -197,12 +232,14 @@ $("file").addEventListener("change", function () {
   reader.onload = function () { $("doc").value = String(reader.result); showOk("Loaded " + f.name + "."); };
   reader.readAsText(f);
 });
+$("src").addEventListener("change", putSource);
 $("apply").addEventListener("click", apply);
 $("commit").addEventListener("click", commit);
 $("download").addEventListener("click", download);
 
 $("token").value = token();
 poll();
+loadUser();
 setInterval(poll, 2000);
 </script>
 </body>

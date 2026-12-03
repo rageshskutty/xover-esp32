@@ -141,6 +141,27 @@ int main(void)
 
     CHECK(expect_err("wifi set ho\x07me", strlen("wifi set ho\x07me"), XOCONS_E_ARGS));
 
+    /* V2-06: userap set|show|off|on; the passphrase is 8..63 characters (WPA2-PSK) */
+    CHECK(parse_ok("userap set hunter2hunter2", strlen("userap set hunter2hunter2"), &r));
+    CHECK(r.cmd == XOCONS_CMD_USERAP_SET && strcmp(r.pass, "hunter2hunter2") == 0);
+    CHECK(parse_ok("userap show", strlen("userap show"), &r) && r.cmd == XOCONS_CMD_USERAP_SHOW);
+    CHECK(parse_ok("userap off", strlen("userap off"), &r) && r.cmd == XOCONS_CMD_USERAP_OFF);
+    CHECK(parse_ok("userap on", strlen("userap on"), &r) && r.cmd == XOCONS_CMD_USERAP_ON);
+    CHECK(expect_err("userap set short", strlen("userap set short"), XOCONS_E_ARGS));
+    CHECK(expect_err("userap set", strlen("userap set"), XOCONS_E_ARGS));
+    CHECK(expect_err("userap set a b", strlen("userap set a b"), XOCONS_E_ARGS));
+    CHECK(expect_err("userap show now", strlen("userap show now"), XOCONS_E_ARGS));
+    CHECK(expect_err("userap", strlen("userap"), XOCONS_E_ARGS));
+    CHECK(expect_err("userap foo", strlen("userap foo"), XOCONS_E_UNKNOWN));
+    n = make_line(buf, sizeof buf, "userap set ", 'p', 63U, "");
+    CHECK(parse_ok(buf, n, &r) && r.cmd == XOCONS_CMD_USERAP_SET && strlen(r.pass) == 63U);
+    n = make_line(buf, sizeof buf, "userap set ", 'p', 64U, "");
+    CHECK(expect_err(buf, n, XOCONS_E_ARGS));
+    n = make_line(buf, sizeof buf, "userap set ", 'p', 7U, "");
+    CHECK(expect_err(buf, n, XOCONS_E_ARGS));
+    CHECK(strstr(xocons_help_text(), "userap set <pass>") != NULL);
+    CHECK(strstr(xocons_help_text(), "userap show") != NULL);
+
     CHECK(xocons_parse_line(NULL, 0U, &r) == XOCONS_E_PARAM);
     CHECK(xocons_parse_line("help", 4U, NULL) == XOCONS_E_PARAM);
 

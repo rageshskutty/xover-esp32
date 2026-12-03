@@ -14,6 +14,10 @@
 esp_err_t xonet_start(void);
 /* Admin AP on (APSTA if STA credentials exist, else AP): hidden, open, max 1 station. */
 esp_err_t xonet_ap_start(const char *ssid, uint8_t channel);
+/* User AP (ADR 0028 decision 4, V2-06): visible, WPA2-PSK (passphrase 8..63 characters, never logged),
+ * channel as given (the STA channel wins in APSTA), up to max_stations clients. Same single soft-AP as
+ * the admin AP: stop one before starting the other. */
+esp_err_t xonet_ap_start_wpa2(const char *ssid, const char *pass, uint8_t channel, uint8_t max_stations);
 esp_err_t xonet_ap_stop(void);                 /* back to STA (or Wi-Fi off without credentials) */
 uint32_t xonet_sta_ip(void);                   /* network byte order as lwIP stores it; 0 if none */
 uint32_t xonet_ap_ip(void);

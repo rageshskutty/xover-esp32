@@ -88,6 +88,8 @@ static atomic_int s_auth_pending;         /* auth failures posted but not yet ap
 static adminwin_t s_snap;                 /* copy of the state machine for adminwin_idf_auth_allowed */
 static portMUX_TYPE s_snap_lock = portMUX_INITIALIZER_UNLOCKED;
 static adminwin_led_t s_last_led = ADMINWIN_LED_OFF;
+static bool (*s_before_ap)(void);         /* user AP hand-over hooks, set before start */
+static void (*s_after_ap)(void);
 
 static uint32_t now_ms(void)
 {
@@ -155,6 +157,16 @@ esp_err_t adminwin_idf_set_routes(const httpd_uri_t *routes, size_t n)
     }
     s_routes = routes;
     s_route_count = n;
+    return ESP_OK;
+}
+
+esp_err_t adminwin_idf_set_handover(bool (*before_ap)(void), void (*after_ap)(void))
+{
+    if (s_queue != NULL) {
+        return ESP_ERR_INVALID_STATE; /* the glue task reads the hooks: set them before start */
+    }
+    s_before_ap = before_ap;
+    s_after_ap = after_ap;
     return ESP_OK;
 }
 
@@ -256,6 +268,10 @@ static esp_err_t ap_start(void)
     wifi_config_t cfg;
     memset(&cfg, 0, sizeof(cfg));
     esp_err_t rc = events_register();
+    if (rc == ESP_OK && s_before_ap != NULL && !s_before_ap()) {
+        ESP_LOGE(TAG, "user AP could not be stopped: the admin AP is not started");
+        rc = ESP_ERR_INVALID_STATE;
+    }
     if (rc == ESP_OK) {
         rc = ap_ssid(&cfg);
     }
@@ -404,6 +420,9 @@ static void admin_task(void *arg)
                 atomic_store(&s_sealed, true);
                 atomic_store(&s_window_open, false);
                 ap_stop();
+                if (s_after_ap != NULL) {
+                    s_after_ap(); /* the user AP comes back, whatever the close reason */
+                }
                 ESP_LOGI(TAG, "admin window closed (%s)", adminwin_reason_str(adminwin_last_reason(&aw)));
             }
         }

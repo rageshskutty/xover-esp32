@@ -15,6 +15,7 @@
 #include "xoprov.h"
 #include "xosec.h"
 #include "xosec_nvs.h"
+#include "xouserap.h"
 
 #define CONS_BUF_BYTES     512U
 #define CONS_TASK_NAME     "xo_cons"
@@ -28,7 +29,7 @@
 #define CONS_STATUS_CAP    128U
 #define CONS_SECRET_ECHO   '*'
 
-static const char *const k_secret_prefix[] = { "wifi set ", "token set " };
+static const char *const k_secret_prefix[] = { "wifi set ", "token set ", "userap set " };
 #define CONS_SECRET_PREFIXES (sizeof(k_secret_prefix) / sizeof(k_secret_prefix[0]))
 
 void xoapp_reload_token(void);
@@ -187,6 +188,14 @@ static void cons_status(void)
     cons_reply(buf);
 }
 
+static void cons_userap_show(void)
+{
+    char buf[XOUSERAP_SHOW_CAP];
+    xouserap_show(buf, sizeof(buf));
+    cons_reply(buf);
+    cons_wipe(buf, sizeof(buf));
+}
+
 static void cons_handle_line(const char *line, size_t len)
 {
     xocons_req_t req;
@@ -220,6 +229,18 @@ static void cons_handle_line(const char *line, size_t len)
         break;
     case XOCONS_CMD_ADMIN_ARM:
         cons_reply_esp(adminwin_idf_serial_arm(), "OK");
+        break;
+    case XOCONS_CMD_USERAP_SET:
+        cons_reply_esp(xouserap_set_pass(req.pass), "OK");
+        break;
+    case XOCONS_CMD_USERAP_SHOW:
+        cons_userap_show();
+        break;
+    case XOCONS_CMD_USERAP_OFF:
+        cons_reply_esp(xouserap_set_enabled(false), "OK");
+        break;
+    case XOCONS_CMD_USERAP_ON:
+        cons_reply_esp(xouserap_set_enabled(true), "OK");
         break;
     case XOCONS_CMD_PROV_START:
         cons_prov_start();
