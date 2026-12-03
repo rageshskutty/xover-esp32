@@ -285,6 +285,23 @@ APPLY, COMMIT, ADMIN_COMMIT at a time, a second begin returns `APPSM_E_BUSY`.
 COMMIT is rate limited to one per `APPSM_COMMIT_MIN_INTERVAL_MS` (10000) after
 the last successful commit, measured with wrapping `uint32_t` arithmetic.
 `appsm_tx_end` always frees the gate for the active tx.
+
+### 2.6b xoapp (ADR 0023 D4-D7, D11; V1-21, target only)
+
+`xoapp.h`, core 0. `xoapp_run` never returns: it starts the `xo_app` task (core 0,
+priority 5), which runs the HLD 3.2 boot sequence and then a 100 ms loop (fault
+check, retired-arena release, admin window open/close tracking). A 10 ms
+`esp_timer` drives `XOVER_PIN_DAC_MUTE_N` from `xomute_pin_high` (D4); the pin is
+re-evaluated directly after every state change. `xoapp_apply`, `xoapp_commit`
+and `xoapp_admin_commit` take one non-blocking lock (`E_BUSY` if held) and map
+failures to `xo_err_t`: `E_FAULT` (latched FAULT, or no activation ack in 250 ms),
+`E_UNPROVISIONED` (no protection record), `E_BUSY` (another transaction, commit
+rate limit, admin window open, engine busy), `E_NONE` (commit with no active
+document), `E_PROTECT_LOCKED` (`xoapp_admin_commit` while no window is open),
+`E_IO` (storage), plus the `xocfg_validate`/`xocfg_build` codes. `xoapp_status_json`
+writes the D11 object (returns 0 if `cap` is too small). `xoapp_check_token`
+answers `E_AUTH`, or `E_BUSY` for one second after a failed check. The
+application never calls `dspengine_clear_fault`.
 ### 2.5 xocfg: cfgstore (ADR 0023 D5)
 
 `cfgstore.h`, pure C, core 0 only. A/B record of the device JSON over an
@@ -314,18 +331,23 @@ mode the P1 lock against `committed` (`E_PROTECT_LOCKED`, also when `committed`
 is NULL). `ADMIN` skips only the P1 lock. On failure `*out` is zeroed.
 `xo_err_str` names the 15 `xo_err_t` codes without the `XO_` prefix.
 
-### 2.5c xocfg: arenas and build (ADR 0023)
+### 2.5c xocfg: arenas and build (ADR 0023, amended by ADR 0025)
 
-`xocfg_build.h`, core 0 only. `xocfg_arenas_t` holds two static arenas of
-`XOCFG_ARENA_BYTES` (53120, the measured worst case of 96 sections plus
-`dspprot_size_max()`). `xocfg_build` builds a validated candidate (chain at
-offset 0, protection at the next 8-byte boundary) into the first free arena,
-marks it busy and returns its index; `E_BUSY` if none is free, library errors map
-to `E_RANGE`, `E_UNSTABLE`, `E_NOMEM`, else `E_PARAM`, and a failed build leaves
-the arena free. `xocfg_install_protect` sets the engine hook (engine MUTED; v1
-swaps keep the same protection). `xocfg_release(r)` frees the arena whose chain
-is `r` after `dspengine_take_retired`; `xocfg_discard(idx)` frees an arena that
-was never activated.
+`xocfg_build.h`, core 0 only. `xocfg_arenas_t` holds two chain arenas of
+`XOCFG_ARENA_BYTES` (27536, the measured worst case of 96 sections) and ONE
+dedicated protection instance of `XOCFG_PROT_BYTES` (25584, `dspprot_size_max()`).
+`xocfg_build` builds only the chain of a validated candidate into the first free
+arena, marks it busy and returns its index; `E_BUSY` if none is free, library
+errors map to `E_RANGE`, `E_UNSTABLE`, `E_NOMEM`, else `E_PARAM`, and a failed
+build leaves the arena free. `xocfg_build_protect(a, cand)` (re)builds the
+protection instance at its fixed address; the caller guarantees the engine is
+MUTED; a failed build leaves the previous instance untouched.
+`xocfg_install_protect(a, engine)` sets the engine hook to that instance (engine
+MUTED, `E_PARAM` if none was built). Chain swaps and releases never touch the
+protection instance, so its limiter and thermal state carry across applies; it
+is rebuilt only at boot and after an admin commit. `xocfg_release(r)` frees the
+arena whose chain is `r` after `dspengine_take_retired`; `xocfg_discard(idx)`
+frees an arena that was never activated.
 
 ## 3. Configuration file
 

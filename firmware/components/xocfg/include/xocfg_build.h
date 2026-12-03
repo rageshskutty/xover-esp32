@@ -14,30 +14,37 @@
 #include "xocfg.h"
 
 #define XOCFG_ARENAS 2U
-/* Worst case: 6 outputs x 16 filters (96 sections) chain + dspprot_size_max(), 8-byte rounded.
- * The value is fixed by test_xocfg_build and asserted at build time. */
-#define XOCFG_ARENA_BYTES  (53120U)
+/* Worst case chain: 6 outputs x 16 filters (96 sections), 8-byte rounded, and the worst case
+ * protection instance (dspprot_size_max()). Both are fixed by test_xocfg_build (ADR 0025). */
+#define XOCFG_ARENA_BYTES  (27536U)
+#define XOCFG_PROT_BYTES   (25584U)
 
+/* Two chain arenas plus ONE dedicated protection instance. The protection never lives in a
+ * chain arena: chain swaps and releases cannot touch it (ADR 0025, S4). */
 typedef struct {
     uint64_t mem[XOCFG_ARENAS][XOCFG_ARENA_BYTES / 8U]; /* internal SRAM on target (static) */
+    uint64_t prot_mem[XOCFG_PROT_BYTES / 8U];
     const dspchain_t *chain[XOCFG_ARENAS];
-    dspprot_t *prot[XOCFG_ARENAS];
+    dspprot_t *prot;              /* NULL until xocfg_build_protect succeeded */
     bool busy[XOCFG_ARENAS];      /* true while the engine may reference it */
 } xocfg_arenas_t;
 
 void xocfg_arenas_init(xocfg_arenas_t *a);
 
-/* Builds cand into a free arena: chain at offset 0, protection at the next 8-byte boundary.
- * Marks it busy and returns its index. No free arena -> XO_E_BUSY. dspchain/dspprot errors map:
+/* Builds the chain of cand into a free arena (offset 0), marks it busy and returns its index.
+ * The protection part of cand is ignored. No free arena -> XO_E_BUSY. dspchain errors map:
  * E_RANGE->XO_E_RANGE, E_UNSTABLE->XO_E_UNSTABLE, E_NOMEM->XO_E_NOMEM, others->XO_E_PARAM.
  * On failure the arena stays free. */
 xo_err_t xocfg_build(xocfg_arenas_t *a, const xocfg_candidate_t *cand, uint8_t *idx);
 
-/* Installs arena idx's protection hook on the engine (engine must be MUTED).
- * A swap changes the chain but the engine has one protection hook; v1 apply keeps the same
- * protection (P1 makes it identical), so this is called only at boot and after an admin
- * commit while MUTED. */
-xo_err_t xocfg_install_protect(xocfg_arenas_t *a, uint8_t idx, dspengine_t *e);
+/* (Re)builds the dedicated protection instance from cand->prot at its fixed address. The caller
+ * guarantees the engine is MUTED (the hook cannot run). On failure the previous instance is
+ * untouched (dspprot_build is all-or-nothing). Same error mapping as above for dspprot. */
+xo_err_t xocfg_build_protect(xocfg_arenas_t *a, const xocfg_candidate_t *cand);
+
+/* Installs the dedicated protection hook on the engine (engine must be MUTED). XO_E_PARAM if no
+ * instance was built. Called only at boot and after an admin commit while MUTED. */
+xo_err_t xocfg_install_protect(const xocfg_arenas_t *a, dspengine_t *e);
 
 /* Call after dspengine_take_retired returned r (non-NULL): frees the arena whose chain == r. */
 xo_err_t xocfg_release(xocfg_arenas_t *a, const dspchain_t *r);

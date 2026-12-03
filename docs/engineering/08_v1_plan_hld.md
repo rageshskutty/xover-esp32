@@ -60,11 +60,12 @@ Cross-core data: engine requests are atomics (`dspengine_request_activate/stop`,
 1. `app_main`: mute pin low (existing first statement, S2).
 2. `nvs_flash_init` (erase and re-init only on `ESP_ERR_NVS_NO_FREE_PAGES` / `NEW_VERSION_FOUND`).
 3. `xoaudit_log(BOOT)`; `xosec` load token; `xonet_start()`.
-4. DAC init (V1-18): I2C bus, DAC0 offset 0, DAC1 offset 64 (TDM). DAC2 only when `XOVER_DAC2_I2S_INIT` exists (H-Q14). Failure: app `FAULT`.
-5. `tdmout_init`, `audiosrc_init`; start `xo_dsp` (it calls `tdmout_start`, `audiosrc_start`, outputs silence, engine MUTED).
-6. `prot_store_load`: none -> app `UNPROVISIONED`, stay muted, serve UI and admin.
-7. `cfgstore_load` -> `xocfg_validate(doc, committed_prot, XOCFG_MODE_BOOT)` -> `xocfg_build` into arena A -> `dspengine_set_protect` -> D4 unmute order -> `RUN`.
-8. `adminwin_idf_start()`, `xoweb_start()`, `xocons_start()`.
+4. `tdmout_init`, `audiosrc_init`; start `xo_dsp` (it calls `tdmout_start`, `audiosrc_start`, outputs silence, engine MUTED). Clocks run before the DACs are configured (order verified by the TONE bring-up, `bringup_tone2_idf.c`; docs/questions.md Q21).
+5. DAC init (V1-18): I2C bus, DAC0 offset 0, DAC1 offset 64 (TDM). DAC2 only when `XOVER_DAC2_I2S_INIT` exists (H-Q14). Failure: app `FAULT`, activation never attempted.
+6. `adminwin_idf_start()` (before step 7 because `adminwin_idf_mute_required()` is true until the glue has polled once, so the unmute edge could not rise otherwise; ADR 0025).
+7. `prot_store_load`: none -> app `UNPROVISIONED`, stay muted, serve UI and admin.
+8. `cfgstore_load` -> `xocfg_validate(doc, committed_prot, XOCFG_MODE_BOOT)` -> `xocfg_build_protect` and `dspengine_set_protect` (one dedicated protection instance, ADR 0025) -> `xocfg_build` into chain arena A -> D4 unmute order -> `RUN`.
+9. `xoweb_start()`, `xocons_start()`.
 
 ### 3.3 App state machine (V1-04)
 ```text
@@ -78,7 +79,7 @@ any  -> FAULT (latched until reboot)
 One transaction at a time: a second `apply`/`commit`/`admin_commit` while one runs returns `E_BUSY` before any build or write (ADR 0011).
 
 ### 3.4 Memory (R3, internal SRAM)
-Two arenas of `XOCFG_ARENA_BYTES` = `dspchain_size(worst)` + `dspprot_size_max()` + 64 rounded up to 8, measured by V1-13 on the host and asserted; card V1-13 records the number. Stop if above 96 KiB per arena. Active arena is owned by the engine; the spare is reused only after `dspengine_take_retired` returned the old chain.
+Two chain arenas of `XOCFG_ARENA_BYTES` (worst-case `dspchain_size`, 27536) plus one dedicated protection instance of `XOCFG_PROT_BYTES` (`dspprot_size_max()`, 25584), ADR 0025; asserted by `test_xocfg_build`. The protection never lives in a chain arena. Active arena is owned by the engine; the spare is reused only after `dspengine_take_retired` returned the old chain.
 
 ### 3.5 Error vocabulary (one enum for the app layer, `xo_err_t` in `xocfg.h`)
 `XO_OK, XO_E_PARAM, XO_E_SCHEMA, XO_E_RESOURCE, XO_E_RANGE, XO_E_UNSTABLE, XO_E_PROTECT, XO_E_PROTECT_LOCKED, XO_E_UNPROVISIONED, XO_E_NOMEM, XO_E_BUSY, XO_E_AUTH, XO_E_FAULT, XO_E_IO, XO_E_NONE`. String = name without `XO_` (`"E_SCHEMA"`). HTTP mapping: ADR 0023 D8 (`E_TOO_LARGE` and `E_MEDIA` exist only in `xoweb_req`).

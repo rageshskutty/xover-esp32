@@ -68,7 +68,8 @@ int main(void)
     dspfeed_init(&g_feed);
     uint8_t idx = 99U;
     CHECK(xocfg_build(&g_arenas, &g_cand, &idx) == XO_OK);
-    CHECK(xocfg_install_protect(&g_arenas, idx, &g_engine) == XO_OK);
+    CHECK(xocfg_build_protect(&g_arenas, &g_cand) == XO_OK);
+    CHECK(xocfg_install_protect(&g_arenas, &g_engine) == XO_OK);
     CHECK(dspengine_request_activate(&g_engine, g_arenas.chain[idx]) == DSPCHAIN_OK);
 
     double want[DSPCHAIN_NUM_SLOTS][N_FREQ];
