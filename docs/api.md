@@ -312,6 +312,26 @@ document), `E_PROTECT_LOCKED` (`xoapp_admin_commit` while no window is open),
 writes the D11 object (returns 0 if `cap` is too small). `xoapp_check_token`
 answers `E_AUTH`, or `E_BUSY` for one second after a failed check. The
 application never calls `dspengine_clear_fault`.
+### 2.6c xoapp xosrc: input source list (ADR 0028 decision 3, V2-05)
+
+`xosrc.h`, pure C (host-tested); `xoapp_src_apply` in `xoapp.h` is the target wrapper.
+
+- Table `{id, name, available()}`; `xosrc_default_table` has one entry, `aux` (id 0).
+  Unavailable entries are skipped by `xosrc_list` and by selection.
+- `xosrc_t` holds the table, three hooks (`load`, `save`, `change`) and the current id.
+  `change` is the ramp down, switch, ramp up through the engine (S7).
+- `xosrc_restore` (boot): the stored id if known and available, else the first available
+  source; no ramp, no write. `XOSRC_E_RANGE` if none is available.
+- `xosrc_select(id)` and `xosrc_apply_name(name)`: unknown or unavailable (or a name longer
+  than 32 characters) gives `XOSRC_E_RANGE` and nothing changes; the current source is a
+  no-op (no hook called); `XOSRC_E_IO` if `change` or `save` fails.
+- `xoapp_src_apply(name)` runs the change inside an APPLY transaction: `XO_E_RANGE`,
+  `XO_E_BUSY` (another transaction, admin window), `XO_E_IO`, `XO_E_FAULT` (no activation ack,
+  latched). It never unmutes outside the S2 rules; a muted engine is only re-stored.
+- NVS: namespace `xover_app`, key `src` (u8 id), written on a successful change only.
+- `src` field of `/api/user` (`PUT`: `"src":"aux"`; `GET`: `"src"` and `"list"` of available
+  names): the HTTP route is card V2-06; this card ships only the parse and apply above.
+
 ### 2.5 xocfg: cfgstore (ADR 0023 D5)
 
 `cfgstore.h`, pure C, core 0 only. A/B record of the device JSON over an

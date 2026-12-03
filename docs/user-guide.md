@@ -152,6 +152,18 @@ shows:
 A configuration that is applied but not committed is lost at reboot. At boot the
 device activates only the committed configuration, after validation.
 
+### 6.1 Input source
+
+The device has an input source list; this version has one source, `aux` (the
+line input). The selected source is chosen from the web page (the `src` field of
+`PUT /api/user`, available with the user routes of the next cards) and is
+remembered across reboots. At boot the stored source is used if it is still
+available, otherwise the first available source. Selecting the source that is
+already active does nothing. Changing to another source fades the sound out and
+back in (at least 5 ms down, 20 ms up); it never unmutes anything that the
+protection and configuration rules keep muted. An unknown or unavailable source
+name is refused with `E_RANGE` and nothing changes.
+
 ## 7. Errors and faults
 
 Errors come back as `{"err":"E_..."}` with an HTTP status (full table in

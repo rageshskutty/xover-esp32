@@ -522,11 +522,15 @@ add_test(NAME test_xoprov COMMAND test_xoprov)
 add_library(xoapp_pure STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/appsm.c
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/xomute.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/xosrc.c
 )
 target_include_directories(xoapp_pure PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/include
 )
 target_link_libraries(xoapp_pure PUBLIC dspchain)
+add_executable(test_xosrc tests/test_xosrc.c)
+target_link_libraries(test_xosrc PRIVATE xoapp_pure)
+add_test(NAME test_xosrc COMMAND test_xosrc)
 add_executable(test_xomute tests/test_xomute.c)
 target_link_libraries(test_xomute PRIVATE xoapp_pure)
 add_test(NAME test_xomute COMMAND test_xomute)

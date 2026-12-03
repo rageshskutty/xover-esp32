@@ -37,6 +37,7 @@
 #include "xocfg_build.h"
 #include "xocfg_resp.h"
 #include "xomute.h"
+#include "xosrc.h"
 #include "xonet.h"
 #include "xoweb_srv.h"
 #include "xosec.h"
@@ -549,6 +550,134 @@ static xo_err_t commit_locked(uint32_t *seq)
     return XO_OK;
 }
 
+/* ---- source selection (ADR 0028 decision 3, V2-05); the change runs inside a transaction ---- */
+#define SRC_NVS_NS  "xover_app"
+#define SRC_NVS_KEY "src"
+
+static xosrc_t s_src;
+static bool s_src_ramped;     /* the last change reactivated the engine */
+static bool s_src_faulted;    /* the reactivation got no ack */
+
+static bool src_load(void *ctx, uint8_t *id)
+{
+    (void)ctx;
+    nvs_handle_t h;
+    if (nvs_open(SRC_NVS_NS, NVS_READONLY, &h) != ESP_OK) {
+        return false;
+    }
+    const esp_err_t rc = nvs_get_u8(h, SRC_NVS_KEY, id);
+    nvs_close(h);
+    return rc == ESP_OK;
+}
+
+static bool src_save(void *ctx, uint8_t id)
+{
+    (void)ctx;
+    nvs_handle_t h;
+    if (nvs_open(SRC_NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        return false;
+    }
+    bool ok = (nvs_set_u8(h, SRC_NVS_KEY, id) == ESP_OK);
+    ok = ok && (nvs_commit(h) == ESP_OK);
+    nvs_close(h);
+    return ok;
+}
+
+/* Ramp down (S7), switch, ramp up: the engine is stopped to MUTED, then the active document is
+ * rebuilt and activated again, so both ramps are the engine's own. A muted engine plays nothing,
+ * so there is nothing to ramp. Called with the transaction lock held and appsm in APPLYING. */
+static bool src_change(void *ctx, uint8_t id)
+{
+    (void)ctx;
+    (void)id;
+    if (dspengine_state(&s_engine) == DSPENGINE_MUTED || !s_have_active) {
+        return true;
+    }
+    reclaim_retired();
+    request_stop_logged("source change");
+    if (!stop_engine_wait()) {
+        latch_fault(REASON_STOP_TIMEOUT);
+        return false;
+    }
+    reclaim_retired();
+    uint8_t idx = 0U;
+    xo_err_t rc = xocfg_validate(s_active, s_active_len, &s_prot, XOCFG_MODE_NETWORK, &s_cand);
+    if (rc == XO_OK) {
+        rc = xocfg_build(&s_arenas, &s_cand, &idx);
+    }
+    if (rc == XO_OK) {
+        rc = activate_chain(idx);
+    }
+    s_src_ramped = true;
+    if (rc != XO_OK) {
+        s_src_faulted = (rc == XO_E_FAULT);
+        ESP_LOGE(TAG, "source change: reactivation failed: %s, outputs stay muted", xo_err_str(rc));
+        return false;
+    }
+    return true;
+}
+
+static xo_err_t src_map(xosrc_err_t e)
+{
+    switch (e) {
+    case XOSRC_OK:
+        return XO_OK;
+    case XOSRC_E_RANGE:
+        return XO_E_RANGE;
+    case XOSRC_E_IO:
+        return XO_E_IO;
+    default:
+        return XO_E_PARAM;
+    }
+}
+
+static void src_boot_restore(void)
+{
+    size_t n = 0U;
+    const xosrc_entry_t *tbl = xosrc_default_table(&n);
+    const xosrc_hooks_t hooks = { src_load, src_save, src_change, NULL };
+    if (xosrc_init(&s_src, tbl, n, &hooks) != XOSRC_OK || xosrc_restore(&s_src) != XOSRC_OK) {
+        ESP_LOGE(TAG, "no input source available");
+        latch_fault(REASON_INIT);
+        return;
+    }
+    uint8_t id = 0U;
+    if (xosrc_current(&s_src, &id)) {
+        ESP_LOGI(TAG, "source: %s", xosrc_name(&s_src, id));
+    }
+}
+
+xo_err_t xoapp_src_apply(const char *name)
+{
+    if (name == NULL) {
+        return XO_E_PARAM;
+    }
+    if (!lock_tx(0)) {
+        return XO_E_BUSY;
+    }
+    xo_err_t rc = begin_tx(APPSM_TX_APPLY);
+    if (rc != XO_OK) {
+        (void)xSemaphoreGive(s_tx);
+        return rc;
+    }
+    s_src_ramped = false;
+    s_src_faulted = false;
+    rc = src_map(xosrc_apply_name(&s_src, name));
+    appsm_outcome_t out = APPSM_OUT_REJECTED;
+    if (s_src_faulted) {
+        out = APPSM_OUT_TIMEOUT;
+    } else if (s_src_ramped && rc == XO_OK) {
+        out = APPSM_OUT_ACKED;
+    }
+    end_tx(APPSM_TX_APPLY, out);
+    if (s_src_faulted) {
+        latch_fault(REASON_ACTIVATE_TIMEOUT);
+        rc = XO_E_FAULT;
+    }
+    (void)xSemaphoreGive(s_tx);
+    return rc;
+}
+
 xo_err_t xoapp_commit(uint32_t *seq)
 {
     if (!lock_tx(0)) {
@@ -809,6 +938,7 @@ static void boot(void)
         ESP_LOGW(TAG, "audit log unavailable");
     }
     xoaudit_nvs_log((uint8_t)XOAUDIT_EV_BOOT, REASON_NONE, 0U);
+    src_boot_restore();
     xoapp_reload_token();
     ESP_LOGI(TAG, "step 3: token %s", s_have_token ? "present" : "absent (token routes answer E_AUTH)");
     if (xonet_start() != ESP_OK) {
