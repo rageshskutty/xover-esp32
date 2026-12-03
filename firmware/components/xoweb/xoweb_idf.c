@@ -9,12 +9,13 @@
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 
 #include "xoapp.h"
 #include "xonet.h"
-#include "xoweb_admin_priv.h"
+#include "xoweb_buf_priv.h"
 #include "xoweb_req.h"
 
 #define TAG "xoweb"
@@ -40,6 +41,26 @@
 /* One request at a time (single-threaded server task); holds the request body or a response. */
 static char s_buf[XOAPP_DOC_MAX + 1U];
 static httpd_handle_t s_srv;
+static SemaphoreHandle_t s_buf_mx;
+static StaticSemaphore_t s_buf_mx_storage;
+
+esp_err_t xoweb_buf_init(void)
+{
+    if (s_buf_mx == NULL) {
+        s_buf_mx = xSemaphoreCreateMutexStatic(&s_buf_mx_storage);
+    }
+    return (s_buf_mx != NULL) ? ESP_OK : ESP_ERR_NO_MEM;
+}
+
+char *xoweb_buf_take(void)
+{
+    return (s_buf_mx != NULL && xSemaphoreTake(s_buf_mx, 0) == pdTRUE) ? s_buf : NULL;
+}
+
+void xoweb_buf_give(void)
+{
+    (void)xSemaphoreGive(s_buf_mx);
+}
 
 extern const char index_html_start[] asm("_binary_index_html_start");
 
@@ -245,7 +266,15 @@ static esp_err_t handler(httpd_req_t *req)
     if (be != XOWEB_BODY_OK) {
         return send_err(req, body_err_name(be));
     }
-    return do_route(req, route);
+    if (route != XOWEB_ROUTE_STATUS && route != XOWEB_ROUTE_CONFIG_GET && route != XOWEB_ROUTE_CONFIG_PUT) {
+        return do_route(req, route); /* these routes do not use the shared document buffer */
+    }
+    if (xoweb_buf_take() == NULL) {
+        return send_err(req, "E_BUSY"); /* the admin server holds the buffer */
+    }
+    const esp_err_t rc = do_route(req, route);
+    xoweb_buf_give();
+    return rc;
 }
 
 esp_err_t xoweb_start(void)
@@ -253,9 +282,9 @@ esp_err_t xoweb_start(void)
     if (s_srv != NULL) {
         return ESP_OK;
     }
-    const esp_err_t ae = xoweb_admin_register();
-    if (ae != ESP_OK) {
-        return ae;
+    const esp_err_t be = xoweb_buf_init();
+    if (be != ESP_OK) {
+        return be;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.server_port = (uint16_t)SRV_PORT;

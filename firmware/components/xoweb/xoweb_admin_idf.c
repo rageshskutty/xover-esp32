@@ -3,7 +3,7 @@
  * server of adminwin (AP interface only, 32 KB task). Nothing here arms the
  * window: only the button or the USB serial command can (S4). Runtime UNVERIFIED.
  */
-#include "xoweb_admin_priv.h"
+#include "xoweb_buf_priv.h"
 
 #include <stdbool.h>
 #include <stdint.h>
@@ -29,7 +29,7 @@
 #define HDR_TYPE_MAX      48U
 #define HDR_HOST_MAX      48U
 #define ADDR_TEXT_MAX     16U
-#define ORIGIN_TEXT_MAX   48U
+#define HDR_ORIGIN_MAX    48U
 #define ERR_BODY_MAX      64U
 #define RECV_MAX_TIMEOUTS 3U /* consecutive recv timeouts (default 5 s each) before the request fails */
 #define BYTE_BITS         8U
@@ -40,9 +40,6 @@
 #define HTTP_FORBIDDEN    403
 
 extern const char admin_html_start[] asm("_binary_admin_html_start");
-
-/* One admin request at a time (single-threaded admin server task); separate from the main server. */
-static char s_buf[XOAPP_DOC_MAX + 1U];
 
 static const char *status_line(int code)
 {
@@ -85,7 +82,7 @@ static esp_err_t send_unknown(httpd_req_t *req)
 
 static bool visible(httpd_req_t *req)
 {
-    return adminwin_idf_window_open() && adminwin_idf_request_from_ap(req);
+    return adminwin_idf_window_usable() && adminwin_idf_request_from_ap(req);
 }
 
 static esp_err_t page_get(httpd_req_t *req)
@@ -107,39 +104,31 @@ static size_t ap_ip_text(char *out, size_t cap)
     return (n > 0 && (size_t)n < cap) ? (size_t)n : 0U;
 }
 
-/* Host must be the AP address, with or without the admin port; Origin, if sent, must be
- * http://<ap ip>:<port>. Blocks cross-site and DNS-rebinding requests (ADR 0014 P3). */
-static bool host_origin_ok(httpd_req_t *req)
+/* A header value, or NULL if missing or truncated (the pure gate treats both as a mismatch). */
+static const char *header_or_null(httpd_req_t *req, const char *name, char *buf, size_t cap)
 {
-    char ip[ADDR_TEXT_MAX];
-    char want[ORIGIN_TEXT_MAX];
-    char host[HDR_HOST_MAX];
-    if (ap_ip_text(ip, sizeof ip) == 0U ||
-        httpd_req_get_hdr_value_str(req, "Host", host, sizeof host) != ESP_OK) {
-        return false;
-    }
-    if (snprintf(want, sizeof want, "%s:%u", ip, (unsigned)ADMINWIN_IDF_HTTP_PORT) <= 0) {
-        return false;
-    }
-    if (strcmp(host, ip) != 0 && strcmp(host, want) != 0) {
-        return false;
-    }
-    char origin[ORIGIN_TEXT_MAX];
-    const esp_err_t rc = httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof origin);
-    if (rc == ESP_ERR_NOT_FOUND) {
-        return true;
-    }
-    char want_origin[ORIGIN_TEXT_MAX];
-    return rc == ESP_OK && snprintf(want_origin, sizeof want_origin, "http://%s", want) > 0 &&
-           strcmp(origin, want_origin) == 0;
+    return (httpd_req_get_hdr_value_str(req, name, buf, cap) == ESP_OK) ? buf : NULL;
 }
 
-static bool recv_body(httpd_req_t *req)
+static bool origin_present(httpd_req_t *req)
+{
+    return httpd_req_get_hdr_value_len(req, "Origin") != 0U;
+}
+
+static const char *body_err_name(xoweb_body_err_t e)
+{
+    if (e == XOWEB_BODY_E_TOO_LARGE) {
+        return "E_TOO_LARGE";
+    }
+    return (e == XOWEB_BODY_E_MEDIA) ? "E_MEDIA" : "E_EMPTY";
+}
+
+static bool recv_body(httpd_req_t *req, char *buf)
 {
     size_t got = 0U;
     uint32_t timeouts = 0U;
     while (got < req->content_len) {
-        const int r = httpd_req_recv(req, &s_buf[got], req->content_len - got);
+        const int r = httpd_req_recv(req, &buf[got], req->content_len - got);
         if (r == HTTPD_SOCK_ERR_TIMEOUT) {
             timeouts++;
             if (timeouts > RECV_MAX_TIMEOUTS) {
@@ -153,43 +142,50 @@ static bool recv_body(httpd_req_t *req)
         timeouts = 0U;
         got += (size_t)r;
     }
-    s_buf[got] = '\0';
+    buf[got] = '\0';
     return true;
 }
 
-static const char *body_err_name(xoweb_body_err_t e)
+/* A bad or missing token: audit, count against the window (fail closed if it cannot be counted). */
+static esp_err_t token_failed(httpd_req_t *req, const char *name)
 {
-    if (e == XOWEB_BODY_E_TOO_LARGE) {
-        return "E_TOO_LARGE";
+    if (xoweb_admin_counts_as_auth_fail(name)) {
+        xoaudit_nvs_log((uint8_t)XOAUDIT_EV_AUTH_FAIL, AUDIT_REASON_NONE, AUDIT_DETAIL_NONE);
+        if (adminwin_idf_report_auth_fail() != ESP_OK) {
+            ESP_LOGE(TAG, "auth failure could not be reported: admin window sealed");
+        }
+        ESP_LOGW(TAG, "admin authentication failure");
     }
-    return (e == XOWEB_BODY_E_MEDIA) ? "E_MEDIA" : "E_EMPTY";
+    return send_xo_err(req, name);
 }
 
 static esp_err_t config_put(httpd_req_t *req)
 {
-    if (!visible(req)) {
+    char ip[ADDR_TEXT_MAX];
+    char host[HDR_HOST_MAX];
+    char origin[HDR_ORIGIN_MAX];
+    const bool ip_ok = ap_ip_text(ip, sizeof ip) != 0U;
+    const bool vis = visible(req);
+    const xoweb_admin_gate_t gate = xoweb_admin_gate(
+        vis && ip_ok, vis && adminwin_idf_auth_allowed(), header_or_null(req, "Host", host, sizeof host),
+        origin_present(req), header_or_null(req, "Origin", origin, sizeof origin), ip,
+        (uint16_t)ADMINWIN_IDF_HTTP_PORT);
+    if (gate == XOWEB_ADMIN_UNKNOWN) {
         return send_unknown(req);
     }
-    if (!adminwin_idf_auth_allowed()) {
+    if (gate == XOWEB_ADMIN_BUSY) {
         return send_xo_err(req, "E_BUSY");
     }
-    if (!host_origin_ok(req)) {
+    if (gate == XOWEB_ADMIN_FORBIDDEN) {
         return send_err(req, "E_AUTH", HTTP_FORBIDDEN);
     }
     char auth[HDR_AUTH_MAX];
     if (httpd_req_get_hdr_value_str(req, "Authorization", auth, sizeof auth) != ESP_OK) {
         auth[0] = '\0';
     }
-    const xo_err_t tc = xoapp_check_token(auth, strlen(auth));
+    const xo_err_t tc = xoapp_check_admin_token(auth, strlen(auth));
     if (tc != XO_OK) {
-        if (tc == XO_E_AUTH) {
-            xoaudit_nvs_log((uint8_t)XOAUDIT_EV_AUTH_FAIL, AUDIT_REASON_NONE, AUDIT_DETAIL_NONE);
-            if (adminwin_idf_report_auth_fail() != ESP_OK) {
-                ESP_LOGW(TAG, "auth failure report not accepted");
-            }
-            ESP_LOGW(TAG, "admin authentication failure");
-        }
-        return send_xo_err(req, xo_err_str(tc));
+        return token_failed(req, xo_err_str(tc));
     }
     char type[HDR_TYPE_MAX];
     const char *ct = NULL;
@@ -200,17 +196,24 @@ static esp_err_t config_put(httpd_req_t *req)
     if (be != XOWEB_BODY_OK) {
         return send_xo_err(req, body_err_name(be));
     }
-    if (!recv_body(req)) {
-        return ESP_FAIL;
+    char *buf = xoweb_buf_take(); /* shared with the main server, which answers E_BUSY meanwhile */
+    if (buf == NULL) {
+        return send_xo_err(req, "E_BUSY");
     }
-    const xo_err_t rc = xoapp_admin_commit(s_buf, req->content_len);
-    ESP_LOGI(TAG, "PUT /admin/config -> %s (stack high water mark %u bytes)", xo_err_str(rc),
-             (unsigned)uxTaskGetStackHighWaterMark(NULL));
-    if (rc != XO_OK) {
-        return send_xo_err(req, xo_err_str(rc));
+    esp_err_t out = ESP_FAIL;
+    if (recv_body(req, buf)) {
+        const xo_err_t rc = xoapp_admin_commit(buf, req->content_len);
+        ESP_LOGI(TAG, "PUT /admin/config -> %s (stack high water mark %u bytes)", xo_err_str(rc),
+                 (unsigned)uxTaskGetStackHighWaterMark(NULL));
+        if (rc != XO_OK) {
+            out = send_xo_err(req, xo_err_str(rc));
+        } else {
+            (void)httpd_resp_set_type(req, "application/json");
+            out = httpd_resp_send(req, OK_BODY, HTTPD_RESP_USE_STRLEN);
+        }
     }
-    (void)httpd_resp_set_type(req, "application/json");
-    return httpd_resp_send(req, OK_BODY, HTTPD_RESP_USE_STRLEN);
+    xoweb_buf_give();
+    return out;
 }
 
 esp_err_t xoweb_admin_register(void)
@@ -220,5 +223,9 @@ esp_err_t xoweb_admin_register(void)
         {.uri = "/admin", .method = HTTP_GET, .handler = page_get, .user_ctx = NULL},
         {.uri = "/admin/config", .method = HTTP_PUT, .handler = config_put, .user_ctx = NULL},
     };
+    const esp_err_t rc = xoweb_buf_init();
+    if (rc != ESP_OK) {
+        return rc;
+    }
     return adminwin_idf_set_routes(routes, sizeof routes / sizeof routes[0]);
 }

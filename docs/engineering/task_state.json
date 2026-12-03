@@ -542,7 +542,9 @@
       "title": "ADMIN-API admin routes",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_admin_gate"
+      ],
       "model": "sonnet"
     },
     {

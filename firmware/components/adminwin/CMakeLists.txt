@@ -5,5 +5,5 @@ idf_component_register(
     INCLUDE_DIRS "include"
     REQUIRES esp_http_server
     PRIV_INCLUDE_DIRS "../../main"
-    PRIV_REQUIRES esp_driver_gpio esp_event esp_hw_support esp_netif esp_timer esp_wifi lwip nvs_flash xonet
+    PRIV_REQUIRES esp_driver_gpio esp_event esp_hw_support heap esp_netif esp_timer esp_wifi lwip nvs_flash xonet
 )

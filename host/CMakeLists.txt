@@ -458,6 +458,9 @@ target_include_directories(xoweb_req PUBLIC
 add_executable(test_request_bounds tests/test_request_bounds.c)
 target_link_libraries(test_request_bounds PRIVATE xoweb_req)
 add_test(NAME test_request_bounds COMMAND test_request_bounds)
+add_executable(test_admin_gate tests/test_admin_gate.c)
+target_link_libraries(test_admin_gate PRIVATE xoweb_req)
+add_test(NAME test_admin_gate COMMAND test_admin_gate)
 
 # V1-08: USB console line parser (ADR 0023 D10), pure C.
 add_library(xocons_parse STATIC

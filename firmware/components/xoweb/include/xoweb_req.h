@@ -27,3 +27,15 @@ size_t xoweb_err_body(const char *err_name, char *out, size_t cap);
 bool xoweb_request_on_sta(uint32_t local_ip, uint32_t sta_ip); /* sta_ip != 0 && local == sta */
 /* "?id=<[A-Za-z0-9_-]{1,31}>" with no other parameter -> true and id copied (NUL). */
 bool xoweb_query_id(const char *uri, char *id, size_t cap);
+
+/* Admin server gate (ADR 0014 P3, ADR 0023 D7), pure. host or origin NULL means the header was
+ * missing, unreadable or truncated. ap_ip is the dotted text of the AP address. */
+typedef enum { XOWEB_ADMIN_PROCEED = 0, XOWEB_ADMIN_UNKNOWN, XOWEB_ADMIN_BUSY, XOWEB_ADMIN_FORBIDDEN } xoweb_admin_gate_t;
+/* Host equals ap_ip or ap_ip:port; if origin_present, origin equals http://ap_ip:port exactly. */
+bool xoweb_admin_host_ok(const char *host, bool origin_present, const char *origin, const char *ap_ip, uint16_t port);
+/* Order: not visible (window closed, wrong interface) -> UNKNOWN (404); rate limit -> BUSY (409);
+ * Host/Origin -> FORBIDDEN (403, E_AUTH); else PROCEED (token check next). */
+xoweb_admin_gate_t xoweb_admin_gate(bool visible, bool auth_allowed, const char *host, bool origin_present,
+                                    const char *origin, const char *ap_ip, uint16_t port);
+/* True for a bad or missing token (E_AUTH, E_NOTOKEN): these count against the window. E_BUSY does not. */
+bool xoweb_admin_counts_as_auth_fail(const char *err_name);

@@ -575,7 +575,7 @@ static xo_err_t admin_commit_locked(const char *json, size_t len)
         return rc;
     }
     (void)xocfg_discard(&s_arenas, idx);
-    if (!adminwin_idf_window_open()) {
+    if (!adminwin_idf_window_usable()) { /* closed, or already used by a commit (S4 single use) */
         end_tx(APPSM_TX_ADMIN_COMMIT, APPSM_OUT_FAILED);
         return XO_E_PROTECT_LOCKED;
     }
@@ -668,6 +668,20 @@ xo_err_t xoapp_check_token(const char *auth_header, size_t len)
         s_last_fail_us = t;
         rc = XO_E_AUTH;
     }
+    (void)xSemaphoreGive(s_tok_mx);
+    return rc;
+}
+
+/* Admin route token check: no limiter of its own state here. The admin window rate limit
+ * (adminwin_idf_auth_allowed, one failure per second, five close the window) is the limiter, so a
+ * station client hammering the main server cannot make the admin route answer E_BUSY. */
+xo_err_t xoapp_check_admin_token(const char *auth_header, size_t len)
+{
+    if (s_tok_mx == NULL || xSemaphoreTake(s_tok_mx, portMAX_DELAY) != pdTRUE) {
+        return XO_E_AUTH;
+    }
+    const xo_err_t rc = (xosec_check_bearer(s_token, s_have_token, auth_header, len) == XOSEC_OK) ? XO_OK
+                                                                                                : XO_E_AUTH;
     (void)xSemaphoreGive(s_tok_mx);
     return rc;
 }
@@ -807,6 +821,11 @@ static void boot(void)
     }
     /* Started before step 8 so that the unmute edge can rise (adminwin_idf_mute_required is true
      * until its first poll); the window can still only be armed by the physical action (ADR 0025). */
+    if (xoweb_admin_register() != ESP_OK) {
+        ESP_LOGE(TAG, "step 6: admin routes not registered, outputs stay muted");
+        latch_fault(REASON_INIT);
+        return;
+    }
     if (adminwin_idf_start() != ESP_OK) {
         ESP_LOGE(TAG, "step 6: admin window unavailable, outputs stay muted");
         latch_fault(REASON_INIT);

@@ -1,5 +1,6 @@
 #include "xoweb_req.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #define ERR_NAME_MAX 31U
@@ -177,4 +178,49 @@ bool xoweb_query_id(const char *uri, char *id, size_t cap)
     memcpy(id, v, n);
     id[n] = '\0';
     return true;
+}
+
+#define ADMIN_ADDR_MAX 64U
+
+static bool admin_text_ok(const char *got, const char *prefix, const char *ip, uint16_t port, bool port_required)
+{
+    char want[ADMIN_ADDR_MAX];
+    const int n = snprintf(want, sizeof want, "%s%s:%u", prefix, ip, (unsigned)port);
+    if (n <= 0 || (size_t)n >= sizeof want) {
+        return false;
+    }
+    if (strcmp(got, want) == 0) {
+        return true;
+    }
+    if (port_required) {
+        return false;
+    }
+    const int m = snprintf(want, sizeof want, "%s%s", prefix, ip);
+    return m > 0 && (size_t)m < sizeof want && strcmp(got, want) == 0;
+}
+
+bool xoweb_admin_host_ok(const char *host, bool origin_present, const char *origin, const char *ap_ip, uint16_t port)
+{
+    if (host == NULL || ap_ip == NULL || !admin_text_ok(host, "", ap_ip, port, false)) {
+        return false;
+    }
+    return !origin_present || (origin != NULL && admin_text_ok(origin, "http://", ap_ip, port, true));
+}
+
+xoweb_admin_gate_t xoweb_admin_gate(bool visible, bool auth_allowed, const char *host, bool origin_present,
+                                    const char *origin, const char *ap_ip, uint16_t port)
+{
+    if (!visible) {
+        return XOWEB_ADMIN_UNKNOWN;
+    }
+    if (!auth_allowed) {
+        return XOWEB_ADMIN_BUSY;
+    }
+    return xoweb_admin_host_ok(host, origin_present, origin, ap_ip, port) ? XOWEB_ADMIN_PROCEED
+                                                                          : XOWEB_ADMIN_FORBIDDEN;
+}
+
+bool xoweb_admin_counts_as_auth_fail(const char *err_name)
+{
+    return err_name != NULL && (strcmp(err_name, "E_AUTH") == 0 || strcmp(err_name, "E_NOTOKEN") == 0);
 }
