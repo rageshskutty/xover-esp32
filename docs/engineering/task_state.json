@@ -415,7 +415,9 @@
       "title": "AUDIT bounded event log (pure)",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [
+        "test_xoaudit"
+      ]
     },
     {
       "id": "V1-12",
