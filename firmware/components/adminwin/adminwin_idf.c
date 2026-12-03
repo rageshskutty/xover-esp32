@@ -375,6 +375,9 @@ static void admin_task(void *arg)
                 }
             }
             if (!adminwin_is_open(&aw)) {
+                /* Refuse admin requests before stopping the AP, so a request in flight at timeout cannot commit. */
+                atomic_store(&s_sealed, true);
+                atomic_store(&s_window_open, false);
                 ap_stop();
                 ESP_LOGI(TAG, "admin window closed (%s)", adminwin_reason_str(adminwin_last_reason(&aw)));
             }

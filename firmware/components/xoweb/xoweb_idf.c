@@ -275,8 +275,8 @@ static esp_err_t handler(httpd_req_t *req)
     if (be != XOWEB_BODY_OK) {
         return send_err(req, body_err_name(be));
     }
-    if (route != XOWEB_ROUTE_STATUS && route != XOWEB_ROUTE_CONFIG_GET && route != XOWEB_ROUTE_CONFIG_PUT) {
-        return do_route(req, route); /* these routes do not use the shared document buffer */
+    if (route == XOWEB_ROUTE_INDEX || route == XOWEB_ROUTE_CONFIG_COMMIT) {
+        return do_route(req, route); /* only these routes leave the shared document buffer alone */
     }
     if (xoweb_buf_take() == NULL) {
         return send_err(req, "E_BUSY"); /* the admin server holds the buffer */
