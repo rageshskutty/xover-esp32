@@ -416,9 +416,11 @@
     {
       "id": "V1-08",
       "title": "CONSOLE-PARSE USB console line parser",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xocons_parse"
+      ],
       "model": "haiku"
     },
     {
