@@ -1,5 +1,6 @@
 /* Device JSON protection block to dspprot_cfg_t (ADR 0021). Core 0 only. */
 
+#include <stdbool.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -31,10 +32,13 @@ static int slot_of(const id_slot_t *map, size_t n, const char *id)
     return -1;
 }
 
-static void parse_weighting(const cJSON *w, dspprot_out_cfg_t *o)
+static bool parse_weighting(const cJSON *w, dspprot_out_cfg_t *o)
 {
     const cJSON *f;
     cJSON_ArrayForEach(f, cJSON_GetObjectItemCaseSensitive(w, "filters")) {
+        if (o->n_weighting >= DSPPROT_MAX_WEIGHTING) {
+            return false;
+        }
         dspchain_filter_t *d = &o->weighting[o->n_weighting++];
         const char *t = cJSON_GetObjectItemCaseSensitive(f, "type")->valuestring;
         for (size_t k = 0U; k < sizeof(k_ftype) / sizeof(k_ftype[0]); ++k) {
@@ -46,9 +50,11 @@ static void parse_weighting(const cJSON *w, dspprot_out_cfg_t *o)
         d->q = num(f, "q");
         d->gain_db = num(f, "gain_db");
     }
+    return true;
 }
 
-/* root has passed dspchain_cfg_parse, so every shape and range is valid. */
+/* root has passed dspchain_cfg_parse, so every shape and range is valid; the
+ * array bounds are still checked here so this function does not depend on it. */
 static dspprot_cfg_err_t convert(const cJSON *root, dspprot_cfg_t *out)
 {
     id_slot_t map[DSPCHAIN_MAX_OUTPUTS];
@@ -56,6 +62,9 @@ static dspprot_cfg_err_t convert(const cJSON *root, dspprot_cfg_t *out)
     const cJSON *it;
 
     cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(root, "outputs")) {
+        if (n_map >= DSPCHAIN_MAX_OUTPUTS) {
+            return DSPPROT_CFG_E_SCHEMA;
+        }
         map[n_map].id = cJSON_GetObjectItemCaseSensitive(it, "id")->valuestring;
         map[n_map].slot = (uint8_t)num(it, "slot");
         ++n_map;
@@ -81,13 +90,18 @@ static dspprot_cfg_err_t convert(const cJSON *root, dspprot_cfg_t *out)
         }
         dspprot_out_cfg_t *o = &out->out[out->n_outputs++];
         o->slot = (uint8_t)slot;
-        parse_weighting(cJSON_GetObjectItemCaseSensitive(it, "weighting"), o);
+        if (!parse_weighting(cJSON_GetObjectItemCaseSensitive(it, "weighting"), o)) {
+            return DSPPROT_CFG_E_SCHEMA;
+        }
         o->peak_threshold_dbfs = num(it, "peak_threshold_dbfs");
         o->hold_ms = num(it, "hold_ms");
         o->release_ms = num(it, "release_ms");
         o->ceiling_dbfs = num(it, "ceiling_dbfs");
         const cJSON *st;
         cJSON_ArrayForEach(st, cJSON_GetObjectItemCaseSensitive(it, "thermal")) {
+            if (o->n_thermal >= DSPPROT_MAX_THERMAL) {
+                return DSPPROT_CFG_E_SCHEMA;
+            }
             dspprot_thermal_t *t = &o->thermal[o->n_thermal];
             t->rms_threshold_dbfs = num(st, "rms_threshold_dbfs");
             t->rms_tau_ms = num(st, "rms_tau_ms");
@@ -103,6 +117,9 @@ static dspprot_cfg_err_t convert(const cJSON *root, dspprot_cfg_t *out)
 
     uint32_t linked = 0U; /* slot bits */
     cJSON_ArrayForEach(it, cJSON_GetObjectItemCaseSensitive(root, "links")) {
+        if (out->n_links >= DSPPROT_MAX_LINKS) {
+            return DSPPROT_CFG_E_SCHEMA;
+        }
         dspprot_link_t *lk = &out->links[out->n_links++];
         const cJSON *id;
         cJSON_ArrayForEach(id, it) {

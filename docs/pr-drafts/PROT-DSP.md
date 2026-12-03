@@ -82,6 +82,7 @@ Target build (ESP-IDF 5.5.6, esp32s3, mode none, `-DXOVER_WERROR=ON`): `EXIT 0`;
 - **Link groups hold at most 6 slots** (6 outputs exist; the schema allows 8 ids, Q18). Links name slots; `dspprot_cfg_from_json` maps JSON ids to slots.
 - **Golden tolerance 1e-4** chosen with the measurement above (no earlier gate existed).
 - **Rebased onto `main` 0e963a6** (CFG-PARSE, T29c and T33 merged meanwhile). `dspchain` already has its ESP-IDF CMakeLists there, so this branch only adds `dspprot` to the component and `XOVER_WERROR` lists. `docs/questions.md` uses Q16 to Q18 (Q14 and Q15 came from T29c and T33). The JSON to `dspprot_cfg_t` converter is included (`dspprot_cfg_from_json`); the peak-gain cap check and the P1 comparison with the committed block are still PROT-STATIC and CFG-LIFECYCLE.
+- **CI fix after the first PR run:** host-tests (Release, -O3) failed with `dspprot_cfg.c:60:25: error: writing 1 byte into a region of size 0 [-Werror=stringop-overflow=]`: the converter relied on the parser having bounded the array counts. Every array fill now checks its bound; reproduced and verified locally with Release, RelWithDebInfo and Debug builds (22/22 each) and the target build (EXIT 0).
 - **Not run locally:** sanitizer and coverage builds (MinGW has no ASan); CI runs them.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
