@@ -251,22 +251,24 @@ static esp_err_t radio_init(void)
     return rc;
 }
 
+/* SRP6a salt length in bytes; esp_srp_gen_salt_verifier takes it as an input (esp_srp.h, IDF 5.5.6). */
+#define PROV_SALT_LEN 16
+
 /* Security 2 salt and verifier from the PoP. They stay allocated until the reboot. */
 static esp_err_t start_security2(const char *name, const char *secret)
 {
     char *salt = NULL;
     char *verifier = NULL;
-    int salt_len = 0;
     int verifier_len = 0;
     esp_err_t rc = esp_srp_gen_salt_verifier(PROV_USERNAME, (uint16_t)strlen(PROV_USERNAME), secret,
-                                             (uint16_t)strlen(secret), &salt, &salt_len, &verifier,
+                                             (uint16_t)strlen(secret), &salt, PROV_SALT_LEN, &verifier,
                                              &verifier_len);
     if (rc != ESP_OK) {
         return rc;
     }
     const wifi_prov_security2_params_t sec2 = {
         .salt = salt,
-        .salt_len = (uint16_t)salt_len,
+        .salt_len = (uint16_t)PROV_SALT_LEN,
         .verifier = verifier,
         .verifier_len = (uint16_t)verifier_len,
     };
