@@ -9,10 +9,10 @@ See docs/requirements.md, docs/architecture.md, docs/audio-source.md, and docs/h
 
 ## Status
 The architecture is chain-per-output (ADR 0012 and ADR 0014; both are Proposed).
-The DSP block library and host tests are implemented; the firmware has no chain executor, firmware protection evaluator or JSON loader (the host-side config checker is separate).
-`idf.py build` is currently configured for the bring-up modes; target-build CI remains red on the known baseline.
+The DSP block library, the chain executor, the protection checks, the configuration loader and the V1 web and admin API are on main. Their hardware behaviour is UNVERIFIED except the agent loopback results in `docs/bringup-log.md` (digital path only).
+`idf.py build` is configured for the bring-up modes; the target-build CI status is shown by the GitHub checks.
 Do not connect speakers: outputs remain fail-closed and bring-up signals are limited to -30 dBFS until human verification (AGENTS S2 and S3).
-The live task state is tracked in `docs/engineering/task_state.json`.
+The user guide for V1 is `docs/user-guide.md`. The live task state is tracked in `docs/engineering/task_state.json`.
 
 ## Build order
 1. TDM bring-up: three PCM5122 DACs and six-channel sine test.

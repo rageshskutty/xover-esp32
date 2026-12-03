@@ -1,0 +1,184 @@
+# xover user guide (V1)
+
+Status of this guide: it describes the V1 behaviour written in the merged code
+and ADR 0023 (`docs/adr/0023-v1-application-integration.md`, including the D7
+amendment). Nothing here is verified on hardware. Digital-path results from
+agent loopback runs are listed in `docs/bringup-log.md` and cover only what
+they say there. Analog output, protection limits, speaker safety and listening
+are UNVERIFIED until a human records them in `docs/bringup-log.md`.
+
+## 1. What the device does
+
+xover is an active crossover for a 2.1 speaker system. An ESP32-S3 drives three
+PCM5122 DACs over I2S TDM at 48 kHz, with six outputs. A JSON configuration
+wires precompiled DSP blocks into one chain per output. You upload the
+configuration from a phone or laptop over Wi-Fi, so changing speakers does not
+need a firmware rebuild.
+
+Not in V1: FIR filters, 96 kHz, feedback graphs, Bluetooth or AirPlay input.
+
+## 2. Safety rules (read before you connect anything)
+
+- **Outputs are muted by default.** They stay muted at boot until a committed
+  protection block covers every configured output and a configuration has
+  passed validation. No code path unmutes earlier.
+- **Bring-up cap.** Until a human records HW-VERIFIED protection limits in
+  `docs/bringup-log.md`, test signals are capped at -30 dBFS (the Kconfig
+  value `XOVER_BRINGUP_MAX_DBFS`). Play them only with speakers and amplifiers
+  disconnected.
+- **The protection block is locked.** It changes only inside an admin window.
+  A normal network upload must carry a protection block identical to the
+  committed one. Otherwise it is rejected with `E_PROTECT_LOCKED` (HTTP 423) and
+  nothing changes.
+- **The admin window is armed only locally.** It opens when you hold the admin
+  button for 5 seconds (after boot has finished), or when you type `admin arm`
+  on the USB console. No web request, JSON field or timer opens it.
+- **The admin window is short and single use.** While it is open the outputs
+  stay muted. It closes on the first successful commit, after a 5-minute
+  timeout, on reboot, on a second 5-second button hold, or after 5 failed
+  authentication attempts. It also closes if no station joins within the
+  connect timeout (default 120 s; ADR 0022).
+- **The admin access point has no Wi-Fi password.** Anyone in radio range can
+  join it while the window is open, and the admin traffic is plain HTTP. The
+  upload token protects every commit, but it does not protect the traffic from
+  a passive listener. Keep the window open only as long as you need it.
+- **The upload token is set only from the USB console** (`token set` or
+  `token gen`). The device never echoes or logs the token or the Wi-Fi password.
+- **Faults are latched.** A fault mutes the outputs until the device is
+  power-cycled. No web call clears it.
+- **Fail closed.** If the device is unsure of a state transition, it stays
+  muted.
+
+## 3. USB console
+
+Connect the board's USB port to a computer and open the serial console. Each
+line is one command, at most 160 bytes. Commands on main (`xocons_help_text`):
+
+| command | what it does |
+|---|---|
+| `help` | lists the commands |
+| `status` | prints the status |
+| `wifi set <ssid> [<pass>]` | stores the station Wi-Fi network |
+| `wifi clear` | removes the stored Wi-Fi network |
+| `token set <hex64>` | stores the upload token (64 hex characters) |
+| `token gen` | generates a new upload token and prints it once |
+| `token clear` | removes the upload token |
+| `admin arm` | opens the admin window (same as holding the admin button) |
+| `reboot` | restarts the device |
+
+The console does not echo the Wi-Fi password or the token. Record the token
+when `token gen` prints it, because it is shown once.
+
+## 4. First boot
+
+1. Connect the USB console (section 3).
+2. Run `token gen` and store the printed token in a password manager.
+3. Run `wifi set <ssid> <pass>` with your home network name and password.
+4. Run `reboot`.
+5. Find the device's address on your router. Open `http://<device-ip>/` from a
+   browser on the same network.
+
+Until a protection block is committed (section 5), the device reports
+`UNPROVISIONED`, keeps the outputs muted and still serves the web page. You
+cannot upload a configuration that changes protection until a protection block
+is committed.
+
+## 5. Provisioning protection (admin window)
+
+Protection values come from the speaker and amplifier data. The maintainer
+records the protection limits for each real driver, and the device does not
+ship with verified limits. Do not invent values. The table for them is in
+`docs/bringup-log.md` ("Protected block and per-output curves"), and it is
+still empty.
+
+1. Hold the admin button for 5 seconds. The LED blinks fast (5 Hz) while the
+   device waits for you to join. Releasing the button early cancels the open.
+   To do the same from the console, type `admin arm`.
+2. On your phone or laptop, join the hidden network `xover-admin-XXXX`. `XXXX`
+   is the last two bytes of the device's access point MAC address in hex. The
+   network is open, with no password. Type its name in manually, because it is
+   hidden. The LED blinks slowly (1 Hz) once a station has joined.
+3. Open `http://192.168.4.1:8080/` in a browser.
+4. Tick the acknowledgement checkbox. The upload controls then appear.
+5. Enter the upload token (64 hex characters), choose the JSON configuration
+   file that contains the protection block, and press "Upload configuration".
+6. On success the page shows "Saved. The admin window is now closed." The
+   device then runs its normal boot-like path with the new protection record.
+   Outputs stay muted until a valid configuration is active (section 2).
+
+If the upload is rejected, the page shows the error code (section 7). A failed
+attempt counts toward the 5-attempt limit, and rate limiting allows one
+attempt per second. If the window has closed, hold the admin button for 5
+seconds again (or run `admin arm` on the console) to open a new one.
+
+## 6. Normal use
+
+Browse to `http://<device-ip>/` on the station network (port 80). The page
+shows:
+
+- **Status:** app state, engine state, mute pin, committed sequence, unsaved
+  changes, fault count, underrun, resync and TX-timeout counters, whether the
+  admin window is open, and the firmware version.
+- **Upload token:** paste the token. It stays in this browser tab only
+  (sessionStorage) and is sent only to this device.
+- **Validate and apply:** sends the configuration (from file or paste). The
+  device validates it and applies it live through a gain ramp. Applying does
+  not write to flash.
+- **Commit to flash:** enabled only when there are unsaved changes. It stores
+  the active configuration in flash. The device allows one commit per 10 seconds.
+- **Download active:** downloads the active configuration.
+
+A configuration that is applied but not committed is lost at reboot. At boot the
+device activates only the committed configuration, after validation.
+
+## 7. Errors and faults
+
+Errors come back as `{"err":"E_..."}` with an HTTP status (full table in
+`docs/api.md`, section 4). The most common ones:
+
+| code | status | meaning |
+|---|---|---|
+| `E_SCHEMA`, `E_RESOURCE`, `E_RANGE`, `E_UNSTABLE`, `E_EMPTY` | 400 | the configuration is rejected; the active one stays |
+| `E_AUTH`, `E_NOTOKEN` | 401 | the token is missing or wrong, or no token is set |
+| `E_PROTECT` | 422 | the configuration fails the static protection checks |
+| `E_PROTECT_LOCKED` | 423 | the protection block differs from the committed one outside an admin window |
+| `E_UNPROVISIONED`, `E_BUSY` | 409 | no protection record yet, or another change is in progress |
+| `E_FAULT` | 503 | the device is in fault and will not activate |
+
+Counters: `underrun_blocks` counts blocks where the input ran short, and
+`resync_count` counts resyncs after a stall. `tx_timeouts` counts I2S write
+timeouts. A timeout stops the DSP engine, which then ramps down.
+
+**Fault recovery.** If the page shows "Fault latched: power-cycle the device",
+turn the power off, wait for the device to stop, and turn it back on. The
+outputs stay muted until the next boot activates a valid committed
+configuration.
+
+## 8. Not yet verified (maintainer to measure)
+
+Do not treat any of these as verified. The maintainer records each result in
+`docs/bringup-log.md` with the procedure in that log.
+
+- Protection limits for each real driver, amplifier and supply (H-PROT-DATA).
+- Analog output on all six channels, the PCM5122 straps, and the DAC2 I2S
+  setup (H-STRAPS, H-Q14).
+- The admin button and LED behaviour on hardware, including the button and
+  LED polarity (H-Q19), and the connect timeout and AP channel (H-Q20).
+- Speaker safety and listening (H-LISTEN, with the -30 dBFS cap in section 2).
+- The timing budget of the worst-case block (H-BENCH).
+- The flash size reported by the product firmware (README, T39).
+
+Agent loopback runs (`HW-VERIFIED (agent, loopback)`, V1-30 and V1-31 in
+`docs/bringup-log.md`) cover the digital path only: slot mapping, bit-exact
+data, frame rate, DSP levels and ramp timing. They do not cover analog output,
+straps, protection limits, speaker safety or listening.
+
+## 9. Where to look next
+
+- `docs/api.md`: HTTP endpoints, error codes and the console-facing contract.
+- `docs/adr/0023-v1-application-integration.md`: the V1 decisions (D1 to D13,
+  with the D7 amendment for the admin commit).
+- `docs/adr/0022-admin-window-ap-and-protected-record.md`: the admin window,
+  LED patterns and the protected-block record.
+- `docs/bringup-log.md`: bring-up evidence and the empty protection table.
+- `docs/engineering/08_v1_plan_hld.md`: the V1 plan and its status table.

@@ -383,9 +383,9 @@ configuration cannot modify the separately provisioned `drv`, `amp`, or
 ## 4. HTTP and configuration lifecycle
 
 The device control interface remains LAN-only with bounded JSON requests and
-bearer-token authentication for writes. Exact endpoint paths and payload
-shapes must be updated with the explicit-commit UI design; the old
-`PUT /vars/{name}` graph endpoint is not normative.
+bearer-token authentication for writes. The endpoint table in section 4.1 is the
+implemented V1 contract (ADR 0023 D8); the old `PUT /vars/{name}` graph
+endpoint is not normative.
 
 All configuration mutations share one transaction gate. Concurrent mutation
 returns `E_BUSY` before building a candidate or writing storage. Preview or
@@ -430,6 +430,27 @@ Errors are `{"err":"E_..."}` with status: `E_SCHEMA`, `E_RESOURCE`, `E_RANGE`,
 `E_PROTECT_LOCKED` 423; `E_UNPROVISIONED`, `E_BUSY` 409; `E_TOO_LARGE` 413;
 `E_MEDIA` 415; `E_FAULT` 503; `E_NOMEM`, `E_IO` and unknown names 500;
 `E_NONE` 404.
+
+Admin server (port 8080, ADR 0023 D7 amendment, gate `xoweb_admin_gate`). The
+gate runs in this order for `PUT /admin/config`:
+
+1. Window closed, sealed, or the client is not on the admin AP: 404 with the
+   unknown-path answer, as if the route did not exist.
+2. Rate limit (one attempt per second): 409 `E_BUSY`.
+3. `Host` or `Origin` not allowed: 403 `E_AUTH`.
+4. Token missing or wrong: 401 `E_AUTH`. A bad or missing token counts toward
+   the 5-failure limit, which closes the window. `E_BUSY` never counts.
+5. Body checks, then the commit. A successful commit seals the window (single
+   use) and closes it. Outputs stay muted while the window is open.
+
+The admin window opens only from the admin button (held 5 s after boot) or the
+USB console `admin arm`. It closes on the first successful commit, after 300 s,
+on reboot, on a second 5 s hold, after 5 failed authentication attempts, or when
+no station joins within the connect timeout (ADR 0022). No route opens it.
+
+Shared buffer: the main and admin servers share one 32 KB document buffer under
+a lock. Every main-server route except `GET /` and `POST /api/config/commit`
+takes that lock, and a request that finds it held gets `E_BUSY` 409.
 
 ## 5. Persistent storage
 
