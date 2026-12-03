@@ -492,7 +492,7 @@
     {
       "id": "V1-18",
       "title": "DAC-INIT PCM5122 init at boot",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
