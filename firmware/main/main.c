@@ -49,6 +49,7 @@ static const uint16_t I2C_SCAN_ADDR_FIRST = 0x08U;
 static const uint16_t I2C_SCAN_ADDR_LAST = 0x77U;
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET)
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
 #else
 static const uint32_t IDLE_DELAY_MS = 1000U;
 #endif
