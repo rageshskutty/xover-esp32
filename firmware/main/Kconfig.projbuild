@@ -39,6 +39,17 @@ menu "xover-esp32 Configuration"
                 stays low for the whole run (AGENTS S2). Test pattern peak is
                 -36.1 dBFS (AGENTS S3). Bring-up only.
 
+        config XOVER_BRINGUP_MODE_LOOPBACK_DSP
+            bool "LOOPBACK-DSP: config through the DSP task and internal loopback, DAC mute held low"
+            help
+                V1-31 self-test (ADR 0024 amendment). A synthetic configuration runs
+                through the real path (tone producer, DSP task on core 1, engine and
+                protection, TDM pack, I2S) and is read back through the internal
+                loopback on core 0. Levels are checked against the host model, the
+                S7 ramps against their length, and the task counters over a soak.
+                The tone is -30 dBFS (AGENTS S3) and the DAC mute pin stays low for
+                the whole run (AGENTS S2). Bring-up only.
+
         config XOVER_BRINGUP_MODE_TONE
             bool "TONE: six sines at <= -30 dBFS on both lanes, speakers and amps disconnected (AGENTS S3)"
             help
@@ -60,7 +71,7 @@ menu "xover-esp32 Configuration"
 
     config XOVER_LOOPBACK_RUN_S
         int "Loopback self-test run time (s)"
-        depends on XOVER_BRINGUP_MODE_LOOPBACK
+        depends on XOVER_BRINGUP_MODE_LOOPBACK || XOVER_BRINGUP_MODE_LOOPBACK_DSP
         range 5 600
         default 60
         help
