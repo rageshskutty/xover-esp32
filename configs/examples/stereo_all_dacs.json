@@ -1,0 +1,95 @@
+{
+  "v": 1,
+  "fs": 48000,
+  "inputs": [
+    "L",
+    "R"
+  ],
+  "pre": [],
+  "outputs": [
+    {
+      "id": "dac0_l",
+      "slot": 0,
+      "in": [
+        {
+          "channel": "L",
+          "weight": 1
+        }
+      ],
+      "filters": [],
+      "gain_db": -30,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "dac0_r",
+      "slot": 1,
+      "in": [
+        {
+          "channel": "R",
+          "weight": 1
+        }
+      ],
+      "filters": [],
+      "gain_db": -30,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "dac1_l",
+      "slot": 2,
+      "in": [
+        {
+          "channel": "L",
+          "weight": 1
+        }
+      ],
+      "filters": [],
+      "gain_db": -30,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "dac1_r",
+      "slot": 3,
+      "in": [
+        {
+          "channel": "R",
+          "weight": 1
+        }
+      ],
+      "filters": [],
+      "gain_db": -30,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "dac2_l",
+      "slot": 4,
+      "in": [
+        {
+          "channel": "L",
+          "weight": 1
+        }
+      ],
+      "filters": [],
+      "gain_db": -30,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "dac2_r",
+      "slot": 5,
+      "in": [
+        {
+          "channel": "R",
+          "weight": 1
+        }
+      ],
+      "filters": [],
+      "gain_db": -30,
+      "polarity": 1,
+      "delay_samples": 0
+    }
+  ]
+}
