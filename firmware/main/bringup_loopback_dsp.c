@@ -23,6 +23,7 @@
 
 #include "esp_err.h"
 #include "esp_log.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -79,6 +80,9 @@ static const char *TAG = "lbdsp";
 #define LBDSP_FS_REF 2147483648.0
 #define LBDSP_FAIL_LEN 64U
 #define LBDSP_SUMMARY_LEN 192U
+#define LBDSP_ENV_LOG_WINS 48U
+#define LBDSP_ENV_LOG_CHARS 5U
+#define LBDSP_ENV_LOG_LEAD 2U
 
 typedef enum { LBDSP_PH_OFF = 0, LBDSP_PH_ENVELOPE, LBDSP_PH_MEASURE } lbdsp_phase_t;
 
@@ -94,6 +98,11 @@ static lbdsp_meter_t s_meter[2];
 static atomic_int s_phase;
 static atomic_bool s_lane_done[2];
 static atomic_uint s_win_n;
+/* Envelope capture timing on lane 0: frames read, first-read time and the longest gap between reads. */
+static atomic_uint s_env_frames;
+static _Atomic int64_t s_env_t0_us;
+static _Atomic int64_t s_env_last_us;
+static _Atomic int64_t s_env_maxgap_us;
 static int32_t s_win[LBDSP_WIN_MAX];
 static int32_t s_rx[2][LBDSP_RX_WORDS];
 static double s_want[DSPCHAIN_NUM_SLOTS][LBDSP_N_FREQ];
@@ -153,12 +162,23 @@ static void lbdsp_reader_task(void *arg)
 
         const int ph = atomic_load(&s_phase);
         if (ph == (int)LBDSP_PH_ENVELOPE && lane == 0U) {
+            const int64_t now = esp_timer_get_time();
             if (prev != ph) {
                 win_frames = 0U;
                 win_peak = 0;
                 win_idx = 0U;
                 atomic_store(&s_win_n, 0U);
+                atomic_store(&s_env_frames, 0U);
+                atomic_store(&s_env_t0_us, now);
+                atomic_store(&s_env_maxgap_us, 0);
+            } else {
+                const int64_t gap = now - atomic_load(&s_env_last_us);
+                if (gap > atomic_load(&s_env_maxgap_us)) {
+                    atomic_store(&s_env_maxgap_us, gap);
+                }
             }
+            atomic_store(&s_env_last_us, now);
+            atomic_fetch_add(&s_env_frames, (unsigned)frames);
             lbdsp_window(buf, frames, &win_frames, &win_peak, &win_idx);
         } else if (ph == (int)LBDSP_PH_MEASURE) {
             lbdsp_meter_t *const m = &s_meter[lane];
@@ -220,6 +240,32 @@ static void lbdsp_setup_fail(const char *step, const char *err)
     char msg[LBDSP_FAIL_LEN];
     (void)snprintf(msg, sizeof(msg), "setup=%.20s err=%.20s", step, err);
     lbdsp_repeat(msg, false);
+}
+
+/* Logs the first LBDSP_ENV_LOG_WINS envelope windows as a percentage of the steady peak. */
+static void lbdsp_log_envelope(const char *which, int32_t steady)
+{
+    char line[LBDSP_ENV_LOG_WINS * LBDSP_ENV_LOG_CHARS + 1U];
+    size_t used = 0U;
+    const uint32_t n = atomic_load(&s_win_n);
+    line[0] = '\0';
+    uint32_t first = 0U;
+    while (first < n && s_win[first] == 0) {
+        first++;
+    }
+    first = (first > LBDSP_ENV_LOG_LEAD) ? (first - LBDSP_ENV_LOG_LEAD) : 0U;
+    for (uint32_t w = first; w < n && (w - first) < LBDSP_ENV_LOG_WINS; w++) {
+        const int64_t pct = ((int64_t)s_win[w] * LBDSP_PCT_DIV) / (int64_t)steady;
+        const int k = snprintf(&line[used], sizeof(line) - used, " %ld", (long)pct);
+        if (k <= 0 || (size_t)k >= sizeof(line) - used) {
+            break;
+        }
+        used += (size_t)k;
+    }
+    ESP_LOGI(TAG, "LOOPBACK-DSP envelope %s from_win=%lu pct:%s", which, (unsigned long)first, line);
+    ESP_LOGI(TAG, "LOOPBACK-DSP envelope %s frames=%u elapsed_us=%lld max_read_gap_us=%lld", which,
+             atomic_load(&s_env_frames), (long long)(atomic_load(&s_env_last_us) - atomic_load(&s_env_t0_us)),
+             (long long)atomic_load(&s_env_maxgap_us));
 }
 
 static void lbdsp_set_phase(lbdsp_phase_t p)
@@ -337,6 +383,8 @@ static void lbdsp_main_task(void *arg)
     lbdsp_wait_ms(LBDSP_TONE_WAIT_MS);
     lbdsp_set_phase(LBDSP_PH_ENVELOPE);
     lbdsp_wait_ms(LBDSP_QUIET_WAIT_MS);
+    dsptask_stats_t su0;
+    dsptask_get_stats(&su0);
     if (dspengine_request_activate(&s_engine, s_arenas.chain[arena_idx]) != DSPCHAIN_OK) {
         lbdsp_setup_fail("activate", "E_REQUEST");
     }
@@ -345,6 +393,14 @@ static void lbdsp_main_task(void *arg)
     lbdsp_wait_ms(LBDSP_OFF_WAIT_MS);
     const int32_t steady = (int32_t)(pow(10.0, LBDSP_TONE_DBFS / LBDSP_DB_PER_DECADE) * LBDSP_FS_REF);
     const int32_t up_ms = lbdsp_ramp_ms(s_win, (size_t)atomic_load(&s_win_n), steady, true);
+    lbdsp_log_envelope("up", steady);
+    {
+        dsptask_stats_t su1;
+        dsptask_get_stats(&su1);
+        ESP_LOGI(TAG, "LOOPBACK-DSP up-ramp deltas blocks=%lu underrun=%lu resync=%lu tx_timeouts=%lu",
+                 (unsigned long)(su1.blocks - su0.blocks), (unsigned long)(su1.underrun_blocks - su0.underrun_blocks),
+                 (unsigned long)(su1.resync_count - su0.resync_count), (unsigned long)(su1.tx_timeouts - su0.tx_timeouts));
+    }
 
     bool timed_out = false;
     for (uint32_t k = 0U; k < LBDSP_N_FREQ; k++) {
@@ -374,6 +430,7 @@ static void lbdsp_main_task(void *arg)
     lbdsp_set_phase(LBDSP_PH_OFF);
     lbdsp_wait_ms(LBDSP_OFF_WAIT_MS);
     const int32_t down_ms = lbdsp_ramp_ms(s_win, (size_t)atomic_load(&s_win_n), steady, false);
+    lbdsp_log_envelope("down", steady);
 
     const uint32_t d_blocks = st1.blocks - st0.blocks;
     const uint32_t d_under = st1.underrun_blocks - st0.underrun_blocks;
