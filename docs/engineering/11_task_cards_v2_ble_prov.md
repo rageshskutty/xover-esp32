@@ -1,9 +1,9 @@
 # V2 task cards: Wi-Fi credentials over Bluetooth LE (ADR 0027)
 
-Both cards wait for the maintainer to approve ADR 0027 (Q23). Do not start them before that.
+ADR 0027 was approved by the maintainer on 2026-12-03 (Q23). V2-01 is open; V2-02 waits for V2-01.
 
 ## V2-01 PROV-GESTURE: button gesture state machine (pure C)
-- **Sonnet, depends on ADR 0027 approval. Branch `task/V2-01-prov-gesture`. Est. 120 LOC + 150 LOC tests.**
+- **Sonnet, ADR 0027 approved. Branch `task/V2-01-prov-gesture`. Est. 120 LOC + 150 LOC tests.**
 - **Read only:** `firmware/components/adminwin/include/admin_window.h` and `admin_window.c` (button sampling, hold timing, LED patterns, time-wrap style); ADR 0027 decision 1.
 - **Create:** `firmware/components/adminwin/include/prov_gesture.h`, `prov_gesture.c`, `host/tests/test_prov_gesture.c`.
 - **Interface:** feed button samples and a millisecond clock. Outputs:

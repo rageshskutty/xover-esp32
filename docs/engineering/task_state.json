@@ -634,8 +634,8 @@
     },
     {
       "id": "V2-01",
-      "title": "PROV-GESTURE button gesture for BLE provisioning (waits for ADR-0027)",
-      "state": "blocked",
+      "title": "PROV-GESTURE button gesture for BLE provisioning",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"

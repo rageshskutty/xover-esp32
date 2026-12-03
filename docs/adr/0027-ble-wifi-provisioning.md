@@ -1,7 +1,7 @@
 # ADR 0027: Wi-Fi credentials over Bluetooth LE, entered by a button gesture
 
-Status: Proposed (V2-00). Adds a radio interface and a new way to change device settings; needs the
-maintainer's approval (docs/questions.md Q23) before cards V2-01 and V2-02 start.
+Status: Accepted. The maintainer approved it as written on 2026-12-03 (docs/questions.md Q23).
+Cards V2-01 and V2-02 may start.
 
 ## Context
 Today the station Wi-Fi network is set only from the USB console (`wifi set <ssid> [<pass>]`,
