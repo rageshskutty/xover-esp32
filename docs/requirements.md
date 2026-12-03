@@ -102,7 +102,7 @@ speaker tuning: the crossover, room correction and protection stay with the admi
 |---|---|---|
 | Rumble | The deepest bass, felt more than heard: film rumble, organ, deep synth. | Turn up for more weight; turn down if the room booms or things rattle. |
 | Punch | The thump of a kick drum and the attack of a bass guitar. | Turn up for a tighter, harder hit; turn down if it sounds thick. |
-| Sub level | How loud the subs are against the speakers. | Match the subs to the room and the speakers. |
+| Sub level | How loud the subs are against the speakers, down to **Off**. | Match the subs to the room; set Off to remove all deep bass and vibration (at night, for neighbours, or for music you want without it). |
 
 **Speakers**
 
@@ -123,6 +123,9 @@ speaker tuning: the crossover, room correction and protection stay with the admi
 - The range is deliberately small: only as far as still sounds good. No setting of any band, or
   of all bands together, may make an ordinary source (music, speech, film) unpleasant: no
   boominess, muddiness, harshness or audible distortion.
+- One exception to the small range: **Sub level** goes all the way down to **Off**, which silences
+  the subwoofers completely, so a listener can avoid all vibration. Turning it back up returns to
+  the level it had before. Upward, Sub level stays within the same small range as the bands.
 - Turning a band down may go a little further than turning it up, because a cut rarely sounds
   bad and a boost easily does.
 - Turning bands up never makes the system louder overall: the device lowers the volume to make
