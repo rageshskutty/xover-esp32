@@ -82,6 +82,11 @@ Non-goals for v1: FIR, 96 kHz, feedback graphs, Bluetooth/AirPlay input.
 ### Honest reporting
 - V1 Label every result HOST-VERIFIED (you ran it), HW-VERIFIED (a human ran it,
   link the log entry) or UNVERIFIED. Never write HW-VERIFIED yourself.
+  Exception (ADR 0024): an agent may write "HW-VERIFIED (agent, loopback)" for a
+  LOOPBACK-firmware result it captured on the real board with
+  tools/hil_loopback.py, with the log committed and linked from
+  docs/bringup-log.md. It covers digital-path results only, never analog
+  output, straps, protection limits, speaker safety or listening.
 - V2 If you could not run something (no toolchain, no hardware), say so.
   Never infer a pass.
 - V3 Never loosen a gate to make a test pass. Changing a gate needs an ADR with
