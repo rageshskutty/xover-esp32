@@ -223,6 +223,19 @@ esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes,
                        size_t *bytes_written, uint32_t timeout_ms);
 ```
 
+### 2.5 xocfg: cfgstore (ADR 0023 D5)
+
+`cfgstore.h`, pure C, core 0 only. A/B record of the device JSON over an
+injected flash shim `cfgstore_io_t` (read, erase, NOR write; all return 0 on
+success). Record: 32-byte header (magic `XCF1`, schema 1, seq, length 1..32768,
+CRC-32 over header bytes 0..15 and payload, commit marker at offset 20) then
+the payload. `cfgstore_load` returns the committed record with the newest
+wrap-safe seq (`E_NONE` if none; `E_PARAM` if `cap < len`). `cfgstore_save`
+writes the other slot: erase, header (marker staged), payload, read-back
+verify, marker to zero, marker read-back. A record is active only once its
+marker is zero, so power loss at any byte leaves the previous record active.
+Errors: `OK`, `E_PARAM`, `E_NONE`, `E_IO`, `E_VERIFY` (`cfgstore_err_str`).
+
 ## 3. Configuration file
 
 The graph JSON format in the current schema is retired. The replacement
