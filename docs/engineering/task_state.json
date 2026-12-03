@@ -478,7 +478,7 @@
     {
       "id": "V1-16",
       "title": "AUDIT-NVS audit backend",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "haiku"
