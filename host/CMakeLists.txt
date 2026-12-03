@@ -371,3 +371,15 @@ add_executable(test_prot_lock tests/test_prot_lock.c)
 target_include_directories(test_prot_lock PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(test_prot_lock PRIVATE protstore dspchain_cfg)
 add_test(NAME test_prot_lock COMMAND test_prot_lock)
+
+# xoapp_pure: pure C application-layer logic (no ESP-IDF). V1-04 may add sources.
+add_library(xoapp_pure STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/xomute.c
+)
+target_include_directories(xoapp_pure PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/include
+)
+target_link_libraries(xoapp_pure PUBLIC dspchain)
+add_executable(test_xomute tests/test_xomute.c)
+target_link_libraries(test_xomute PRIVATE xoapp_pure)
+add_test(NAME test_xomute COMMAND test_xomute)

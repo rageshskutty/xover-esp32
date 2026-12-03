@@ -380,7 +380,9 @@
       "title": "MUTE-POLICY DAC mute pin predicate",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [
+        "test_xomute"
+      ]
     },
     {
       "id": "V1-06",
