@@ -15,7 +15,7 @@
 
 #define XOAUDIT_NVS_NAMESPACE "xover_aud"
 #define XOAUDIT_NVS_HEAD_KEY  "head"
-#define XOAUDIT_NVS_KEY_BYTES 4U
+#define XOAUDIT_NVS_KEY_BYTES 8U
 #define XOAUDIT_US_PER_S      1000000LL
 
 static const char *TAG = "xoaudit_nvs";
