@@ -52,7 +52,8 @@
 #define MAC_BYTES          6U
 #define AP_MAX_STATIONS    1U
 #define MS_PER_S           1000U
-#define ADMIN_HTTP_PORT       8080U
+#define ADMIN_HTTP_PORT       ADMINWIN_IDF_HTTP_PORT
+#define ADMIN_HTTP_STACK_BYTES 32768U /* xocfg validate + build need ~21 KB (board-measured) */
 #define ADMIN_HTTP_CTRL_PORT  32769U
 
 static const char *TAG = "adminwin";
@@ -71,6 +72,10 @@ static atomic_bool s_window_open = false;
 static bool s_events_ready;
 static bool s_ap_running;
 static httpd_handle_t s_httpd;
+static const httpd_uri_t *s_routes;
+static size_t s_route_count;
+static atomic_bool s_auth_fail_seen = false;
+static atomic_uint_least32_t s_auth_fail_ms;
 static adminwin_led_t s_last_led = ADMINWIN_LED_OFF;
 
 static uint32_t now_ms(void)
@@ -87,7 +92,31 @@ static esp_err_t post(evt_t e)
 }
 
 esp_err_t adminwin_idf_serial_arm(void) { return post(EVT_SERIAL_ARM); }
-esp_err_t adminwin_idf_report_auth_fail(void) { return post(EVT_AUTH_FAIL); }
+esp_err_t adminwin_idf_report_auth_fail(void)
+{
+    atomic_store(&s_auth_fail_ms, now_ms());
+    atomic_store(&s_auth_fail_seen, true);
+    return post(EVT_AUTH_FAIL);
+}
+
+bool adminwin_idf_auth_allowed(void)
+{
+    if (!atomic_load(&s_window_open)) {
+        return false;
+    }
+    return !atomic_load(&s_auth_fail_seen) ||
+           (uint32_t)(now_ms() - (uint32_t)atomic_load(&s_auth_fail_ms)) >= ADMINWIN_AUTH_RETRY_MS;
+}
+
+esp_err_t adminwin_idf_set_routes(const httpd_uri_t *routes, size_t n)
+{
+    if (routes == NULL || n == 0U || n > ADMINWIN_IDF_MAX_ROUTES) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    s_routes = routes;
+    s_route_count = n;
+    return ESP_OK;
+}
 esp_err_t adminwin_idf_report_commit(void) { return post(EVT_COMMIT); }
 bool adminwin_idf_mute_required(void) { return atomic_load(&s_mute_required); }
 bool adminwin_idf_window_open(void) { return atomic_load(&s_window_open); }
@@ -125,7 +154,7 @@ static bool sockaddr_ipv4(const struct sockaddr_storage *ss, uint32_t *ip)
 
 /* True only for a request from a client of the admin AP, received on the AP
  * interface ("only devices in the same network", ADR 0022). */
-static bool request_from_admin_ap(httpd_req_t *req)
+bool adminwin_idf_request_from_ap(httpd_req_t *req)
 {
     const uint32_t ap_ip = xonet_ap_ip();
     const uint32_t ap_mask = xonet_ap_mask();
@@ -146,26 +175,6 @@ static bool request_from_admin_ap(httpd_req_t *req)
     }
     return adminwin_request_on_admin_ap(local_ip, peer_ip, lwip_ntohl(ap_ip),
                                         lwip_ntohl(ap_mask));
-}
-
-/* Placeholder status page. The admin upload page and routes are CTRL-API and
- * WEB-UI; until then the window serves only this text. A request from any
- * other interface gets the same answer as an unknown path. */
-static esp_err_t status_get(httpd_req_t *req)
-{
-    if (!request_from_admin_ap(req)) {
-        return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, NULL);
-    }
-    static const char body[] =
-        "<!doctype html><title>xover admin</title>"
-        "<p>Admin window open. Outputs are muted.</p>"
-        "<p>Changing protection can damage speakers and amplifiers.</p>"
-        "<p>The upload page is not implemented yet (CTRL-API, WEB-UI).</p>";
-    esp_err_t rc = httpd_resp_set_type(req, "text/html");
-    if (rc == ESP_OK) {
-        rc = httpd_resp_send(req, body, (ssize_t)(sizeof(body) - 1U));
-    }
-    return rc;
 }
 
 static esp_err_t events_register(void)
@@ -222,12 +231,11 @@ static esp_err_t ap_start(void)
         hc.core_id = TASK_CORE;
         hc.server_port = ADMIN_HTTP_PORT;
         hc.ctrl_port = ADMIN_HTTP_CTRL_PORT;
-        rc = httpd_start(&s_httpd, &hc);
-        if (rc == ESP_OK) {
-            static const httpd_uri_t root = {
-                .uri = "/", .method = HTTP_GET, .handler = status_get, .user_ctx = NULL,
-            };
-            rc = httpd_register_uri_handler(s_httpd, &root);
+        hc.stack_size = ADMIN_HTTP_STACK_BYTES;
+        hc.max_uri_handlers = (uint16_t)ADMINWIN_IDF_MAX_ROUTES;
+        rc = (s_route_count == 0U) ? ESP_ERR_INVALID_STATE : httpd_start(&s_httpd, &hc);
+        for (size_t i = 0U; rc == ESP_OK && i < s_route_count; i++) {
+            rc = httpd_register_uri_handler(s_httpd, &s_routes[i]);
         }
     }
     if (rc == ESP_OK) {

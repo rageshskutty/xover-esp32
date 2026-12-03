@@ -14,6 +14,7 @@
 
 #include "xoapp.h"
 #include "xonet.h"
+#include "xoweb_admin_priv.h"
 #include "xoweb_req.h"
 
 #define TAG "xoweb"
@@ -251,6 +252,10 @@ esp_err_t xoweb_start(void)
 {
     if (s_srv != NULL) {
         return ESP_OK;
+    }
+    const esp_err_t ae = xoweb_admin_register();
+    if (ae != ESP_OK) {
+        return ae;
     }
     httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
     cfg.server_port = (uint16_t)SRV_PORT;

@@ -190,7 +190,7 @@ answer others like an unknown path); `adminwin_ipv4_from_mapped` unwraps
 `::ffff:a.b.c.d`.
 `adminwin_idf.h` (target): `adminwin_idf_start`, `adminwin_idf_mute_required`,
 `adminwin_idf_window_open`, and event posts `adminwin_idf_serial_arm`,
-`adminwin_idf_report_auth_fail`, `adminwin_idf_report_commit`.
+`adminwin_idf_report_auth_fail`, `adminwin_idf_report_commit`. Admin HTTP routes (V1-23) are registered by xoweb through `adminwin_idf_set_routes(routes, n)` (the handlers need xoapp, which requires adminwin) and use `adminwin_idf_request_from_ap` and `adminwin_idf_auth_allowed`; `GET /`, `GET /admin` and `PUT /admin/config` answer 404 unless the window is open and the request came from the AP.
 
 `prot_block.h`: `prot_block_from_json(json, len, &blk)` extracts the
 protection block of a document that passed `dspchain_cfg_parse`
