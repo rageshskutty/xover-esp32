@@ -38,7 +38,25 @@ menu "xover-esp32 Configuration"
                 bit-exact data, frame rate and dropped frames. The DAC mute pin
                 stays low for the whole run (AGENTS S2). Test pattern peak is
                 -36.1 dBFS (AGENTS S3). Bring-up only.
+
+        config XOVER_BRINGUP_MODE_TONE
+            bool "TONE: six sines at <= -30 dBFS on both lanes, speakers and amps disconnected (AGENTS S3)"
+            help
+                V1-27 bring-up tone. Plays the six sines (400, 700, 1100, 1700, 2300,
+                3100 Hz) at CONFIG_XOVER_BRINGUP_MAX_DBFS (never above -30 dBFS) on all
+                six DAC slots through both I2S lanes. No DSP, no protection. The DAC
+                mute pin stays low unless XOVER_BRINGUP_TONE_UNMUTE is set. Use
+                headphones or a scope only, never speakers or amps (AGENTS S3).
     endchoice
+
+    config XOVER_BRINGUP_TONE_UNMUTE
+        bool "TONE: release the DAC mute pin after 100 ms"
+        depends on XOVER_BRINGUP_MODE_TONE
+        default n
+        help
+            If enabled, the tone unmutes the DACs after the 20 ms ramp (AGENTS S2 and
+            S7). Only with headphones or a scope on the outputs. Never with speakers
+            or amps connected (AGENTS S3). Leave it off for the first check.
 
     config XOVER_LOOPBACK_RUN_S
         int "Loopback self-test run time (s)"

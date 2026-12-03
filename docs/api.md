@@ -270,6 +270,7 @@ compared with `adminwin_secret_equal` (X2). Errors `E_PARAM`, `E_FORMAT`,
 `tdm_pack.h` is public (ADR 0023 D3): `tdm_pack_4slot` and `tdm_pack_2slot` pack
 planar int32 channels into frame-major lane words (lane 0: 4 words per frame,
 lane 1: 2 words per frame). `dspfeed.h` (V1-06) uses it to turn one 64-frame block into lane words.
+`bringup_tone2.h` (V1-27, firmware/main, bring-up only, not a public component header): `bringup_tone2_block` fills one 64-frame block of the six bring-up sines on both lanes with a 960-frame S7 ramp; `bringup_tone2_run` (ESP_PLATFORM) runs the TONE mode.
 ### 2.6 xoapp appsm (ADR 0023 D6)
 
 Pure state machine, no ESP-IDF include (`appsm.h`). States: BOOT, UNPROVISIONED,

@@ -6,6 +6,13 @@ LOOPBACK result it captured with tools/hil_loopback.py, labelled
 HW-VERIFIED (agent, loopback), with the raw log in docs/bringup-logs/. Each entry: date, firmware commit, setup,
 instrument, numbers, pass/fail against the gate in docs/PLAN.md.
 
+TONE mode (V1-27, `CONFIG_XOVER_BRINGUP_MODE_TONE=y`) plays the six bring-up sines
+(400, 700, 1100, 1700, 2300, 3100 Hz) at `CONFIG_XOVER_BRINGUP_MAX_DBFS` (never above
+-30 dBFS) on all six DAC slots through both I2S lanes, so each DAC channel can be
+checked on headphones or a scope. The DAC mute pin stays low (muted) unless
+`CONFIG_XOVER_BRINGUP_TONE_UNMUTE=y`. WARNING (AGENTS S3): run TONE with speakers and
+amps disconnected only. The log line `TONE level_dbfs=... dac_boot=... muted=...` repeats every 10 s.
+
 ## Template
 - Date:
 - Firmware commit:
