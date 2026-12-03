@@ -2,7 +2,7 @@
   "schema": 1,
   "updated": "2026-12-03",
   "basis_commit": "4129d9d71497e869c697c294807112ab8b1085b8",
-  "note": "Task ids for tests were inferred from docs/PLAN.md and docs/engineering/03_task_catalog.md; the maintainer must confirm entries marked inferred=true.",
+  "note": "Task ids for tests were inferred from docs/PLAN.md and docs/engineering/03_task_catalog.md; the maintainer must confirm entries marked inferred=true. V1 cards (PLAN-V1): 08_v1_plan_hld.md, 09_task_cards_v1_core.md, 10_task_cards_v1_app.md; a card is 'open' when every card in its 'waits for' list is merged.",
   "tasks": [
     {
       "id": "T02",
@@ -180,7 +180,7 @@
     {
       "id": "T33",
       "title": "Hardware docs re-baseline for ADR 0018",
-      "state": "review",
+      "state": "merged",
       "inferred": false,
       "tests": []
     },
@@ -236,13 +236,13 @@
     {
       "id": "T40",
       "title": "Lane-offset diagnostic in product firmware (MCPWM WS capture, Wi-Fi and web UI active)",
-      "state": "review",
+      "state": "merged",
       "inferred": false,
       "tests": []
     },
     {
       "id": "T41",
-      "title": "Two-ring block feeder: one block callback fills both lane rings",
+      "title": "Two-ring block feeder: one block callback fills both lane rings (superseded by V1-17)",
       "state": "blocked",
       "inferred": false,
       "tests": []
@@ -250,7 +250,7 @@
     {
       "id": "T42",
       "title": "PCM1808 aux input on I2S1 RX (lane 1 as 2 x 32-bit I2S, slave ADC)",
-      "state": "blocked",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_pcm1808_convert"
@@ -258,7 +258,7 @@
     },
     {
       "id": "T43",
-      "title": "USB serial provisioning of Wi-Fi credentials",
+      "title": "USB serial provisioning of Wi-Fi credentials (superseded by V1-20)",
       "state": "blocked",
       "inferred": false,
       "tests": []
@@ -266,7 +266,7 @@
     {
       "id": "STATE-SYNC",
       "title": "Reconcile task_state.json with main (T27, T29a, T29b, WAVDEC)",
-      "state": "open",
+      "state": "merged",
       "inferred": true,
       "tests": []
     },
@@ -293,7 +293,7 @@
     },
     {
       "id": "PROT-STATIC",
-      "title": "Static response and peak-gain protection check in C (stub, STEP4)",
+      "title": "Static response and peak-gain protection check in C (superseded by V1-01, 08_v1_plan_hld.md)",
       "state": "blocked",
       "inferred": true,
       "tests": []
@@ -301,7 +301,7 @@
     {
       "id": "PROT-DSP",
       "title": "Protection detectors, thermal stages, limiter, link-min (ADR 0021); unblocked 2026-12-03 by the maintainer: generic blocks driven only by designer-exported parameters (ADR 0014 section 1)",
-      "state": "open",
+      "state": "merged",
       "inferred": true,
       "tests": [
         "test_dspprot",
@@ -311,7 +311,7 @@
     {
       "id": "PROT-STORE",
       "title": "Protected-block record, P1 lock and admin window (T07b, ADR 0022)",
-      "state": "review",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_admin_window",
@@ -321,23 +321,226 @@
     },
     {
       "id": "CFG-LIFECYCLE",
-      "title": "Configuration transaction, persistence and activation (stub)",
+      "title": "Configuration transaction, persistence and activation (superseded by V1-21, 08_v1_plan_hld.md)",
       "state": "blocked",
       "inferred": true,
       "tests": []
     },
     {
       "id": "CTRL-API",
-      "title": "HTTP control plane reissue of T10-T15 (stub)",
+      "title": "HTTP control plane reissue of T10-T15 (superseded by V1-22, 08_v1_plan_hld.md)",
       "state": "blocked",
       "inferred": true,
       "tests": []
     },
     {
       "id": "WEB-UI",
-      "title": "Web UI front end on xoweb (stub)",
+      "title": "Web UI front end on xoweb (superseded by V1-24, 08_v1_plan_hld.md)",
       "state": "blocked",
       "inferred": true,
+      "tests": []
+    },
+    {
+      "id": "PLAN-V1",
+      "title": "V1 HLD, ADR 0023 and LLD task cards (08-10)",
+      "state": "merged",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-01",
+      "title": "PROT-STATIC peak-gain cap and static response in C",
+      "state": "open",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-02",
+      "title": "PROT-GD weighting group-delay check (waits for V1-01)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-03",
+      "title": "CFG-STORE A/B configuration record (pure)",
+      "state": "open",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-04",
+      "title": "APP-SM application state machine and transaction gate",
+      "state": "open",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-05",
+      "title": "MUTE-POLICY DAC mute pin predicate",
+      "state": "open",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-06",
+      "title": "FEED block feeder (RT) and public tdm_pack.h",
+      "state": "open",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-07",
+      "title": "TOKEN upload token format and check",
+      "state": "open",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-08",
+      "title": "CONSOLE-PARSE USB console line parser",
+      "state": "open",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-09",
+      "title": "HTTP-REQ routes, bounds, auth, error map",
+      "state": "open",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-10",
+      "title": "AUDIT bounded event log (pure)",
+      "state": "open",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-12",
+      "title": "CFG-VALIDATE validation facade and S6 fixtures (waits for V1-01, V1-02)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-13",
+      "title": "CFG-BUILD two arenas and swap bookkeeping (waits for V1-12)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-14",
+      "title": "CFG-STORE-IDF partition backend (waits for V1-03)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-15",
+      "title": "SECRETS-NVS token and Wi-Fi credentials (waits for V1-07)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-16",
+      "title": "AUDIT-NVS audit backend (waits for V1-10)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-17",
+      "title": "DSP-TASK core-1 audio task (T41) (waits for V1-06)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-18",
+      "title": "DAC-INIT PCM5122 init at boot",
+      "state": "open",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-19",
+      "title": "NET-WIFI xonet and admin glue refactor (waits for V1-15)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-20",
+      "title": "CONSOLE USB Serial/JTAG console (T43) (waits for V1-08, V1-15, V1-19)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-21",
+      "title": "APP-CORE product boot, transactions, mute pin, status (waits for V1-04, V1-05, V1-13, V1-14, V1-16, V1-17, V1-18)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-22",
+      "title": "CTRL-API main HTTP server (waits for V1-09, V1-19, V1-21)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-23",
+      "title": "ADMIN-API admin routes (waits for V1-21, V1-22)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-24",
+      "title": "WEB-UI index.html (waits for V1-22)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-25",
+      "title": "ADMIN-UI admin.html (waits for V1-23)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-26",
+      "title": "RESP-API magnitude response endpoint (waits for V1-01, V1-22)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-27",
+      "title": "TONE-2LANE bring-up tone through both lanes (waits for V1-17, V1-18)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-28",
+      "title": "BENCH-CHAIN on-target timing (waits for V1-17)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": []
+    },
+    {
+      "id": "V1-29",
+      "title": "DOCS-V1 user guide (waits for V1-22, V1-23, V1-24, V1-25)",
+      "state": "blocked",
+      "inferred": false,
       "tests": []
     }
   ],
