@@ -315,6 +315,30 @@ or the USB serial command, and while it is open the device serves its admin
 page only to clients of its open, hidden-SSID access point; commits still need
 the upload token (ADR 0022).
 
+### 4.1 Endpoints (ADR 0023 D8)
+
+Pure helpers in `xoweb_req.h` route, bound and map errors. Bodies are JSON,
+`Content-Type: application/json`, at most 32768 bytes. Routes answer only
+requests on the station address (main) or the admin AP (admin, port 8080).
+Anything else, including a wrong method or a trailing slash, is unknown.
+
+| method | path | token | body | success |
+|---|---|---|---|---|
+| GET | `/` | no | - | `index.html` |
+| GET | `/api/status` | no | - | status object |
+| GET | `/api/config` | no | - | active document, or `{"err":"E_NONE"}` 404 |
+| PUT | `/api/config` | yes | config document | `{"ok":true}` |
+| POST | `/api/config/commit` | yes | empty | `{"ok":true,"seq":N}` |
+| GET | `/api/response?id=<out id>` | no | - | `{"f_hz":[...],"db":[...]}` |
+| GET | `/admin` or `/` (8080) | no | - | `admin.html` |
+| PUT | `/admin/config` (8080) | yes | config document with protection | `{"ok":true}` |
+
+Errors are `{"err":"E_..."}` with status: `E_SCHEMA`, `E_RESOURCE`, `E_RANGE`,
+`E_UNSTABLE`, `E_EMPTY` 400; `E_AUTH`, `E_NOTOKEN` 401; `E_PROTECT` 422;
+`E_PROTECT_LOCKED` 423; `E_UNPROVISIONED`, `E_BUSY` 409; `E_TOO_LARGE` 413;
+`E_MEDIA` 415; `E_FAULT` 503; `E_NOMEM`, `E_IO` and unknown names 500;
+`E_NONE` 404.
+
 ## 5. Persistent storage
 
 - The committed protection block is a versioned two-slot NVS record

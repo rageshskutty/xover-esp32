@@ -426,9 +426,11 @@
     {
       "id": "V1-09",
       "title": "HTTP-REQ routes, bounds, auth, error map",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_request_bounds"
+      ],
       "model": "sonnet"
     },
     {
@@ -586,12 +588,7 @@
       "model": "haiku"
     }
   ],
-  "deferred_tests": [
-    {
-      "path": "host/tests/test_request_bounds.c",
-      "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
-    }
-  ],
+  "deferred_tests": [],
   "blocked": [
     {
       "id": "STEP4",

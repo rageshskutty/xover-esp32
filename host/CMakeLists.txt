@@ -420,6 +420,17 @@ target_include_directories(test_prot_lock PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/ge
 target_link_libraries(test_prot_lock PRIVATE protstore dspchain_cfg)
 add_test(NAME test_prot_lock COMMAND test_prot_lock)
 
+# V1-09 HTTP-REQ: pure route, bounds and error-map helpers of xoweb.
+add_library(xoweb_req STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoweb/xoweb_req.c
+)
+target_include_directories(xoweb_req PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoweb/include
+)
+add_executable(test_request_bounds tests/test_request_bounds.c)
+target_link_libraries(test_request_bounds PRIVATE xoweb_req)
+add_test(NAME test_request_bounds COMMAND test_request_bounds)
+
 # V1-08: USB console line parser (ADR 0023 D10), pure C.
 add_library(xocons_parse STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocons/xocons_parse.c
