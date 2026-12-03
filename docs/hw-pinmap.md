@@ -246,5 +246,4 @@ stop and update the human-owned pin map before changing firmware.
 ## 8. Not decided here
 
 ESP-IDF version (the maintainer is considering v5.5.x), the real speaker and amplifier models,
-`sdkconfig.defaults` flash and PSRAM settings (they follow the module purchase),
 and the admin LED and button hardware details beyond the pins above.

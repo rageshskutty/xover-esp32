@@ -1,0 +1,7 @@
+# ADR 0029: the ring read and fill level used by the DSP task run from IRAM.
+[mapping:audiosrc_rt]
+archive: libaudiosrc.a
+entries:
+    audiosrc_ring (noflash)
+    audiosrc:audiosrc_read (noflash)
+    audiosrc:audiosrc_available (noflash)

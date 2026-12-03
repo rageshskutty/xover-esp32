@@ -121,6 +121,8 @@ Facts this depends on:
   internal heap with the user AP up and a client connected, and the maintainer measures it. If it
   does not fit, the fallback is a user AP only while no station network is configured or
   connected.
+  Update 2026-12-03: PSRAM is now on (ADR 0029), which moves the Wi-Fi and web buffers out of
+  internal RAM.
 
 ## Alternatives considered
 - A BOOT click with a spoken prompt (the original decisions 1, 2 and 6): withdrawn by the

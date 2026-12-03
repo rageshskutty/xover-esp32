@@ -6,6 +6,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_attr.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -43,7 +44,9 @@
 #define OK_BODY            "{\"ok\":true}"
 
 /* One request at a time (single-threaded server task); holds the request body or a response. */
-static char s_buf[XOAPP_DOC_MAX + 1U];
+/* Core 0 only, never read by the DSP task: placed in PSRAM (ADR 0029). Flash writes from it go through
+ * the esp_flash bounce buffer. */
+static EXT_RAM_BSS_ATTR char s_buf[XOAPP_DOC_MAX + 1U];
 static httpd_handle_t s_srv;
 static SemaphoreHandle_t s_buf_mx;
 static StaticSemaphore_t s_buf_mx_storage;

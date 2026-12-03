@@ -3,7 +3,17 @@ CONFIG_PARTITION_TABLE_CUSTOM=y
 CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_FREERTOS_HZ=1000
 CONFIG_FREERTOS_UNICORE=n
-# Enable PSRAM only after confirming the exact ESP32-S3 module.
+# PSRAM (ADR 0029, maintainer decision 2026-12-03): module ESP32-S3-WROOM-1-N16R8, 8 MB octal PSRAM
+# (docs/hw-pinmap.md). Core 0 buffers (Wi-Fi, lwIP, NimBLE host, large malloc, the web document buffer)
+# may live there; DSP code runs from IRAM and DSP data stays in internal SRAM (R3). Without PSRAM the
+# boot stops before the app starts, so outputs stay muted (S2).
+CONFIG_SPIRAM=y
+CONFIG_SPIRAM_MODE_OCT=y
+CONFIG_SPIRAM_SPEED_80M=y
+CONFIG_SPIRAM_USE_MALLOC=y
+CONFIG_SPIRAM_TRY_ALLOCATE_WIFI_LWIP=y
+CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY=y
+CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
 # CPU at 240 MHz (maintainer decision 2026-12-03): DSP timing budgets (V1-28) are measured at the shipping clock.
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_240=y
 # BLE provisioning boot mode (ADR 0027, V2-02): NimBLE peripheral only, one connection.
@@ -15,7 +25,6 @@ CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1
 CONFIG_BT_NIMBLE_ROLE_CENTRAL=n
 CONFIG_BT_NIMBLE_ROLE_OBSERVER=n
 CONFIG_BT_NIMBLE_NVS_PERSIST=n
-# Without PSRAM the app is within about 2 KB of the DRAM limit; BLE controller code in flash frees
-# shared SRAM (IDF help: over 20 KB). BLE runs only in the provisioning mode, so the slower
+# BLE controller code in flash frees shared SRAM (IDF help: over 20 KB) for the IRAM DSP path (ADR 0029). BLE runs only in the provisioning mode, so the slower
 # controller does not matter there.
 CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
