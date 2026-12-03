@@ -394,6 +394,8 @@ the upload token (ADR 0022).
 
 ### 4.1 Endpoints (ADR 0023 D8)
 
+`xoweb_srv.h` (V1-22, target only): `esp_err_t xoweb_start(void)` starts the main server on port 80 (control port 32768, 8 handlers, LRU purge, task stack 32768 bytes because `xoapp_apply` validates and builds on the handler stack (about 21.3 KB measured on the board, LOOPBACK-DSP; the PUT log line prints the stack high-water mark); a body receive fails after 3 consecutive recv timeouts). One wildcard handler per method (GET, PUT, POST) answers only on the station address; the request body goes through one static 32769-byte buffer. `xoapp_run` retries `xoweb_start` every second once `xonet_sta_connected()`. No route arms the admin window (S4).
+
 Pure helpers in `xoweb_req.h` route, bound and map errors. Bodies are JSON,
 `Content-Type: application/json`, at most 32768 bytes. Routes answer only
 requests on the station address (main) or the admin AP (admin, port 8080).

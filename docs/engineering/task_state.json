@@ -532,23 +532,23 @@
     {
       "id": "V1-22",
       "title": "CTRL-API main HTTP server",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
     },
     {
       "id": "V1-23",
-      "title": "ADMIN-API admin routes (waits for V1-21, V1-22)",
-      "state": "blocked",
+      "title": "ADMIN-API admin routes",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
     },
     {
       "id": "V1-24",
-      "title": "WEB-UI index.html (waits for V1-22)",
-      "state": "blocked",
+      "title": "WEB-UI index.html",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "haiku"
@@ -563,8 +563,8 @@
     },
     {
       "id": "V1-26",
-      "title": "RESP-API magnitude response endpoint (waits for V1-01, V1-22)",
-      "state": "blocked",
+      "title": "RESP-API magnitude response endpoint",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"

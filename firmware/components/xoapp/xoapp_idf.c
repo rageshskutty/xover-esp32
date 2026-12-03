@@ -36,6 +36,7 @@
 #include "xocfg_build.h"
 #include "xomute.h"
 #include "xonet.h"
+#include "xoweb_srv.h"
 #include "xosec.h"
 #include "xosec_nvs.h"
 
@@ -48,6 +49,7 @@
 #define STOP_TIMEOUT_MS       100U     /* ADR 0023 D4 */
 #define POLL_MS               5U
 #define LOOP_MS               100U
+#define WEB_RETRY_TICKS       10U      /* xoweb_start retry every 1 s (V1-22) */
 #define LOCK_WAIT_MS          1500U
 #define DSP_START_WAIT_MS     500U
 #define TOKEN_LIMIT_MS        1000
@@ -820,6 +822,8 @@ static void app_task(void *arg)
 {
     (void)arg;
     boot();
+    bool web_up = false;
+    uint32_t web_tick = 0U;
     for (;;) {
         delay_ms(LOOP_MS);
         if (!lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {
@@ -831,6 +835,11 @@ static void app_task(void *arg)
         admin_sync_closed();
         retry_activation();
         (void)xSemaphoreGive(s_tx);
+        web_tick++;
+        if (!web_up && web_tick >= WEB_RETRY_TICKS && xonet_sta_connected()) {
+            web_tick = 0U;
+            web_up = (xoweb_start() == ESP_OK);
+        }
     }
 }
 

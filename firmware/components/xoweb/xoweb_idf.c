@@ -1,0 +1,278 @@
+/* Main HTTP server on the station interface (ADR 0023 D8, V1-22). Runtime UNVERIFIED. */
+#include "xoweb_srv.h"
+
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "esp_http_server.h"
+#include "esp_log.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "lwip/sockets.h"
+
+#include "xoapp.h"
+#include "xonet.h"
+#include "xoweb_req.h"
+
+#define TAG "xoweb"
+
+#define SRV_PORT           80U
+#define SRV_MAX_HANDLERS   8U
+/* xoapp_apply runs xocfg_validate + xocfg_build on this stack. Board measurement (LOOPBACK-DSP,
+ * docs/bringup-logs, V1-31b branch): main_stack_free_min=11420 of 32768 bytes, i.e. about 21.3 KB
+ * used; 12 KB overflowed and corrupted the heap. The PUT log line prints the high-water mark. */
+#define SRV_STACK_BYTES    32768U
+#define RECV_MAX_TIMEOUTS  3U /* consecutive recv timeouts (default 5 s each) before the request fails */
+#define HDR_AUTH_MAX       96U
+#define HDR_TYPE_MAX       48U
+#define ERR_BODY_MAX       64U
+#define SEQ_BODY_MAX       40U
+#define V4_MAPPED_ZEROS    10U
+#define V4_MAPPED_OFFSET   12U
+#define V4_BYTES           4U
+#define BYTE_BITS          8U
+#define BYTE_ONES          0xFFU
+#define OK_BODY            "{\"ok\":true}"
+
+/* One request at a time (single-threaded server task); holds the request body or a response. */
+static char s_buf[XOAPP_DOC_MAX + 1U];
+static httpd_handle_t s_srv;
+
+extern const char index_html_start[] asm("_binary_index_html_start");
+
+typedef struct {
+    int code;
+    const char *line;
+} status_line_t;
+
+static const status_line_t k_lines[] = {
+    {200, "200 OK"}, {400, "400 Bad Request"}, {401, "401 Unauthorized"}, {404, "404 Not Found"},
+    {409, "409 Conflict"}, {413, "413 Content Too Large"}, {415, "415 Unsupported Media Type"},
+    {422, "422 Unprocessable Content"}, {423, "423 Locked"}, {500, "500 Internal Server Error"},
+    {503, "503 Service Unavailable"},
+};
+
+static const char *status_line(int code)
+{
+    for (size_t i = 0U; i < sizeof k_lines / sizeof k_lines[0]; i++) {
+        if (k_lines[i].code == code) {
+            return k_lines[i].line;
+        }
+    }
+    return "500 Internal Server Error";
+}
+
+static esp_err_t send_err(httpd_req_t *req, const char *name)
+{
+    char body[ERR_BODY_MAX];
+    size_t n = xoweb_err_body(name, body, sizeof body);
+    if (n == 0U) {
+        name = "E_IO";
+        n = xoweb_err_body(name, body, sizeof body);
+    }
+    (void)httpd_resp_set_status(req, status_line(xoweb_http_status(name)));
+    (void)httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, body, (ssize_t)n);
+}
+
+static esp_err_t send_json(httpd_req_t *req, const char *body, size_t n)
+{
+    (void)httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, body, (ssize_t)n);
+}
+
+/* IPv4 (host order) of a socket address; IPv4-mapped IPv6 accepted. */
+static bool sockaddr_ipv4(const struct sockaddr_storage *ss, uint32_t *ip)
+{
+    if (ss->ss_family == AF_INET) {
+        *ip = lwip_ntohl(((const struct sockaddr_in *)ss)->sin_addr.s_addr);
+        return true;
+    }
+#if LWIP_IPV6
+    if (ss->ss_family == AF_INET6) {
+        const uint8_t *a = ((const struct sockaddr_in6 *)ss)->sin6_addr.s6_addr;
+        for (size_t i = 0U; i < V4_MAPPED_ZEROS; i++) {
+            if (a[i] != 0U) {
+                return false;
+            }
+        }
+        if (a[V4_MAPPED_ZEROS] != BYTE_ONES || a[V4_MAPPED_ZEROS + 1U] != BYTE_ONES) {
+            return false;
+        }
+        uint32_t v = 0U;
+        for (size_t i = 0U; i < V4_BYTES; i++) {
+            v = (v << BYTE_BITS) | a[V4_MAPPED_OFFSET + i];
+        }
+        *ip = v;
+        return true;
+    }
+#endif
+    return false;
+}
+
+static bool request_on_sta(httpd_req_t *req)
+{
+    const uint32_t sta = xonet_sta_ip();
+    const int fd = httpd_req_to_sockfd(req);
+    struct sockaddr_storage local;
+    socklen_t len = sizeof(local);
+    uint32_t local_ip = 0U;
+    if (sta == 0U || fd < 0 || getsockname(fd, (struct sockaddr *)&local, &len) != 0 ||
+        !sockaddr_ipv4(&local, &local_ip)) {
+        return false;
+    }
+    return xoweb_request_on_sta(local_ip, lwip_ntohl(sta));
+}
+
+static xoweb_method_t method_of(const httpd_req_t *req)
+{
+    switch (req->method) {
+    case HTTP_GET:
+        return XOWEB_M_GET;
+    case HTTP_PUT:
+        return XOWEB_M_PUT;
+    case HTTP_POST:
+        return XOWEB_M_POST;
+    default:
+        return XOWEB_M_OTHER;
+    }
+}
+
+static const char *body_err_name(xoweb_body_err_t e)
+{
+    if (e == XOWEB_BODY_E_TOO_LARGE) {
+        return "E_TOO_LARGE";
+    }
+    return (e == XOWEB_BODY_E_MEDIA) ? "E_MEDIA" : "E_EMPTY";
+}
+
+static xo_err_t check_token(httpd_req_t *req)
+{
+    char auth[HDR_AUTH_MAX];
+    if (httpd_req_get_hdr_value_str(req, "Authorization", auth, sizeof auth) != ESP_OK) {
+        auth[0] = '\0';
+    }
+    return xoapp_check_token(auth, strlen(auth));
+}
+
+/* Receives exactly req->content_len bytes (already checked <= 32768) into s_buf. */
+static bool recv_body(httpd_req_t *req)
+{
+    size_t got = 0U;
+    uint32_t timeouts = 0U;
+    while (got < req->content_len) {
+        const int r = httpd_req_recv(req, &s_buf[got], req->content_len - got);
+        if (r == HTTPD_SOCK_ERR_TIMEOUT) {
+            timeouts++;
+            if (timeouts > RECV_MAX_TIMEOUTS) {
+                return false;
+            }
+            continue;
+        }
+        if (r <= 0) {
+            return false;
+        }
+        timeouts = 0U;
+        got += (size_t)r;
+    }
+    s_buf[got] = '\0';
+    return true;
+}
+
+static esp_err_t do_route(httpd_req_t *req, xoweb_route_t route)
+{
+    switch (route) {
+    case XOWEB_ROUTE_INDEX:
+        (void)httpd_resp_set_type(req, "text/html");
+        return httpd_resp_send(req, index_html_start, HTTPD_RESP_USE_STRLEN);
+    case XOWEB_ROUTE_STATUS: {
+        const size_t n = xoapp_status_json(s_buf, sizeof s_buf);
+        return (n == 0U) ? send_err(req, "E_IO") : send_json(req, s_buf, n);
+    }
+    case XOWEB_ROUTE_CONFIG_GET: {
+        const size_t n = xoapp_active_config(s_buf, sizeof s_buf);
+        return (n == 0U) ? send_err(req, "E_NONE") : send_json(req, s_buf, n);
+    }
+    case XOWEB_ROUTE_CONFIG_PUT: {
+        if (!recv_body(req)) {
+            return ESP_FAIL;
+        }
+        const xo_err_t rc = xoapp_apply(s_buf, req->content_len);
+        ESP_LOGI(TAG, "PUT /api/config -> %s (stack high water mark %u bytes)", xo_err_str(rc),
+                 (unsigned)uxTaskGetStackHighWaterMark(NULL));
+        return (rc == XO_OK) ? send_json(req, OK_BODY, strlen(OK_BODY)) : send_err(req, xo_err_str(rc));
+    }
+    case XOWEB_ROUTE_CONFIG_COMMIT: {
+        uint32_t seq = 0U;
+        const xo_err_t rc = xoapp_commit(&seq);
+        if (rc != XO_OK) {
+            return send_err(req, xo_err_str(rc));
+        }
+        char body[SEQ_BODY_MAX];
+        const int n = snprintf(body, sizeof body, "{\"ok\":true,\"seq\":%lu}", (unsigned long)seq);
+        return (n > 0 && (size_t)n < sizeof body) ? send_json(req, body, (size_t)n)
+                                                  : send_err(req, "E_IO");
+    }
+    default:
+        return send_err(req, "E_NONE");
+    }
+}
+
+static esp_err_t handler(httpd_req_t *req)
+{
+    if (!request_on_sta(req)) {
+        return send_err(req, "E_NONE");
+    }
+    const xoweb_route_t route = xoweb_route(method_of(req), req->uri, false);
+    if (route == XOWEB_ROUTE_UNKNOWN || route == XOWEB_ROUTE_RESPONSE) {
+        return send_err(req, "E_NONE"); /* RESPONSE answers 404 until V1-26 */
+    }
+    if (xoweb_route_needs_token(route)) {
+        const xo_err_t rc = check_token(req);
+        if (rc != XO_OK) {
+            return send_err(req, xo_err_str(rc));
+        }
+    }
+    char type[HDR_TYPE_MAX];
+    const char *ct = NULL;
+    if (httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof type) != ESP_ERR_NOT_FOUND) {
+        ct = type;
+    }
+    const xoweb_body_err_t be = xoweb_check_body(route, req->content_len, ct);
+    if (be != XOWEB_BODY_OK) {
+        return send_err(req, body_err_name(be));
+    }
+    return do_route(req, route);
+}
+
+esp_err_t xoweb_start(void)
+{
+    if (s_srv != NULL) {
+        return ESP_OK;
+    }
+    httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
+    cfg.server_port = (uint16_t)SRV_PORT;
+    cfg.max_uri_handlers = (uint16_t)SRV_MAX_HANDLERS;
+    cfg.lru_purge_enable = true;
+    cfg.stack_size = SRV_STACK_BYTES;
+    cfg.uri_match_fn = httpd_uri_match_wildcard;
+    httpd_handle_t h = NULL;
+    esp_err_t e = httpd_start(&h, &cfg);
+    if (e != ESP_OK) {
+        return e;
+    }
+    static const httpd_method_t methods[] = {HTTP_GET, HTTP_PUT, HTTP_POST};
+    for (size_t i = 0U; i < sizeof methods / sizeof methods[0]; i++) {
+        const httpd_uri_t u = {.uri = "/*", .method = methods[i], .handler = handler, .user_ctx = NULL};
+        e = httpd_register_uri_handler(h, &u);
+        if (e != ESP_OK) {
+            (void)httpd_stop(h);
+            return e;
+        }
+    }
+    s_srv = h;
+    ESP_LOGI(TAG, "main server listening on port %u", (unsigned)SRV_PORT);
+    return ESP_OK;
+}
