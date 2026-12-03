@@ -506,15 +506,15 @@
     {
       "id": "V1-19",
       "title": "NET-WIFI xonet and admin glue refactor",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
     },
     {
       "id": "V1-20",
-      "title": "CONSOLE USB Serial/JTAG console (T43) (waits for V1-08, V1-15, V1-19)",
-      "state": "blocked",
+      "title": "CONSOLE USB Serial/JTAG console (T43)",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
