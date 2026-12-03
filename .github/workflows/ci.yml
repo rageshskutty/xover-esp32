@@ -87,7 +87,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [none, pinwalk, pinwalk-mute, i2cscan]
+        mode: [none, pinwalk, pinwalk-mute, i2cscan, laneoffset]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,6 +106,7 @@ jobs:
             pinwalk) overrides="CONFIG_XOVER_BRINGUP_MODE_PINWALK=y" ;;
             pinwalk-mute) overrides=$'CONFIG_XOVER_BRINGUP_MODE_PINWALK=y\nCONFIG_XOVER_BRINGUP_PINWALK_MUTE=y' ;;
             i2cscan) overrides="CONFIG_XOVER_BRINGUP_MODE_I2CSCAN=y" ;;
+            laneoffset) overrides="CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y" ;;
             *) echo "unknown mode $MODE"; exit 1 ;;
           esac
           mkdir -p "build/$MODE"

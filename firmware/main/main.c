@@ -11,6 +11,9 @@
 
 #include "adminwin_idf.h"
 #include "board_config.h"
+#if defined(CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET)
+#include "bringup_laneoffset.h"
+#endif
 
 static const char *TAG = "xover";
 
@@ -38,6 +41,7 @@ static const uint32_t I2CSCAN_INTERVAL_MS = 2000U;
 static const int I2C_PROBE_TIMEOUT_MS = 50;
 static const uint16_t I2C_SCAN_ADDR_FIRST = 0x08U;
 static const uint16_t I2C_SCAN_ADDR_LAST = 0x77U;
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET)
 #else
 static const uint32_t IDLE_DELAY_MS = 1000U;
 #endif
@@ -159,8 +163,13 @@ void app_main(void)
         vTaskDelay(pdMS_TO_TICKS(I2CSCAN_INTERVAL_MS));
     }
 
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET)
+    /* 4. LANEOFFSET mode (T40): never returns, mute stays low */
+    ESP_LOGI(TAG, "bringup mode: LANEOFFSET (outputs muted, silence only)");
+    bringup_laneoffset_run();
+
 #else
-    /* 4. NONE mode (default) */
+    /* 5. NONE mode (default) */
     ESP_LOGI(TAG, "bringup mode: NONE (idle)");
     /* Admin window glue (ADR 0022). Outputs stay muted above whatever it does. */
     const esp_err_t admin_rc = adminwin_idf_start();

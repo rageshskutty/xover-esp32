@@ -20,6 +20,15 @@ menu "xover-esp32 Configuration"
             bool "I2CSCAN"
             help
                 I2C scan test mode (Phase 5). Scans I2C bus every 2 seconds.
+
+        config XOVER_BRINGUP_MODE_LANEOFFSET
+            bool "LANEOFFSET"
+            help
+                T40 lane-offset diagnostic. Starts Wi-Fi (if an SSID is set) and a
+                status web page, then starts and stops both I2S lanes (silence only,
+                DAC mute held low) and logs WS1 minus WS0 per start, measured with
+                one MCPWM capture timer at 80 MHz. Above the 100 us budget of
+                ADR 0018 it reports and stops. Bring-up only.
     endchoice
 
     config XOVER_BRINGUP_PINWALK_MUTE
@@ -29,6 +38,39 @@ menu "xover-esp32 Configuration"
             If enabled, XOVER_PIN_DAC_MUTE_N keeps its 3-second slot last in
             PINWALK mode, but is held low (muted) and never driven high or
             switched to input.
+
+    config XOVER_LANEOFFSET_CYCLES
+        int "Lane-offset start cycles"
+        depends on XOVER_BRINGUP_MODE_LANEOFFSET
+        range 1 1000
+        default 20
+        help
+            Number of tdmout start/stop cycles measured before the summary.
+
+    config XOVER_LANEOFFSET_RUN_MS
+        int "Lane-offset run time per cycle (ms)"
+        depends on XOVER_BRINGUP_MODE_LANEOFFSET
+        range 5 1000
+        default 20
+        help
+            How long both lanes run (silence) in each cycle before tdmout_stop.
+
+    config XOVER_LANEOFFSET_WIFI_SSID
+        string "Lane-offset Wi-Fi SSID"
+        depends on XOVER_BRINGUP_MODE_LANEOFFSET
+        default ""
+        help
+            Wi-Fi network to join during the measurement. Empty means no
+            Wi-Fi (the log says so). Set it only in your local sdkconfig;
+            never commit credentials (AGENTS X2).
+
+    config XOVER_LANEOFFSET_WIFI_PASSWORD
+        string "Lane-offset Wi-Fi password"
+        depends on XOVER_BRINGUP_MODE_LANEOFFSET
+        default ""
+        help
+            Password for XOVER_LANEOFFSET_WIFI_SSID. Local sdkconfig only;
+            never commit it (AGENTS X2).
 
     config XOVER_BRINGUP_MAX_DBFS
         int "Bring-up maximum dBFS level"
