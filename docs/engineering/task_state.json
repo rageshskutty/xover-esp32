@@ -422,9 +422,11 @@
     {
       "id": "V1-10",
       "title": "AUDIT bounded event log (pure)",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xoaudit"
+      ],
       "model": "haiku"
     },
     {
@@ -461,8 +463,8 @@
     },
     {
       "id": "V1-16",
-      "title": "AUDIT-NVS audit backend (waits for V1-10)",
-      "state": "blocked",
+      "title": "AUDIT-NVS audit backend",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "haiku"
