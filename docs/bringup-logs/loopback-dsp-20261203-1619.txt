@@ -1,0 +1,90 @@
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (24) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (25) boot: compile time Dec  3 2026 15:58:07
+I (25) boot: chip revision: v0.2
+I (25) boot.esp32s3: Boot SPI Speed : 80MHz
+I (29) boot.esp32s3: SPI Mode       : DIO
+I (32) boot.esp32s3: SPI Flash Size : 16MB
+I (36) boot: Partition Table:
+I (39) boot: ## Label            Usage          Type ST Offset   Length
+I (45) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (52) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (58) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (65) boot:  3 ota_0            OTA app          00 10 00020000 00300000
+I (71) boot:  4 ota_1            OTA app          00 11 00320000 00300000
+I (78) boot:  5 xocfg_a          Unknown data     01 40 00620000 00010000
+I (84) boot:  6 xocfg_b          Unknown data     01 41 00630000 00010000
+I (91) boot:  7 storage          Unknown data     01 82 00640000 009c0000
+I (97) boot: No factory image, trying OTA 0
+I (101) esp_image: segment 0: paddr=00020020 vaddr=3c030020 size=0eb9ch ( 60316) map
+I (120) esp_image: segment 1: paddr=0002ebc4 vaddr=3fc93100 size=01454h (  5204) load
+I (121) esp_image: segment 2: paddr=00030020 vaddr=42000020 size=2bbe4h (179172) map
+I (156) esp_image: segment 3: paddr=0005bc0c vaddr=3fc94554 size=01b30h (  6960) load
+I (158) esp_image: segment 4: paddr=0005d744 vaddr=40374000 size=0f090h ( 61584) load
+I (173) esp_image: segment 5: paddr=0006c7dc vaddr=50000000 size=00020h (    32) load
+I (180) boot: Loaded app from partition at offset 0x20000
+I (180) boot: Set actual ota_seq=1 in otadata[0]
+I (191) cpu_start: Multicore app
+I (200) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (201) cpu_start: Pro cpu start user code
+I (201) cpu_start: cpu freq: 240000000 Hz
+I (202) app_init: Application information:
+I (206) app_init: Project name:     xover_esp32
+I (210) app_init: App version:      5b4ea67
+I (214) app_init: Compile time:     Dec  3 2026 16:20:16
+I (219) app_init: ELF file SHA256:  a5b7ba26e...
+I (224) app_init: ESP-IDF:          v5.5.6
+I (227) efuse_init: Min chip rev:     v0.0
+I (231) efuse_init: Max chip rev:     v0.99
+I (235) efuse_init: Chip rev:         v0.2
+I (239) heap_init: Initializing. RAM available for dynamic allocation:
+I (245) heap_init: At 3FCB7C78 len 00031A98 (198 KiB): RAM
+I (250) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (256) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (261) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (267) spi_flash: detected chip: boya
+I (270) spi_flash: flash io: dio
+I (273) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (279) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (286) main_task: Started on CPU0
+I (317) main_task: Calling app_main()
+I (317) xover: bringup mode: LOOPBACK-DSP (outputs muted, DSP chain through internal loopback)
+I (317) lbdsp: outputs muted (S2), DACs not driven, tone <= -30 dBFS (S3)
+W (325) i2s_common: the rx channel on I2S0 is switched from master to slave for full-duplex mode
+W (333) i2s_tdm: the mclk/bclk ratio 3 is too small for the full-duplex rx slave (min 4), data might be sampled incorrectly, please increase mclk_multiple
+W (347) i2s_common: the rx channel on I2S1 is switched from master to slave for full-duplex mode
+I (1366) lbdsp: LOOPBACK-DSP envelope up from_win=50 pct: 0 0 1 6 10 14 19 23 28 33 38 42 47 52 57 62 66 71 76 81 86 90 95 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99
+I (1372) lbdsp: LOOPBACK-DSP envelope up frames=14848 elapsed_us=305048 max_read_gap_us=4961
+I (1381) lbdsp: LOOPBACK-DSP up-ramp deltas blocks=274 underrun=0 resync=0 tx_timeouts=0
+I (66398) lbdsp: LOOPBACK-DSP envelope down from_win=0 pct: 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 99 94 89 85 80 75 70 65 61
+I (66405) lbdsp: LOOPBACK-DSP envelope down frames=14912 elapsed_us=305052 max_read_gap_us=4961
+I (66413) lbdsp: LOOPBACK-DSP level slot=0 id=flat_l f=100 got=-30.00 want=-30.00 diff=-0.00
+I (66422) lbdsp: LOOPBACK-DSP level slot=0 id=flat_l f=1000 got=-30.00 want=-30.00 diff=-0.00
+I (66430) lbdsp: LOOPBACK-DSP level slot=0 id=flat_l f=5000 got=-30.00 want=-30.00 diff=-0.00
+I (66438) lbdsp: LOOPBACK-DSP level slot=1 id=hp_r f=100 got=-70.03 want=-70.03 diff=-0.00
+I (66446) lbdsp: LOOPBACK-DSP level slot=1 id=hp_r f=1000 got=-33.01 want=-33.01 diff=-0.00
+I (66454) lbdsp: LOOPBACK-DSP level slot=1 id=hp_r f=5000 got=-30.01 want=-30.01 diff=-0.00
+I (66462) lbdsp: LOOPBACK-DSP level slot=2 id=lp_sum f=100 got=-30.26 want=-30.26 diff=0.00
+I (66470) lbdsp: LOOPBACK-DSP level slot=2 id=lp_sum f=1000 got=-57.99 want=-57.99 diff=0.00
+I (66478) lbdsp: LOOPBACK-DSP level slot=2 id=lp_sum f=5000 got=-86.55 want=-86.55 diff=-0.00
+I (66487) lbdsp: LOOPBACK-DSP level slot=3 id=inv_r f=100 got=-36.00 want=-36.00 diff=-0.00
+I (66495) lbdsp: LOOPBACK-DSP level slot=3 id=inv_r f=1000 got=-36.00 want=-36.00 diff=-0.00
+I (66503) lbdsp: LOOPBACK-DSP level slot=3 id=inv_r f=5000 got=-36.00 want=-36.00 diff=-0.00
+I (66511) lbdsp: LOOPBACK-DSP level slot=4 id=peq_l f=100 got=-30.07 want=-30.07 diff=-0.00
+I (66519) lbdsp: LOOPBACK-DSP level slot=4 id=peq_l f=1000 got=-36.00 want=-36.00 diff=-0.00
+I (66527) lbdsp: LOOPBACK-DSP level slot=4 id=peq_l f=5000 got=-30.25 want=-30.25 diff=-0.00
+I (66535) lbdsp: LOOPBACK-DSP level slot=5 id=lp_r f=100 got=-33.00 want=-33.00 diff=-0.00
+I (66543) lbdsp: LOOPBACK-DSP level slot=5 id=lp_r f=1000 got=-33.26 want=-33.26 diff=0.00
+I (66551) lbdsp: LOOPBACK-DSP level slot=5 id=lp_r f=5000 got=-49.55 want=-49.55 diff=-0.00
+I (66559) lbdsp: LOOPBACK-DSP ramp up_ms=21 down_ms=21
+I (66564) lbdsp: LOOPBACK-DSP stats blocks=45000 underrun=0 resync=0 tx_timeouts=0 faults=0 dropped=0
+I (66573) lbdsp: LOOPBACK-DSP main_stack_free_min=11404 of 32768 bytes
+I (66579) lbdsp: LOOPBACK-DSP RESULT PASS

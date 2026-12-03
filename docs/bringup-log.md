@@ -39,6 +39,25 @@ amps disconnected only. The log line `TONE level_dbfs=... dac_boot=... muted=...
   - The driver warned `the mclk/bclk ratio 3 is too small for the full-duplex rx slave (min 4)` on I2S0. That is MCLK 384 x fs over a 4 x 32-bit TDM BCLK. The product never receives on lane 0, and this run was still bit-exact for 2.88 M frames. Revisit only if lane 0 RX is ever used outside loopback.
   - The CPU ran at 160 MHz (sdkconfig default).
 
+## V1-31 LOOPBACK-DSP chain through the internal I2S loopback (agent run, ADR 0024)
+- Date: 2026-12-03 16:19 (local)
+- Firmware commit: 5b4ea67 (V1-31b branch with V1-32 merged in). The app version reports `5b4ea67`.
+- Gate / task: V1-31 PASS rules. Every level within 0.5 dB of the model (or both below the floor), up ramp >= 19 ms, down ramp >= 4 ms, underrun = resync = tx_timeouts = faults = dropped = 0.
+- Setup: bare ESP32-S3 (chip rev v0.2, 16 MB flash), USB via CH343 on COM4, nothing on GPIO7/GPIO15. DAC mute pin held low, DACs not driven, test tone <= -30 dBFS (S2, S3).
+- Instrument: firmware self-check, captured by `tools/hil_loopback.py --port COM4 --mode dsp`
+- Measured values:
+  - 18 levels (6 slots x 100 / 1000 / 5000 Hz): |diff| <= 0.00 dB on every one
+  - ramp up_ms=21 down_ms=21
+  - up envelope (% of steady level per window): 0 0 1 6 10 14 19 ... 90 95 99
+  - stats: blocks=45000 underrun=0 resync=0 tx_timeouts=0 faults=0 dropped=0
+  - main_stack_free_min=11404 of 32768 bytes
+- Result: PASS (HW-VERIFIED (agent, loopback)). Covers the digital path only: DSP chain levels, ramp envelope and stream health. It does not cover analog output, straps, protection limits, speaker safety or listening.
+- Raw log: [bringup-logs/loopback-dsp-20261203-1619.txt](bringup-logs/loopback-dsp-20261203-1619.txt)
+- Notes:
+  - Before the 32 KB main stack the mode boot-looped (stack overflow, about 21.3 KB used by validate and build).
+  - Before V1-32 (ADR 0026) the up envelope jumped 0 -> 54 % in one window (up_ms=9, FAIL): the protection lookahead delayed the signal past the start of the gain ramp. V1-32 holds the gain at 0 for the lookahead latency first.
+  - The CPU ran at 240 MHz.
+
 ## T40 lane-offset diagnostic (procedure by the agent; result row for the human)
 
 Procedure: build mode `laneoffset` (`CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y`),
