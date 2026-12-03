@@ -282,6 +282,23 @@ APPLY, COMMIT, ADMIN_COMMIT at a time, a second begin returns `APPSM_E_BUSY`.
 COMMIT is rate limited to one per `APPSM_COMMIT_MIN_INTERVAL_MS` (10000) after
 the last successful commit, measured with wrapping `uint32_t` arithmetic.
 `appsm_tx_end` always frees the gate for the active tx.
+
+### 2.6b xoapp (ADR 0023 D4-D7, D11; V1-21, target only)
+
+`xoapp.h`, core 0. `xoapp_run` never returns: it starts the `xo_app` task (core 0,
+priority 5), which runs the HLD 3.2 boot sequence and then a 100 ms loop (fault
+check, retired-arena release, admin window open/close tracking). A 10 ms
+`esp_timer` drives `XOVER_PIN_DAC_MUTE_N` from `xomute_pin_high` (D4); the pin is
+re-evaluated directly after every state change. `xoapp_apply`, `xoapp_commit`
+and `xoapp_admin_commit` take one non-blocking lock (`E_BUSY` if held) and map
+failures to `xo_err_t`: `E_FAULT` (latched FAULT, or no activation ack in 250 ms),
+`E_UNPROVISIONED` (no protection record), `E_BUSY` (another transaction, commit
+rate limit, admin window open, engine busy), `E_NONE` (commit with no active
+document), `E_PROTECT_LOCKED` (`xoapp_admin_commit` while no window is open),
+`E_IO` (storage), plus the `xocfg_validate`/`xocfg_build` codes. `xoapp_status_json`
+writes the D11 object (returns 0 if `cap` is too small). `xoapp_check_token`
+answers `E_AUTH`, or `E_BUSY` for one second after a failed check. The
+application never calls `dspengine_clear_fault`.
 ### 2.5 xocfg: cfgstore (ADR 0023 D5)
 
 `cfgstore.h`, pure C, core 0 only. A/B record of the device JSON over an

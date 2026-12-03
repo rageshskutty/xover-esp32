@@ -9,8 +9,7 @@
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 
-#include "adminwin_idf.h"
-#include "xonet.h"
+#include "xoapp.h"
 #include "board_config.h"
 #if defined(CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET)
 #include "bringup_laneoffset.h"
@@ -51,8 +50,6 @@ static const uint16_t I2C_SCAN_ADDR_LAST = 0x77U;
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET)
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK)
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
-#else
-static const uint32_t IDLE_DELAY_MS = 1000U;
 #endif
 
 void app_main(void)
@@ -188,19 +185,8 @@ void app_main(void)
     bringup_tone2_run();
 
 #else
-    /* 5. NONE mode (default) */
-    ESP_LOGI(TAG, "bringup mode: NONE (idle)");
-    /* Admin window glue (ADR 0022). Outputs stay muted above whatever it does. */
-    const esp_err_t net_rc = xonet_start();
-    if (net_rc != ESP_OK) {
-        ESP_LOGE(TAG, "Wi-Fi unavailable: %s", esp_err_to_name(net_rc));
-    }
-    const esp_err_t admin_rc = adminwin_idf_start();
-    if (admin_rc != ESP_OK) {
-        ESP_LOGE(TAG, "admin window unavailable: %s", esp_err_to_name(admin_rc));
-    }
-    while (1) {
-        vTaskDelay(pdMS_TO_TICKS(IDLE_DELAY_MS));
-    }
+    /* 5. NONE mode (default): product boot path, never returns (V1-21) */
+    ESP_LOGI(TAG, "bringup mode: NONE (product application)");
+    xoapp_run();
 #endif
 }
