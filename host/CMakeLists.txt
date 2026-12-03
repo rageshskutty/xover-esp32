@@ -302,6 +302,7 @@ add_test(NAME test_dspchain_cfg COMMAND test_dspchain_cfg)
 add_library(dspprot STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/dspprot_build.c
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/dspprot_rt.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/dspprot_static.c
 )
 target_include_directories(dspprot PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/include
@@ -323,6 +324,18 @@ if(NOT MSVC)
     target_link_libraries(test_dspprot PRIVATE m)
 endif()
 add_test(NAME test_dspprot COMMAND test_dspprot)
+
+# V1-01 PROT-STATIC: peak-gain cap and static bound (ADR 0017).
+add_executable(test_dspprot_static tests/test_dspprot_static.c)
+target_compile_definitions(test_dspprot_static PRIVATE
+    CONFIGS_DIR="${CMAKE_CURRENT_LIST_DIR}/../configs"
+)
+target_include_directories(test_dspprot_static PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(test_dspprot_static PRIVATE dspprot dspchain_cfg)
+if(NOT MSVC)
+    target_link_libraries(test_dspprot_static PRIVATE m)
+endif()
+add_test(NAME test_dspprot_static COMMAND test_dspprot_static)
 
 # PROT-DSP: device JSON protection block to dspprot_cfg_t (ADR 0021).
 add_library(dspprot_cfg STATIC
@@ -381,3 +394,14 @@ add_executable(test_prot_lock tests/test_prot_lock.c)
 target_include_directories(test_prot_lock PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(test_prot_lock PRIVATE protstore dspchain_cfg)
 add_test(NAME test_prot_lock COMMAND test_prot_lock)
+
+# AUDIT: bounded 64-entry event log, pure ring logic (ADR 0023 D12).
+add_library(xoaudit STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoaudit/xoaudit.c
+)
+target_include_directories(xoaudit PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoaudit/include
+)
+add_executable(test_xoaudit tests/test_xoaudit.c)
+target_link_libraries(test_xoaudit PRIVATE xoaudit)
+add_test(NAME test_xoaudit COMMAND test_xoaudit)
