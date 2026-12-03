@@ -596,7 +596,7 @@
     {
       "id": "V1-29",
       "title": "DOCS-V1 user guide",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "haiku"
