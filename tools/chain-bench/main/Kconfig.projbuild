@@ -1,0 +1,19 @@
+menu "Chain bench"
+
+    config CHAINBENCH_WIFI_SSID
+        string "Wi-Fi SSID for the Wi-Fi-on phase (empty skips the phase)"
+        default ""
+        help
+            Station credentials for the second measurement phase. Set them in a
+            local sdkconfig only. Never commit them (AGENTS X2).
+
+    config CHAINBENCH_WIFI_PASS
+        string "Wi-Fi password for the Wi-Fi-on phase"
+        default ""
+
+    config CHAINBENCH_WIFI_WAIT_S
+        int "Seconds to wait for an IP address"
+        range 5 120
+        default 30
+
+endmenu
