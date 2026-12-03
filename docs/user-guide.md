@@ -44,8 +44,8 @@ Not in V1: FIR filters, 96 kHz, feedback graphs, Bluetooth or AirPlay input.
   a passive listener. Keep the window open only as long as you need it.
 - **The upload token is set only from the USB console** (`token set` or
   `token gen`). The device never echoes or logs the token or the Wi-Fi password.
-- **Faults are latched.** A fault mutes the outputs until the device is
-  power-cycled. No web call clears it.
+- **Faults are latched.** A fault mutes the outputs until the device reboots
+  (power cycle or the console `reboot` command). No web call clears it.
 - **Fail closed.** If the device is unsure of a state transition, it stays
   muted.
 
