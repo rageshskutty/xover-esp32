@@ -228,10 +228,43 @@ static int test_group_delay(void)
     return 0;
 }
 
+/* V2-08d: the chunked walk gives bit-identical grid points and the same maximum as one whole-grid
+ * evaluation, including a peak placed at a chunk boundary (k = 64). */
+static int test_chunks(void)
+{
+    static double g[DSPPROT_STATIC_GRID_POINTS];
+    static double b[DSPPROT_STATIC_GRID_POINTS];
+    dspprot_static_grid(g);
+    for (uint32_t k = 0U; k < DSPPROT_STATIC_GRID_POINTS; k++) {
+        const double h = dspprot_static_grid_hz(k);
+        CHECK(memcmp(&h, &g[k], sizeof h) == 0);
+    }
+    CHECK(dspprot_static_grid_hz(DSPPROT_STATIC_GRID_POINTS) == 0.0);
+    const dspchain_filter_t f[1] = { peq(g[DSPPROT_STATIC_CHUNK], 6.0) };
+    dspchain_cfg_t c;
+    make_cfg(&c, f, 1U, -1.0);
+    CHECK(dspprot_static_bound_db(&c, 0U, g, DSPPROT_STATIC_GRID_POINTS, b) == DSPPROT_STATIC_OK);
+    double whole = -400.0;
+    for (size_t k = 0U; k < DSPPROT_STATIC_GRID_POINTS; k++) {
+        whole = (b[k] > whole) ? b[k] : whole;
+    }
+    dspprot_static_limits_t l;
+    for (size_t i = 0U; i < DSPCHAIN_NUM_SLOTS; i++) {
+        l.cap_db[i] = 18.0;
+    }
+    l.limit_db = 18.0;
+    double mx[DSPCHAIN_MAX_OUTPUTS];
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_OK);
+    CHECK(memcmp(&mx[0], &whole, sizeof whole) == 0);
+    l.limit_db = whole - 0.001;
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT); /* S6: still rejected */
+    return 0;
+}
+
 int main(void)
 {
     if (test_vectors() != 0 || test_grid() != 0 || test_examples() != 0 || test_limits() != 0 ||
-        test_group_delay() != 0) {
+        test_group_delay() != 0 || test_chunks() != 0) {
         return 1;
     }
     puts("PASS: test_dspprot_static");

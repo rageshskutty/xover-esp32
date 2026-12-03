@@ -23,12 +23,19 @@ typedef struct {
     size_t n;
 } cascade_t;
 
+double dspprot_static_grid_hz(uint32_t k)
+{
+    if (k <= DSPPROT_STATIC_GRID_STEPS) {
+        return GRID_F_MIN_HZ * pow(2.0, (double)k / GRID_STEPS_PER_OCT);
+    }
+    return (k == DSPPROT_STATIC_GRID_POINTS - 1U) ? GRID_F_MAX_HZ : 0.0;
+}
+
 void dspprot_static_grid(double f_hz[DSPPROT_STATIC_GRID_POINTS])
 {
-    for (uint32_t k = 0U; k <= DSPPROT_STATIC_GRID_STEPS; k++) {
-        f_hz[k] = GRID_F_MIN_HZ * pow(2.0, (double)k / GRID_STEPS_PER_OCT);
+    for (uint32_t k = 0U; k < DSPPROT_STATIC_GRID_POINTS; k++) {
+        f_hz[k] = dspprot_static_grid_hz(k);
     }
-    f_hz[DSPPROT_STATIC_GRID_POINTS - 1U] = GRID_F_MAX_HZ;
 }
 
 static dspprot_static_err_t design_list(const dspchain_filter_t *f, size_t n, cascade_t *c)
@@ -118,9 +125,10 @@ dspprot_static_err_t dspprot_static_check(const dspchain_cfg_t *cfg,
     if (!isfinite(lim->limit_db) || lim->limit_db > DSPPROT_STATIC_CAP_MAX_DB) {
         return DSPPROT_STATIC_E_PROTECT;
     }
-    double f[DSPPROT_STATIC_GRID_POINTS];
-    double b[DSPPROT_STATIC_GRID_POINTS];
-    dspprot_static_grid(f);
+    /* The grid is walked in chunks so the check fits a small core-0 stack (V2-08d); every point
+     * gets exactly the value the whole-grid evaluation gave. */
+    double f[DSPPROT_STATIC_CHUNK];
+    double b[DSPPROT_STATIC_CHUNK];
     int violated = 0;
     for (size_t i = 0U; i < cfg->n_outputs; i++) {
         const uint8_t slot = cfg->out[i].slot;
@@ -132,15 +140,21 @@ dspprot_static_err_t dspprot_static_check(const dspchain_cfg_t *cfg,
             violated = 1;
             continue;
         }
-        const dspprot_static_err_t e =
-            dspprot_static_bound_db(cfg, i, f, DSPPROT_STATIC_GRID_POINTS, b);
-        if (e != DSPPROT_STATIC_OK) {
-            return e;
-        }
         double mx = DB_FLOOR;
-        for (size_t k = 0U; k < DSPPROT_STATIC_GRID_POINTS; k++) {
-            if (b[k] > mx) {
-                mx = b[k];
+        for (uint32_t k0 = 0U; k0 < DSPPROT_STATIC_GRID_POINTS; k0 += DSPPROT_STATIC_CHUNK) {
+            const uint32_t left = DSPPROT_STATIC_GRID_POINTS - k0;
+            const uint32_t n = (left < DSPPROT_STATIC_CHUNK) ? left : DSPPROT_STATIC_CHUNK;
+            for (uint32_t j = 0U; j < n; j++) {
+                f[j] = dspprot_static_grid_hz(k0 + j);
+            }
+            const dspprot_static_err_t e = dspprot_static_bound_db(cfg, i, f, n, b);
+            if (e != DSPPROT_STATIC_OK) {
+                return e;
+            }
+            for (uint32_t j = 0U; j < n; j++) {
+                if (b[j] > mx) {
+                    mx = b[j];
+                }
             }
         }
         if (max_db != NULL) {

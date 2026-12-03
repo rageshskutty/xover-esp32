@@ -1023,6 +1023,14 @@ static void boot(void)
         latch_fault(REASON_INIT);
         return;
     }
+    /* The port 80 server task is created before the user AP and the admin task take their internal RAM:
+     * after them no 10 KB block is left (V2-08d, board log). A failure is retried from app_task. */
+    const esp_err_t web_rc = xoweb_start();
+    if (web_rc != ESP_OK) {
+        ESP_LOGE(TAG, "step 6: web server not started yet (%s), largest internal block %u",
+                 esp_err_to_name(web_rc),
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+    }
     /* The user AP is not safety relevant: a failure here is logged and the outputs are unaffected. The
      * hand-over hooks are registered before adminwin_idf_start so the window stops the user AP first. */
     if (xouserap_start() != ESP_OK) {
@@ -1044,7 +1052,8 @@ static void app_task(void *arg)
     (void)arg;
     boot();
     bool web_up = false;
-    uint32_t web_tick = 0U;
+    bool web_err_logged = false;
+    uint32_t web_tick = WEB_RETRY_TICKS; /* boot already tried once (step 6); retry at once if that failed */
     for (;;) {
         delay_ms(LOOP_MS);
         if (!lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {
@@ -1060,7 +1069,15 @@ static void app_task(void *arg)
         /* Port 80 serves both the station and the user AP (ADR 0028 decision 4, amended). */
         if (!web_up && web_tick >= WEB_RETRY_TICKS && (xonet_sta_connected() || xouserap_is_up())) {
             web_tick = 0U;
-            web_up = (xoweb_start() == ESP_OK);
+            const esp_err_t web_rc = xoweb_start();
+            web_up = (web_rc == ESP_OK);
+            if (!web_up && !web_err_logged) {
+                web_err_logged = true;
+                ESP_LOGE(TAG, "web server start failed (%s), internal free %u, largest %u",
+                         esp_err_to_name(web_rc),
+                         (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+            }
         }
     }
 }

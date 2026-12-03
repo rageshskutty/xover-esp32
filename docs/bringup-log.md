@@ -87,6 +87,24 @@ Follow-up: the web server stack does not fit in internal RAM next to Wi-Fi, the 
 console. Flash writes from a PSRAM stack assert in ESP-IDF (`esp_task_stack_is_sane_cache_disabled`),
 so the stack cannot simply move to PSRAM while handlers commit to flash. Next card: V2-08d.
 
+## V2-08d web server start on the board (agent run, 2026-12-04)
+
+Agent capture on the real board (ESP32-S3-WROOM-1-N16R8, no DACs attached), product firmware mode NONE
+from branch `task/V2-08d-web-stack`, plus one LOOPBACK-DSP run. The product rows are **not**
+HW-VERIFIED (product firmware, ADR 0024 does not apply). Outputs stayed muted (FAULT latched by the
+expected DAC init failure); no signal was played.
+
+| check | result | evidence |
+|---|---|---|
+| stack used by validate plus build (LOOPBACK-DSP, chunked grid) | `main_stack_free_min=26100 of 32768` (6668 B used), RESULT PASS on every pass. HW-VERIFIED (agent, loopback) for the digital path only | `loopback-dsp-20261204-v2-08d.txt` |
+| web server, 10 KB stack, started after Wi-Fi | FAILED: `ESP_ERR_HTTPD_TASK`, internal free 16987 B, largest block 8704 B | `product-boot-20261204-web-late.txt` |
+| web server started in step 6 before the user AP, 8 static TX buffers | `xoweb: main server listening on port 80`; internal heap free 24183 B after the user AP, largest block 15872 B | `product-boot-20261204-web-tx8.txt` |
+| station join to the laptop test hotspot | not shown: the laptop was on a 5 GHz network and its scan showed no 2.4 GHz network at all (also not the home 2.4 GHz one), so the hotspot did not answer (auth timeout). The V2-08c run joined the same hotspot | `product-boot-20261204-web-tx8.txt` |
+| page and API over the user AP `xover-7EC5` | UNVERIFIED: the laptop could not see the 2.4 GHz AP for the same reason | - |
+
+Follow-up: open http://192.168.4.1/ from a phone joined to the user AP, and repeat the station join with
+the laptop on 2.4 GHz.
+
 ## T40 lane-offset diagnostic (procedure by the agent; result row for the human)
 
 Procedure: build mode `laneoffset` (`CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y`),
