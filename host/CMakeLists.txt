@@ -366,6 +366,16 @@ add_executable(test_admin_window tests/test_admin_window.c)
 target_link_libraries(test_admin_window PRIVATE adminwin)
 add_test(NAME test_admin_window COMMAND test_admin_window)
 
+add_library(xocfg_store STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/cfgstore.c
+)
+target_include_directories(xocfg_store PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/include
+)
+add_executable(test_config_slot tests/test_config_slot.c)
+target_link_libraries(test_config_slot PRIVATE xocfg_store)
+add_test(NAME test_config_slot COMMAND test_config_slot)
+
 add_library(protstore STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/protstore/prot_block.c
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/protstore/prot_store.c
