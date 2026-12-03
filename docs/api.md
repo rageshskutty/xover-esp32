@@ -159,6 +159,18 @@ RT:
   the ceiling. Other slots are not touched; 0 or more than 64 frames zero the
   covered buffers.
 
+### 2.2d dspprot_static (V1-01, ADR 0017)
+
+`dspprot_static.h` (core 0, double precision): `dspprot_static_grid` fills the
+983-point grid (20 Hz * 2^(k/96), k = 0..981, then 24 kHz).
+`dspprot_static_bound_db(cfg, out_index, f_hz, n, bound_db)` is the conservative
+bound of one output in dB (sum of |w| * pre * output chain * gain; polarity and
+delay ignored; 0 gives -400 dB). `dspprot_static_check(cfg, lim, max_db)` is
+the ADR 0017 peak-gain cap: `E_PROTECT` when `limit_db` is non-finite or above
+18, a slot cap is non-finite, above 18 or below `limit_db`, or the grid maximum
+exceeds `min(cap, limit)` (equal passes). Errors `E_PARAM`, `E_RANGE`,
+`E_PROTECT`; `dspprot_static_err_str` gives the names.
+
 ### 2.2c adminwin and protstore (ADR 0022)
 
 `admin_window.h` (pure, host-tested): admin window state machine. Inputs:

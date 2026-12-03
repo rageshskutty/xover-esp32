@@ -350,15 +350,17 @@
     {
       "id": "V1-01",
       "title": "PROT-STATIC peak-gain cap and static response in C",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_dspprot_static"
+      ],
       "model": "sonnet"
     },
     {
       "id": "V1-02",
-      "title": "PROT-GD weighting group-delay check (waits for V1-01)",
-      "state": "blocked",
+      "title": "PROT-GD weighting group-delay check",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
