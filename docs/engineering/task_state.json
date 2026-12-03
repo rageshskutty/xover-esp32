@@ -637,7 +637,7 @@
       "title": "PROV-GESTURE button gesture for BLE provisioning",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": ["test_prov_gesture"],
       "model": "sonnet"
     },
     {
