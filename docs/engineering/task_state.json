@@ -558,9 +558,11 @@
     {
       "id": "V1-25",
       "title": "ADMIN-UI admin.html",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_admin_html"
+      ],
       "model": "haiku"
     },
     {
@@ -593,8 +595,8 @@
     },
     {
       "id": "V1-29",
-      "title": "DOCS-V1 user guide (waits for V1-22, V1-23, V1-24, V1-25)",
-      "state": "blocked",
+      "title": "DOCS-V1 user guide",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "haiku"

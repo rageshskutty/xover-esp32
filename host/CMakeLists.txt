@@ -462,6 +462,13 @@ add_executable(test_admin_gate tests/test_admin_gate.c)
 target_link_libraries(test_admin_gate PRIVATE xoweb_req)
 add_test(NAME test_admin_gate COMMAND test_admin_gate)
 
+# V1-25 ADMIN-UI: web/admin.html static checks (size, no storage, no external resources).
+add_executable(test_admin_html tests/test_admin_html.c)
+target_compile_definitions(test_admin_html PRIVATE
+    WEB_DIR="${CMAKE_CURRENT_LIST_DIR}/../web"
+)
+add_test(NAME test_admin_html COMMAND test_admin_html)
+
 # V1-08: USB console line parser (ADR 0023 D10), pure C.
 add_library(xocons_parse STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocons/xocons_parse.c
