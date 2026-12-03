@@ -55,7 +55,7 @@ static const char *TAG = "lbdsp";
 #define LBDSP_READER_STACK 4096U
 #define LBDSP_READER_CORE 0
 #define LBDSP_MAIN_PRIORITY 5U
-#define LBDSP_MAIN_STACK 12288U
+#define LBDSP_MAIN_STACK 32768U
 #define LBDSP_MAIN_CORE 0
 #define LBDSP_START_WAIT_MS 200U
 #define LBDSP_TONE_WAIT_MS 100U
@@ -196,6 +196,8 @@ static void lbdsp_print_block(void)
     }
     ESP_LOGI(TAG, "LOOPBACK-DSP ramp up_ms=%ld down_ms=%ld", (long)s_up_ms, (long)s_down_ms);
     ESP_LOGI(TAG, "%s", s_summary);
+    ESP_LOGI(TAG, "LOOPBACK-DSP main_stack_free_min=%lu of %lu bytes",
+             (unsigned long)uxTaskGetStackHighWaterMark(NULL), (unsigned long)LBDSP_MAIN_STACK);
 }
 
 static void lbdsp_repeat(const char *fail, bool with_block)
