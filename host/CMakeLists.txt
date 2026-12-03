@@ -134,11 +134,19 @@ add_library(tdm_pack STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/tdmout/tdm_pack.c
 )
 target_include_directories(tdm_pack PUBLIC
-    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/tdmout/internal
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/tdmout/include
 )
 add_executable(test_tdm_pack tests/test_tdm_pack.c)
 target_link_libraries(test_tdm_pack PRIVATE tdm_pack)
 add_test(NAME test_tdm_pack COMMAND test_tdm_pack)
+
+add_library(dspfeed STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspfeed/dspfeed_rt.c
+)
+target_include_directories(dspfeed PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspfeed/include
+)
+target_link_libraries(dspfeed PUBLIC dspchain tdm_pack)
 
 add_executable(test_sos_response tests/test_sos_response.c)
 target_link_libraries(test_sos_response PRIVATE dspblocks)
@@ -271,6 +279,12 @@ if(NOT MSVC)
 endif()
 add_test(NAME test_dspengine COMMAND test_dspengine)
 
+if(NOT MSVC)
+    add_executable(test_dspfeed tests/test_dspfeed.c)
+    target_link_libraries(test_dspfeed PRIVATE dspfeed dspchain dspblocks m)
+    add_test(NAME test_dspfeed COMMAND test_dspfeed)
+endif()
+
 # CFG-PARSE: JSON configuration parser (ADR 0020), fixtures from configs/.
 add_library(dspchain_cfg STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspchain/dspchain_cfg.c
@@ -302,6 +316,7 @@ add_test(NAME test_dspchain_cfg COMMAND test_dspchain_cfg)
 add_library(dspprot STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/dspprot_build.c
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/dspprot_rt.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/dspprot_static.c
 )
 target_include_directories(dspprot PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspprot/include
@@ -323,6 +338,18 @@ if(NOT MSVC)
     target_link_libraries(test_dspprot PRIVATE m)
 endif()
 add_test(NAME test_dspprot COMMAND test_dspprot)
+
+# V1-01 PROT-STATIC: peak-gain cap and static bound (ADR 0017).
+add_executable(test_dspprot_static tests/test_dspprot_static.c)
+target_compile_definitions(test_dspprot_static PRIVATE
+    CONFIGS_DIR="${CMAKE_CURRENT_LIST_DIR}/../configs"
+)
+target_include_directories(test_dspprot_static PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(test_dspprot_static PRIVATE dspprot dspchain_cfg)
+if(NOT MSVC)
+    target_link_libraries(test_dspprot_static PRIVATE m)
+endif()
+add_test(NAME test_dspprot_static COMMAND test_dspprot_static)
 
 # PROT-DSP: device JSON protection block to dspprot_cfg_t (ADR 0021).
 add_library(dspprot_cfg STATIC
@@ -353,6 +380,27 @@ add_executable(test_admin_window tests/test_admin_window.c)
 target_link_libraries(test_admin_window PRIVATE adminwin)
 add_test(NAME test_admin_window COMMAND test_admin_window)
 
+# V1-07 TOKEN: upload token hex format and bearer check (ADR 0023 D9).
+add_library(xosec STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xosec/xosec.c
+)
+target_include_directories(xosec PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xosec/include
+)
+target_link_libraries(xosec PUBLIC adminwin)
+add_executable(test_token_auth tests/test_token_auth.c)
+target_link_libraries(test_token_auth PRIVATE xosec)
+add_test(NAME test_token_auth COMMAND test_token_auth)
+add_library(xocfg_store STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/cfgstore.c
+)
+target_include_directories(xocfg_store PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/include
+)
+add_executable(test_config_slot tests/test_config_slot.c)
+target_link_libraries(test_config_slot PRIVATE xocfg_store)
+add_test(NAME test_config_slot COMMAND test_config_slot)
+
 add_library(protstore STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/protstore/prot_block.c
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/protstore/prot_store.c
@@ -382,3 +430,23 @@ target_include_directories(xocons_parse PUBLIC
 add_executable(test_xocons_parse tests/test_xocons_parse.c)
 target_link_libraries(test_xocons_parse PRIVATE xocons_parse)
 add_test(NAME test_xocons_parse COMMAND test_xocons_parse)
+# APP-SM (ADR 0023 D6): application state machine and transaction gate.
+add_library(xoapp_pure STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/appsm.c
+)
+target_include_directories(xoapp_pure PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoapp/include
+)
+add_executable(test_app_state_machine tests/test_app_state_machine.c)
+target_link_libraries(test_app_state_machine PRIVATE xoapp_pure)
+add_test(NAME test_app_state_machine COMMAND test_app_state_machine)
+# AUDIT: bounded 64-entry event log, pure ring logic (ADR 0023 D12).
+add_library(xoaudit STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoaudit/xoaudit.c
+)
+target_include_directories(xoaudit PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoaudit/include
+)
+add_executable(test_xoaudit tests/test_xoaudit.c)
+target_link_libraries(test_xoaudit PRIVATE xoaudit)
+add_test(NAME test_xoaudit COMMAND test_xoaudit)
