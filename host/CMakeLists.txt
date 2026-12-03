@@ -147,9 +147,6 @@ target_include_directories(dspfeed PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/dspfeed/include
 )
 target_link_libraries(dspfeed PUBLIC dspchain tdm_pack)
-if(NOT MSVC)
-    target_link_libraries(dspfeed PUBLIC m)
-endif()
 
 add_executable(test_sos_response tests/test_sos_response.c)
 target_link_libraries(test_sos_response PRIVATE dspblocks)
@@ -284,8 +281,7 @@ add_test(NAME test_dspengine COMMAND test_dspengine)
 
 if(NOT MSVC)
     add_executable(test_dspfeed tests/test_dspfeed.c)
-    target_link_libraries(test_dspfeed PRIVATE dspfeed)
-    target_link_libraries(test_dspfeed PRIVATE m)
+    target_link_libraries(test_dspfeed PRIVATE dspfeed dspchain dspblocks m)
     add_test(NAME test_dspfeed COMMAND test_dspfeed)
 endif()
 
