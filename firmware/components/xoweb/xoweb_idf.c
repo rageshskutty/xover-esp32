@@ -20,9 +20,11 @@
 
 #define SRV_PORT           80U
 #define SRV_MAX_HANDLERS   8U
-/* The handler runs xoapp_apply (validate + build) on this stack; the PUT log line prints the
- * measured high-water mark so the number can be confirmed on the board. */
-#define SRV_STACK_BYTES    12288U
+/* xoapp_apply runs xocfg_validate + xocfg_build on this stack. Board measurement (LOOPBACK-DSP,
+ * docs/bringup-logs, V1-31b branch): main_stack_free_min=11420 of 32768 bytes, i.e. about 21.3 KB
+ * used; 12 KB overflowed and corrupted the heap. The PUT log line prints the high-water mark. */
+#define SRV_STACK_BYTES    32768U
+#define RECV_MAX_TIMEOUTS  3U /* consecutive recv timeouts (default 5 s each) before the request fails */
 #define HDR_AUTH_MAX       96U
 #define HDR_TYPE_MAX       48U
 #define ERR_BODY_MAX       64U
@@ -159,14 +161,20 @@ static xo_err_t check_token(httpd_req_t *req)
 static bool recv_body(httpd_req_t *req)
 {
     size_t got = 0U;
+    uint32_t timeouts = 0U;
     while (got < req->content_len) {
         const int r = httpd_req_recv(req, &s_buf[got], req->content_len - got);
         if (r == HTTPD_SOCK_ERR_TIMEOUT) {
+            timeouts++;
+            if (timeouts > RECV_MAX_TIMEOUTS) {
+                return false;
+            }
             continue;
         }
         if (r <= 0) {
             return false;
         }
+        timeouts = 0U;
         got += (size_t)r;
     }
     s_buf[got] = '\0';
