@@ -460,7 +460,9 @@
       "title": "CFG-BUILD two arenas and swap bookkeeping",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_xocfg_build"
+      ],
       "model": "sonnet"
     },
     {
