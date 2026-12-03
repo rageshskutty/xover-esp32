@@ -382,3 +382,14 @@ target_include_directories(xoweb_req PUBLIC
 add_executable(test_request_bounds tests/test_request_bounds.c)
 target_link_libraries(test_request_bounds PRIVATE xoweb_req)
 add_test(NAME test_request_bounds COMMAND test_request_bounds)
+
+# AUDIT: bounded 64-entry event log, pure ring logic (ADR 0023 D12).
+add_library(xoaudit STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoaudit/xoaudit.c
+)
+target_include_directories(xoaudit PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoaudit/include
+)
+add_executable(test_xoaudit tests/test_xoaudit.c)
+target_link_libraries(test_xoaudit PRIVATE xoaudit)
+add_test(NAME test_xoaudit COMMAND test_xoaudit)
