@@ -9,8 +9,10 @@ ADR 0023 D10). The maintainer wants a phone-only path: a button gesture puts the
 Bluetooth pairing mode, and a phone (or laptop) sends the Wi-Fi name and password.
 
 Facts this depends on:
-- The board has one button (`XOVER_PIN_ADMIN_BUTTON`, GPIO0, the BOOT key) and one LED
-  (`XOVER_PIN_ADMIN_LED`, GPIO21) in `firmware/main/board_config.h`. Their levels are Q19 (open).
+- The board has two keys, RST and BOOT. RST drives the chip enable (EN) line and resets the chip,
+  so firmware cannot read it as a button. BOOT (`XOVER_PIN_ADMIN_BUTTON`, GPIO0) is the only
+  readable button. There is one LED
+  (`XOVER_PIN_ADMIN_LED`, GPIO21); both pins are in `firmware/main/board_config.h`. Their levels are Q19 (open).
   The LED colour is not recorded, so this ADR does not assume a blue LED.
 - The same button already opens the admin window with one continuous 5 s hold (ADR 0014 P3,
   ADR 0022). A second 5 s hold closes an open window.
