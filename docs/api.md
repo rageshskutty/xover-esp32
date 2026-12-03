@@ -233,7 +233,19 @@ esp_err_t tdmout_stop(void);
 esp_err_t tdmout_deinit(void);
 esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes,
                        size_t *bytes_written, uint32_t timeout_ms);
+esp_err_t tdmout_lane1_rx_read(void *dst, size_t max_bytes, size_t *bytes_read,
+                               uint32_t timeout_ms);
+esp_err_t tdmout_lane0_rx_read(void *dst, size_t max_bytes, size_t *bytes_read,
+                               uint32_t timeout_ms);
 ```
+
+`tdmout_lane1_rx_read` reads the I2S1 RX channel (PCM1808). `tdmout_lane0_rx_read`
+(ADR 0024) reads a lane 0 RX channel that exists only in a
+`CONFIG_XOVER_BRINGUP_MODE_LOOPBACK` build, where both lanes set `din` equal to
+`dout` so each RX reads its own TX; in any other build it returns
+`ESP_ERR_NOT_SUPPORTED`. Both take `dst` 4-byte aligned and `max_bytes` a
+non-zero multiple of 4, set `*bytes_read` to 0 on entry, and may return data
+with `ESP_ERR_TIMEOUT`.
 
 ### 2.5 xocfg: cfgstore (ADR 0023 D5)
 

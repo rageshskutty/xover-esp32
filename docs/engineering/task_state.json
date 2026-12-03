@@ -582,7 +582,7 @@
       "title": "LOOPBACK-RAW I2S internal loopback self-test (ADR 0024)",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": ["test_loopback_check"],
       "model": "sonnet"
     },
     {
