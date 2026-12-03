@@ -21,6 +21,7 @@ size_t xoapp_status_json(char *out, size_t cap);                /* D11 keys exac
 size_t xoapp_active_config(char *out, size_t cap);              /* 0 if none */
 size_t xoapp_response_json(const char *id, char *out, size_t cap); /* V1-26, 0 if no active config or id unknown */
 xo_err_t xoapp_check_token(const char *auth_header, size_t len); /* xosec_check_bearer + 1/s limit */
+xo_err_t xoapp_check_admin_token(const char *auth_header, size_t len); /* same check, no limiter (admin window has its own) */
 void xoapp_reload_token(void);                                  /* strong definition of V1-20's weak symbol */
 
 #endif /* XOAPP_H */

@@ -10,7 +10,12 @@
 
 #include <stdbool.h>
 
+#include <stddef.h>
+
 #include "esp_err.h"
+#include "esp_http_server.h"
+
+#define ADMINWIN_IDF_HTTP_PORT 8080U /* admin HTTP server port, on the AP address only */
 
 /* Starts the glue task. Call once, after boot has finished (the call itself
  * marks boot finished for the button rule of ADR 0014 P3). */
@@ -28,7 +33,29 @@ bool adminwin_idf_window_open(void);
  * return ESP_ERR_TIMEOUT if the queue is full, ESP_ERR_INVALID_STATE before
  * adminwin_idf_start. */
 esp_err_t adminwin_idf_serial_arm(void);
-esp_err_t adminwin_idf_report_auth_fail(void);
-esp_err_t adminwin_idf_report_commit(void);
+esp_err_t adminwin_idf_report_auth_fail(void); /* if not queued the window is sealed (fail closed) */
+esp_err_t adminwin_idf_report_commit(void);    /* seals the window at once, then queues the close */
+
+/* Admin HTTP routes (the handlers live in xoweb because they call xoapp, which
+ * requires this component). Call before adminwin_idf_start
+ * (ESP_ERR_INVALID_STATE afterwards) so the window works without station Wi-Fi
+ * (ADR 0023 D10); the array must stay valid and holds at most
+ * ADMINWIN_IDF_MAX_ROUTES entries. The admin
+ * server runs them on a 32 KB task (validate and build need about 21 KB). */
+#define ADMINWIN_IDF_MAX_ROUTES 4U
+esp_err_t adminwin_idf_set_routes(const httpd_uri_t *routes, size_t n);
+
+/* For route handlers: true only for a request from a client of the admin AP,
+ * received on the AP interface. Callers answer anything else like an unknown path. */
+bool adminwin_idf_request_from_ap(httpd_req_t *req);
+
+/* True while the window is open and has not been sealed by a commit
+ * (adminwin_idf_report_commit seals it synchronously, S4 single use) or by an
+ * authentication failure that could not be reported (fail closed). Any task. */
+bool adminwin_idf_window_usable(void);
+
+/* For route handlers: window usable and the pure adminwin_auth_allowed rule
+ * holds (no failed authentication in the last ADMINWIN_AUTH_RETRY_MS, ADR 0014 P3). */
+bool adminwin_idf_auth_allowed(void);
 
 #endif /* ADMINWIN_IDF_H */

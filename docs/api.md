@@ -198,7 +198,7 @@ answer others like an unknown path); `adminwin_ipv4_from_mapped` unwraps
 `::ffff:a.b.c.d`.
 `adminwin_idf.h` (target): `adminwin_idf_start`, `adminwin_idf_mute_required`,
 `adminwin_idf_window_open`, and event posts `adminwin_idf_serial_arm`,
-`adminwin_idf_report_auth_fail`, `adminwin_idf_report_commit`.
+`adminwin_idf_report_auth_fail`, `adminwin_idf_report_commit`. Admin HTTP routes (V1-23, ADR 0023 D7 amendment) are registered once at boot by `xoweb_admin_register` (declared in `xoweb_srv.h`) through `adminwin_idf_set_routes(routes, n)`, before `adminwin_idf_start`; handlers use `adminwin_idf_request_from_ap`, `adminwin_idf_window_usable` (window open and not yet used by a commit) and `adminwin_idf_auth_allowed`, and the token check `xoapp_check_admin_token` (no station limiter). `GET /`, `GET /admin` and `PUT /admin/config` answer 404 unless the window is usable and the request came from the AP. The pure gate is `xoweb_admin_gate`, `xoweb_admin_host_ok`, `xoweb_admin_counts_as_auth_fail` in `xoweb_req.h`.
 
 `prot_block.h`: `prot_block_from_json(json, len, &blk)` extracts the
 protection block of a document that passed `dspchain_cfg_parse`

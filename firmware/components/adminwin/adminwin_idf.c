@@ -16,6 +16,7 @@
 
 #include "driver/gpio.h"
 #include "esp_event.h"
+#include "esp_heap_caps.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_mac.h"
@@ -52,7 +53,8 @@
 #define MAC_BYTES          6U
 #define AP_MAX_STATIONS    1U
 #define MS_PER_S           1000U
-#define ADMIN_HTTP_PORT       8080U
+#define ADMIN_HTTP_PORT       ADMINWIN_IDF_HTTP_PORT
+#define ADMIN_HTTP_STACK_BYTES 32768U /* xocfg validate + build need ~21 KB (board-measured) */
 #define ADMIN_HTTP_CTRL_PORT  32769U
 
 static const char *TAG = "adminwin";
@@ -71,6 +73,12 @@ static atomic_bool s_window_open = false;
 static bool s_events_ready;
 static bool s_ap_running;
 static httpd_handle_t s_httpd;
+static const httpd_uri_t *s_routes;
+static size_t s_route_count;
+static atomic_bool s_sealed = false;      /* window committed or fail-closed: no more admin requests */
+static atomic_int s_auth_pending;         /* auth failures posted but not yet applied by the task */
+static adminwin_t s_snap;                 /* copy of the state machine for adminwin_idf_auth_allowed */
+static portMUX_TYPE s_snap_lock = portMUX_INITIALIZER_UNLOCKED;
 static adminwin_led_t s_last_led = ADMINWIN_LED_OFF;
 
 static uint32_t now_ms(void)
@@ -87,10 +95,60 @@ static esp_err_t post(evt_t e)
 }
 
 esp_err_t adminwin_idf_serial_arm(void) { return post(EVT_SERIAL_ARM); }
-esp_err_t adminwin_idf_report_auth_fail(void) { return post(EVT_AUTH_FAIL); }
-esp_err_t adminwin_idf_report_commit(void) { return post(EVT_COMMIT); }
 bool adminwin_idf_mute_required(void) { return atomic_load(&s_mute_required); }
 bool adminwin_idf_window_open(void) { return atomic_load(&s_window_open); }
+
+/* Single use (S4): a commit or an authentication failure that could not be reported seals the
+ * window at once, without waiting for the glue task (up to one poll, or the timeout if the post
+ * fails). A sealed window accepts no further admin request until it closes and a new one opens. */
+bool adminwin_idf_window_usable(void)
+{
+    return atomic_load(&s_window_open) && !atomic_load(&s_sealed);
+}
+
+esp_err_t adminwin_idf_report_commit(void)
+{
+    atomic_store(&s_sealed, true);
+    return post(EVT_COMMIT);
+}
+
+esp_err_t adminwin_idf_report_auth_fail(void)
+{
+    (void)atomic_fetch_add(&s_auth_pending, 1);
+    const esp_err_t rc = post(EVT_AUTH_FAIL);
+    if (rc != ESP_OK) {
+        (void)atomic_fetch_sub(&s_auth_pending, 1);
+        atomic_store(&s_sealed, true); /* the failure cannot be counted: fail closed */
+    }
+    return rc;
+}
+
+/* Pure rate-limit rule on the last published copy of the state machine; failures still queued
+ * for the glue task block further attempts, so a burst cannot slip through the publish lag. */
+bool adminwin_idf_auth_allowed(void)
+{
+    if (!adminwin_idf_window_usable() || atomic_load(&s_auth_pending) != 0) {
+        return false;
+    }
+    adminwin_t snap;
+    portENTER_CRITICAL(&s_snap_lock);
+    snap = s_snap;
+    portEXIT_CRITICAL(&s_snap_lock);
+    return adminwin_auth_allowed(&snap, now_ms());
+}
+
+esp_err_t adminwin_idf_set_routes(const httpd_uri_t *routes, size_t n)
+{
+    if (s_queue != NULL) {
+        return ESP_ERR_INVALID_STATE; /* the glue task reads the routes: set them before start */
+    }
+    if (routes == NULL || n == 0U || n > ADMINWIN_IDF_MAX_ROUTES) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    s_routes = routes;
+    s_route_count = n;
+    return ESP_OK;
+}
 
 static void wifi_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
@@ -125,7 +183,7 @@ static bool sockaddr_ipv4(const struct sockaddr_storage *ss, uint32_t *ip)
 
 /* True only for a request from a client of the admin AP, received on the AP
  * interface ("only devices in the same network", ADR 0022). */
-static bool request_from_admin_ap(httpd_req_t *req)
+bool adminwin_idf_request_from_ap(httpd_req_t *req)
 {
     const uint32_t ap_ip = xonet_ap_ip();
     const uint32_t ap_mask = xonet_ap_mask();
@@ -146,26 +204,6 @@ static bool request_from_admin_ap(httpd_req_t *req)
     }
     return adminwin_request_on_admin_ap(local_ip, peer_ip, lwip_ntohl(ap_ip),
                                         lwip_ntohl(ap_mask));
-}
-
-/* Placeholder status page. The admin upload page and routes are CTRL-API and
- * WEB-UI; until then the window serves only this text. A request from any
- * other interface gets the same answer as an unknown path. */
-static esp_err_t status_get(httpd_req_t *req)
-{
-    if (!request_from_admin_ap(req)) {
-        return httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, NULL);
-    }
-    static const char body[] =
-        "<!doctype html><title>xover admin</title>"
-        "<p>Admin window open. Outputs are muted.</p>"
-        "<p>Changing protection can damage speakers and amplifiers.</p>"
-        "<p>The upload page is not implemented yet (CTRL-API, WEB-UI).</p>";
-    esp_err_t rc = httpd_resp_set_type(req, "text/html");
-    if (rc == ESP_OK) {
-        rc = httpd_resp_send(req, body, (ssize_t)(sizeof(body) - 1U));
-    }
-    return rc;
 }
 
 static esp_err_t events_register(void)
@@ -222,12 +260,11 @@ static esp_err_t ap_start(void)
         hc.core_id = TASK_CORE;
         hc.server_port = ADMIN_HTTP_PORT;
         hc.ctrl_port = ADMIN_HTTP_CTRL_PORT;
-        rc = httpd_start(&s_httpd, &hc);
-        if (rc == ESP_OK) {
-            static const httpd_uri_t root = {
-                .uri = "/", .method = HTTP_GET, .handler = status_get, .user_ctx = NULL,
-            };
-            rc = httpd_register_uri_handler(s_httpd, &root);
+        hc.stack_size = ADMIN_HTTP_STACK_BYTES;
+        hc.max_uri_handlers = (uint16_t)ADMINWIN_IDF_MAX_ROUTES;
+        rc = (s_route_count == 0U) ? ESP_ERR_INVALID_STATE : httpd_start(&s_httpd, &hc);
+        for (size_t i = 0U; rc == ESP_OK && i < s_route_count; i++) {
+            rc = httpd_register_uri_handler(s_httpd, &s_routes[i]);
         }
     }
     if (rc == ESP_OK) {
@@ -309,8 +346,12 @@ static void admin_task(void *arg)
         const bool pressed = gpio_get_level((gpio_num_t)XOVER_PIN_ADMIN_BUTTON) == BUTTON_PRESSED_LEVEL;
         adminwin_button(&aw, pressed, t);
         evt_t e;
+        int fails_applied = 0;
         while (xQueueReceive(s_queue, &e, 0) == pdTRUE) {
             handle_event(&aw, e, t);
+            if (e == EVT_AUTH_FAIL) {
+                fails_applied++;
+            }
         }
         adminwin_tick(&aw, t);
 
@@ -322,6 +363,10 @@ static void admin_task(void *arg)
             gen = adminwin_generation(&aw);
             if (adminwin_is_open(&aw)) {
                 ESP_LOGI(TAG, "admin window armed (%s)", src_str(adminwin_arm_source(&aw)));
+                atomic_store(&s_sealed, false);
+                ESP_LOGI(TAG, "internal heap free %u bytes, largest block %u bytes",
+                         (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+                         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
                 const esp_err_t rc = ap_start();
                 if (rc != ESP_OK) {
                     ESP_LOGE(TAG, "admin AP start failed: %s", esp_err_to_name(rc));
@@ -330,11 +375,18 @@ static void admin_task(void *arg)
                 }
             }
             if (!adminwin_is_open(&aw)) {
+                /* Refuse admin requests before stopping the AP, so a request in flight at timeout cannot commit. */
+                atomic_store(&s_sealed, true);
+                atomic_store(&s_window_open, false);
                 ap_stop();
                 ESP_LOGI(TAG, "admin window closed (%s)", adminwin_reason_str(adminwin_last_reason(&aw)));
             }
         }
         atomic_store(&s_window_open, adminwin_is_open(&aw));
+        portENTER_CRITICAL(&s_snap_lock);
+        s_snap = aw;
+        portEXIT_CRITICAL(&s_snap_lock);
+        (void)atomic_fetch_sub(&s_auth_pending, fails_applied);
         if (!adminwin_mute_required(&aw)) {
             atomic_store(&s_mute_required, false);
         }
