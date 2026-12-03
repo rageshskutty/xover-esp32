@@ -310,6 +310,19 @@ mode the P1 lock against `committed` (`E_PROTECT_LOCKED`, also when `committed`
 is NULL). `ADMIN` skips only the P1 lock. On failure `*out` is zeroed.
 `xo_err_str` names the 15 `xo_err_t` codes without the `XO_` prefix.
 
+### 2.5c xocfg: arenas and build (ADR 0023)
+
+`xocfg_build.h`, core 0 only. `xocfg_arenas_t` holds two static arenas of
+`XOCFG_ARENA_BYTES` (53120, the measured worst case of 96 sections plus
+`dspprot_size_max()`). `xocfg_build` builds a validated candidate (chain at
+offset 0, protection at the next 8-byte boundary) into the first free arena,
+marks it busy and returns its index; `E_BUSY` if none is free, library errors map
+to `E_RANGE`, `E_UNSTABLE`, `E_NOMEM`, else `E_PARAM`, and a failed build leaves
+the arena free. `xocfg_install_protect` sets the engine hook (engine MUTED; v1
+swaps keep the same protection). `xocfg_release(r)` frees the arena whose chain
+is `r` after `dspengine_take_retired`; `xocfg_discard(idx)` frees an arena that
+was never activated.
+
 ## 3. Configuration file
 
 The graph JSON format in the current schema is retired. The replacement

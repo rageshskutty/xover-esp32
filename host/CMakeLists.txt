@@ -479,6 +479,7 @@ add_test(NAME test_xoaudit COMMAND test_xoaudit)
 # V1-12 CFG-VALIDATE: one validation facade (ADR 0023 D5/D6).
 add_library(xocfg STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/xocfg_validate.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/xocfg_build.c
 )
 target_include_directories(xocfg PUBLIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocfg/include
@@ -494,3 +495,10 @@ target_compile_definitions(test_xocfg_validate PRIVATE
 target_include_directories(test_xocfg_validate PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(test_xocfg_validate PRIVATE xocfg)
 add_test(NAME test_xocfg_validate COMMAND test_xocfg_validate)
+
+add_executable(test_xocfg_build tests/test_xocfg_build.c)
+target_compile_definitions(test_xocfg_build PRIVATE
+    CONFIGS_DIR="${CMAKE_CURRENT_LIST_DIR}/../configs"
+)
+target_link_libraries(test_xocfg_build PRIVATE xocfg)
+add_test(NAME test_xocfg_build COMMAND test_xocfg_build)
