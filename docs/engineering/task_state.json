@@ -665,7 +665,7 @@
       "title": "SRC-SELECT source list and web selection",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": ["test_xosrc"],
       "model": "sonnet"
     },
     {
