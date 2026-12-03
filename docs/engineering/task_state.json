@@ -566,7 +566,7 @@
       "title": "RESP-API magnitude response endpoint",
       "state": "open",
       "inferred": false,
-      "tests": [],
+      "tests": ["test_xocfg_resp"],
       "model": "sonnet"
     },
     {
