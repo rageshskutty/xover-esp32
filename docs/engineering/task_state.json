@@ -663,15 +663,17 @@
     {
       "id": "V2-05",
       "title": "SRC-SELECT source list and web selection",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": ["test_xosrc"],
+      "tests": [
+        "test_xosrc"
+      ],
       "model": "sonnet"
     },
     {
       "id": "V2-06",
-      "title": "USER-AP user access point and user routes (waits for V2-05)",
-      "state": "blocked",
+      "title": "USER-AP user access point and user routes",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "sonnet"
