@@ -227,6 +227,97 @@ amended to this model before V2-07 starts.
   outputs (S7).
 - Design in double precision on core 0, coefficients in internal SRAM (R3), swapped atomically.
 
+## App-style user page (draft, not implemented)
+
+Status: draft from the maintainer's description, 2026-12-04. The maintainer gave examples ("volume
+knob", "source as an analog switch", "EQ as a tap-to-open page", "slide up and down", "themes") and
+left the final choices to the design; this section records those choices. It refines "How it
+looks" above and covers the whole user page, not only the EQ.
+
+### Feel
+
+- It looks and behaves like a current phone app on iPhone and Android alike: a clean top bar,
+  rounded cards, smooth page transitions, and controls that react under the finger. It follows
+  neither platform's look so closely that it feels wrong on the other.
+- One page layout that adapts to the screen: a single column on a phone (portrait or landscape),
+  and on a laptop or tablet the same cards side by side in two or three columns, centred, never
+  stretched edge to edge. No horizontal scrolling at any width from 320 px up.
+- Text and controls scale with the phone's text-size setting; touch targets at least 44 to 48 px;
+  usable with one hand; works with a mouse and keyboard too (arrow keys move the focused control).
+
+### Controls (each matched to what it does)
+
+| Field | Control | Why |
+|---|---|---|
+| Volume | A large rotary **knob** on the main page: drag around it (or up and down on it), with a ring that fills as it turns and the level in words or steps; tap **-** / **+** either side for fine steps. | A knob is what people expect for volume, and a drag gives fine control. |
+| Source | A **switch** drawn like a hardware selector: a lever or rotary switch with one position per source (today only AUX), moving with a short click-like animation. Unavailable sources are shown but cannot be selected. | A source is a choice of one, like an analog input selector. |
+| Sound (EQ) | A **card** showing the current style ("Sound: Warm"). Tapping it slides the EQ page in from the side; **Back** slides it out. | EQ is a detail screen, not a main-page control. |
+| Style | Tap-to-select **chips** in a row. | Picking one of a few named choices. |
+| EQ characters | **Sliders**, one per character, with a centre notch and worded steps. On a phone held upright they run left to right; on a wide screen they may stand upright like mixing-desk faders (slide up and down). | A slider shows "more or less" at a glance. |
+| Sub level | The same slider with **Off** at its lowest step. | See "Range" above. |
+| Theme and rarely used choices | A **sheet that slides up** from the bottom with a list to tap. | Keeps the main page clean. |
+| On/off settings (EQ on, enhancements below) | **Switches**. | Two states. |
+
+### Themes
+
+- **System** (default): follows the phone or computer light or dark setting.
+- **Light** and **Dark**, plus a small set of accent colours.
+- Optionally one "hardware" look (for example dark brushed metal for the knob and switch) if it
+  costs little. The theme is a browser preference stored in that browser, not on the device, so it
+  never writes to the device flash.
+
+### Performance
+
+- One self-contained page served by the device from flash: no external fonts, scripts, icons or
+  frameworks (X5), plain HTML, CSS and a small script. Target: the page is fully usable within one
+  second on a mid-range phone on the device Wi-Fi; compressed size well under 50 KB.
+- Animations use only transforms and opacity so they stay smooth (60 frames per second) on modest
+  phones; motion is reduced when the phone asks for reduced motion.
+- A control sends at most a few updates per second while it moves (the device limit is 4 per
+  second, V2-06) and the last value always arrives; the page never waits on the device to redraw.
+- The device serves the page with little RAM; the page must not need large or many parallel
+  requests. Today the web server does not yet fit in internal RAM next to Wi-Fi and audio
+  (docs/bringup-log.md, V2-08c); that is fixed first (V2-08d).
+
+## Wi-Fi setup over Bluetooth on every platform (requirement)
+
+- Wi-Fi setup over Bluetooth works from iPhone, Android and Windows (maintainer, 2026-12-04).
+- iPhone and Android: the Espressif "ESP BLE Provisioning" app (security 2, user `wifiprov`, the
+  code from `prov pop`).
+- Windows: `esp_prov` works today (agent run 2026-12-04, docs/bringup-log.md, V2-08c). As an
+  option for later, a setup page using Web Bluetooth in Chrome or Edge would work on Windows and
+  Android without an app; Safari on iPhone does not support Web Bluetooth, so iPhone keeps the app.
+- Each platform is tested on the board before this requirement is marked done.
+
+## Sound enhancements (draft for V2 and V3, not implemented)
+
+Status: proposal, 2026-12-04, from the maintainer's list of psychoacoustic and dynamic techniques.
+Every enhancement has its own on/off switch, is **off by default** unless noted, and has a
+level-matched **Pure** switch that turns all of them off at once for honest comparison. All of
+them run before the crossover output chains and before the protection stage; none of them can
+change, bypass or loosen protection (S5). Each one adds per-sample work on core 1 and is measured
+against the timing budget before it ships (R5).
+
+| Enhancement | What the listener hears | Proposal | Version |
+|---|---|---|---|
+| **Fuller sound at low volume** (loudness compensation) | Bass and a little treble come back as the volume goes down, so quiet listening is not thin; at normal volume it fades to flat. | Yes. Shelves follow an equal-loudness model against the volume position; folded into the EQ pre-volume rule, so it never makes anything louder than flat EQ at the same volume. | V2 (already in the EQ draft as optional) |
+| **Virtual bass** (missing fundamental) | When the sub is off (Sub level Off, or no sub connected), the speakers still give a sense of deep bass: the brain hears the low note from its overtones. | Yes, and it is the one most worth building for "sub not connected". Band-limit the low bass (about 40 to 100 Hz), make 2nd to 4th harmonics with a gentle waveshaper, filter and mix them into the speakers. Automatic when the sub is off, with an on/off switch. | V3 |
+| **Bass punch** (transient shaping) | Kick drum and bass attacks feel tighter and more physical, without more bass level. | Maybe: an envelope-follower transient shaper on the bass band only, small range. Could replace or extend the Punch character. | V3 |
+| **Night mode** (multiband compression) | Loud moments are tamed and quiet dialogue is lifted, for late-night or background listening. | Yes, as the existing "Night" style made dynamic: 2 or 3 bands, gentle ratios. Off for normal listening. | V3 |
+| **Wide stereo** | A wider image from speakers that are close together. | Maybe, for the mids and highs only. Bass stays mono: below about 120 Hz the sub and speakers must stay in phase, so bass widening is rejected. | V3 |
+| **Sub-octave synthesis** (sub-harmonics) | Extra deep bass made one octave below the music. | Not recommended: it adds content the recording never had and pushes the most energy into the subs and the protection limits. Only as an off-by-default effect if the maintainer wants it, capped by protection. | V3 at most |
+| **Excursion limiting and high-pass** | Speakers protected from bottoming out. | Already covered: the mandatory protection stage (high-pass and limiter per output). A model-based excursion limiter needs driver data that only the maintainer can measure (S1); later, human-owned. | Protection (exists) |
+
+Further proposals in the same spirit:
+
+| Proposal | What it gives | Version |
+|---|---|---|
+| **Automatic bass routing when the sub is off** | With Sub level Off, the speakers' own safe low limit (from protection) decides how much bass they take; together with virtual bass the sound stays full without the sub. | V3 |
+| **Sub phase and delay trim** | A simple "Sub alignment" control (0 or 180 degrees and a few milliseconds) to make the sub and speakers blend at the listening seat. Admin-level, not on the listener page. | V2 (admin) |
+| **Dither at the output** | Clean, low-level detail in fades when the 32-bit floating-point audio is reduced to the DAC word length. Very cheap; on by default; inaudible except as an improvement. | V2 |
+| **Level-matched A/B** | Turning EQ or an enhancement on or off keeps the same loudness, so "better" is not just "louder". | V2 |
+| **Auto standby** | Outputs mute (through the ramp) after a long silence and return when signal returns. | V3, needs the maintainer's choice of timeout |
+
 ## Human-owned decisions
 
 - Exact ESP32-S3 module, flash size, PSRAM availability, and memory budget.
