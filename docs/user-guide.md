@@ -160,8 +160,8 @@ device activates only the committed configuration, after validation.
 The device offers a Wi-Fi network `xover-XXXX` (XXXX from the board address),
 protected with WPA2. A random passphrase is made at first boot; read it with
 `userap show` on the console, or set your own with `userap set <pass>`. Join the
-network and open `http://192.168.4.1:8081/` to pick the source; on your home
-network use the device address on port 80. The page needs no token for these
+network and open `http://192.168.4.1/` to pick the source; on your home
+network use the device address. The page needs no token for these
 controls; configuration upload still needs the token. While an admin window is
 open the user network is switched off, and it comes back when the window closes.
 

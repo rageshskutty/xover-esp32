@@ -6,3 +6,5 @@
 
 /* GET/PUT /api/user. Uses a small stack buffer, so the station server need not take its shared document buffer. */
 esp_err_t xoweb_user_route(httpd_req_t *req, xoweb_route_t route);
+/* A port 80 request from a user AP client: user AP table only (index, status, /api/user), else 404. */
+esp_err_t xoweb_user_ap_route(httpd_req_t *req);

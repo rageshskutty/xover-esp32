@@ -13,8 +13,10 @@
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 
+#include "adminwin_idf.h"
 #include "xoapp.h"
 #include "xonet.h"
+#include "xouserap.h"
 #include "xoweb_buf_priv.h"
 #include "xoweb_user_priv.h"
 #include "xoweb_req.h"
@@ -254,7 +256,13 @@ static esp_err_t do_route(httpd_req_t *req, xoweb_route_t route)
 
 static esp_err_t handler(httpd_req_t *req)
 {
-    if (!request_on_sta(req)) {
+    const bool on_sta = request_on_sta(req);
+    const xoweb_table_t table =
+        xoweb_pick_table(on_sta, !on_sta && adminwin_idf_request_from_ap(req), xouserap_is_up());
+    if (table == XOWEB_TABLE_USERAP) {
+        return xoweb_user_ap_route(req); /* user AP clients: index, status and /api/user only */
+    }
+    if (table != XOWEB_TABLE_STA) {
         return send_err(req, "E_NONE");
     }
     const xoweb_route_t route = xoweb_route(method_of(req), req->uri, false);

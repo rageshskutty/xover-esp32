@@ -59,6 +59,11 @@ Facts this depends on:
      - `PUT /api/user`: any subset of `src`, `vol_db`, `eq`;
      - `index.html` gains a user panel (source, volume and the seven named EQ bands).
    - The admin routes (`/admin`, port 8080) are never on the user AP or the station server (S4).
+   - Amendment 2026-12-03 (V2-06b, maintainer: "use port 80"): there is one HTTP server on port
+     80, not a second server on 8081. Each request picks its route table with `xoweb_pick_table`
+     (public in `xoweb_req.h`, host-tested): station clients get the station routes, user AP
+     clients get only the user routes while the user AP is up, and admin AP clients get 404. The
+     user page is `http://192.168.4.1/`.
    - The user AP serves only the user panel and `GET /api/status`. Config upload and commit stay
      on the station server with the token.
    - Bounds (X3):

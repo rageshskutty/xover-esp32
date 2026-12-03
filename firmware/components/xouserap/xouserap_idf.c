@@ -7,8 +7,9 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <stdatomic.h>
+
 #include "esp_heap_caps.h"
-#include "esp_http_server.h"
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_random.h"
@@ -29,32 +30,19 @@
 #define PASS_CAP         (USERAP_PASS_MAX + 1U)
 #define MAC_BYTES        6U
 #define USER_MAX_STATIONS 4U
-#define HTTP_STACK_BYTES 4096U   /* user handlers use under 1 KB of stack; heap, not static */
-#define HTTP_CTRL_PORT   32770U
-#define HTTP_MAX_SOCKETS 3U
 #define LOCK_WAIT_MS     2000U
 
 static userap_hand_t s_hand;
 static char s_pass[PASS_CAP];
 static char s_ssid[USERAP_SSID_BUF];
-static httpd_handle_t s_httpd;
-static const httpd_uri_t *s_routes;
-static size_t s_route_count;
 static SemaphoreHandle_t s_mx;
 static StaticSemaphore_t s_mx_storage;
 static bool s_started;
+static atomic_bool s_up;   /* read by the port 80 handler (xoweb) */
 
-esp_err_t xouserap_set_routes(const httpd_uri_t *routes, size_t n)
+bool xouserap_is_up(void)
 {
-    if (s_started) {
-        return ESP_ERR_INVALID_STATE;
-    }
-    if (routes == NULL || n == 0U || n > XOUSERAP_MAX_ROUTES) {
-        return ESP_ERR_INVALID_ARG;
-    }
-    s_routes = routes;
-    s_route_count = n;
-    return ESP_OK;
+    return atomic_load(&s_up);
 }
 
 static esp_err_t nvs_load(bool *have_pass, bool *enabled)
@@ -120,12 +108,7 @@ static void log_heap(const char *what)
 
 static void user_stop(void)
 {
-    if (s_httpd != NULL) {
-        if (httpd_stop(s_httpd) != ESP_OK) {
-            ESP_LOGE(TAG, "httpd_stop failed");
-        }
-        s_httpd = NULL;
-    }
+    atomic_store(&s_up, false);   /* port 80 stops serving AP clients before the AP goes away */
     const esp_err_t rc = xonet_ap_stop();
     if (rc != ESP_OK) {
         ESP_LOGE(TAG, "xonet_ap_stop: %s", esp_err_to_name(rc));
@@ -134,28 +117,15 @@ static void user_stop(void)
 
 static bool user_start(void)
 {
-    esp_err_t rc = xonet_ap_start_wpa2(s_ssid, s_pass, (uint8_t)CONFIG_XOVER_ADMIN_AP_CHANNEL, USER_MAX_STATIONS);
-    if (rc == ESP_OK) {
-        httpd_config_t hc = HTTPD_DEFAULT_CONFIG();
-        hc.core_id = 0;
-        hc.server_port = (uint16_t)XOUSERAP_HTTP_PORT;
-        hc.ctrl_port = (uint16_t)HTTP_CTRL_PORT;
-        hc.stack_size = HTTP_STACK_BYTES;
-        hc.max_uri_handlers = (uint16_t)XOUSERAP_MAX_ROUTES;
-        hc.max_open_sockets = HTTP_MAX_SOCKETS;
-        hc.lru_purge_enable = true;
-        hc.uri_match_fn = httpd_uri_match_wildcard;
-        rc = (s_route_count == 0U) ? ESP_ERR_INVALID_STATE : httpd_start(&s_httpd, &hc);
-        for (size_t i = 0U; rc == ESP_OK && i < s_route_count; i++) {
-            rc = httpd_register_uri_handler(s_httpd, &s_routes[i]);
-        }
-    }
+    const esp_err_t rc =
+        xonet_ap_start_wpa2(s_ssid, s_pass, (uint8_t)CONFIG_XOVER_ADMIN_AP_CHANNEL, USER_MAX_STATIONS);
     if (rc != ESP_OK) {
         ESP_LOGE(TAG, "user AP start failed: %s", esp_err_to_name(rc));
         user_stop();
         return false;
     }
-    ESP_LOGI(TAG, "user AP up: SSID \"%s\" (WPA2), port %u", s_ssid, (unsigned)XOUSERAP_HTTP_PORT);
+    atomic_store(&s_up, true);
+    ESP_LOGI(TAG, "user AP up: SSID \"%s\" (WPA2), page on port 80", s_ssid);
     log_heap("user AP up");
     return true;
 }

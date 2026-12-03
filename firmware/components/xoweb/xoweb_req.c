@@ -177,6 +177,14 @@ bool xoweb_request_on_sta(uint32_t local_ip, uint32_t sta_ip)
     return sta_ip != 0U && local_ip == sta_ip;
 }
 
+xoweb_table_t xoweb_pick_table(bool on_sta, bool from_ap, bool userap_up)
+{
+    if (on_sta) {
+        return XOWEB_TABLE_STA;
+    }
+    return (from_ap && userap_up) ? XOWEB_TABLE_USERAP : XOWEB_TABLE_NONE;
+}
+
 bool xoweb_query_id(const char *uri, char *id, size_t cap)
 {
     static const char key[] = "?id=";
