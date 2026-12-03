@@ -653,7 +653,7 @@
     {
       "id": "V2-03",
       "title": "BRINGUP-PASSTHRU stereo AUX to all DACs at <= -30 dBFS",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_bringup_passthru"
