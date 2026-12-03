@@ -378,9 +378,11 @@
     {
       "id": "V1-04",
       "title": "APP-SM application state machine and transaction gate",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
-      "tests": [],
+      "tests": [
+        "test_app_state_machine"
+      ],
       "model": "sonnet"
     },
     {
@@ -579,10 +581,6 @@
     }
   ],
   "deferred_tests": [
-    {
-      "path": "host/tests/test_app_state_machine.c",
-      "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
-    },
     {
       "path": "host/tests/test_request_bounds.c",
       "reason": "Not built. Belongs to retired/blocked control-plane cards T10-T15; reissue as a micro-card first."
