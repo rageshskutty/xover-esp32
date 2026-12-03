@@ -458,7 +458,7 @@
     {
       "id": "V1-13",
       "title": "CFG-BUILD two arenas and swap bookkeeping",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_xocfg_build"
