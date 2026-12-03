@@ -1,8 +1,7 @@
 /*
- * /api/user routes (ADR 0028 decision 4, V2-06). The same handlers serve the station server (port 80)
- * and the user AP server; no token, the network is the access control. The user AP server answers
- * only the user AP route table (index, status, /api/user) and only to clients of the AP interface.
- * Runtime UNVERIFIED.
+ * /api/user routes (ADR 0028 decision 4, V2-06). One server on port 80 serves both interfaces: station
+ * clients get the station table, user AP clients only the user AP table (index, status, /api/user); no
+ * token, the network is the access control. Runtime UNVERIFIED.
  */
 #include "xoweb_user_priv.h"
 
@@ -12,9 +11,7 @@
 
 #include "esp_http_server.h"
 
-#include "adminwin_idf.h"
 #include "xoapp.h"
-#include "xouserap.h"
 #include "xoweb_req.h"
 
 #define HDR_TYPE_MAX      48U
@@ -134,11 +131,11 @@ esp_err_t xoweb_user_route(httpd_req_t *req, xoweb_route_t route)
     return (route == XOWEB_ROUTE_USER_GET) ? user_get(req) : user_put(req);
 }
 
-/* User AP server: only the user AP table, only clients of the AP interface. */
-static esp_err_t userap_handler(httpd_req_t *req)
+/* Port 80 requests from user AP clients (the caller chose XOWEB_TABLE_USERAP): only the user AP table. */
+esp_err_t xoweb_user_ap_route(httpd_req_t *req)
 {
     const xoweb_route_t route = xoweb_route_userap(method_of(req), req->uri);
-    if (!adminwin_idf_request_from_ap(req) || !xoweb_route_on_userap(route)) {
+    if (!xoweb_route_on_userap(route)) {
         return send_err(req, "E_NONE");
     }
     switch (route) {
@@ -153,13 +150,4 @@ static esp_err_t userap_handler(httpd_req_t *req)
     default:
         return xoweb_user_route(req, route);
     }
-}
-
-esp_err_t xoweb_user_register(void)
-{
-    static const httpd_uri_t routes[] = {
-        {.uri = "/*", .method = HTTP_GET, .handler = userap_handler, .user_ctx = NULL},
-        {.uri = "/*", .method = HTTP_PUT, .handler = userap_handler, .user_ctx = NULL},
-    };
-    return xouserap_set_routes(routes, sizeof routes / sizeof routes[0]);
 }

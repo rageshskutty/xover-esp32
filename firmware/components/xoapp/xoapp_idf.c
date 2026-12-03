@@ -1005,7 +1005,7 @@ static void boot(void)
     }
     /* The user AP is not safety relevant: a failure here is logged and the outputs are unaffected. The
      * hand-over hooks are registered before adminwin_idf_start so the window stops the user AP first. */
-    if (xoweb_user_register() != ESP_OK || xouserap_start() != ESP_OK) {
+    if (xouserap_start() != ESP_OK) {
         ESP_LOGE(TAG, "step 6: user access point unavailable");
     }
     if (adminwin_idf_start() != ESP_OK) {
@@ -1037,7 +1037,8 @@ static void app_task(void *arg)
         retry_activation();
         (void)xSemaphoreGive(s_tx);
         web_tick++;
-        if (!web_up && web_tick >= WEB_RETRY_TICKS && xonet_sta_connected()) {
+        /* Port 80 serves both the station and the user AP (ADR 0028 decision 4, amended). */
+        if (!web_up && web_tick >= WEB_RETRY_TICKS && (xonet_sta_connected() || xouserap_is_up())) {
             web_tick = 0U;
             web_up = (xoweb_start() == ESP_OK);
         }

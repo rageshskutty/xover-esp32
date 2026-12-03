@@ -348,7 +348,7 @@ the user AP is stopped before the admin AP starts and started again after the wi
 close reason; the two are never requested together. `userap_pass_valid` (8..63 printable ASCII),
 `userap_pass_generate` (12 characters, 32-symbol alphabet without look-alikes), `userap_ssid` (`xover-XXXX`).
 `xouserap.h` (target): `xouserap_start`, `xouserap_set_pass`, `xouserap_set_enabled`, `xouserap_show`,
-`xouserap_set_routes`. NVS namespace `xover_sec`, keys `uap_pass` (string) and `uap_on` (u8, default on); the
+`xouserap_is_up`. NVS namespace `xover_sec`, keys `uap_pass` (string) and `uap_on` (u8, default on); the
 passphrase is never logged. `xonet_ap_start_wpa2(ssid, pass, channel, max_stations)`: visible WPA2-PSK soft-AP
 (the user AP uses up to 4 clients and the admin AP channel setting). `adminwin_idf_set_handover(before, after)`:
 hooks around the admin AP start and stop. Console: `userap set <pass>|show|off|on`.
@@ -470,9 +470,10 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 | GET | `/admin` or `/` (8080) | no | - | `admin.html` |
 | PUT | `/admin/config` (8080) | yes | config document with protection | `{"ok":true}` |
 
-The user AP server (WPA2 soft-AP, port 8081 because port 80 belongs to the station server) serves only
-`/`, `/api/status`, `GET` and `PUT /api/user`, and only to clients of the AP interface; the admin and
-config routes are never registered on it. The `/api/user` routes need no token on either server.
+Port 80 serves both networks (ADR 0028 decision 4, amended by V2-06b). `xoweb_pick_table(on_sta, from_ap,
+userap_up)` picks the route table per request: station clients get the station routes above; clients of
+the user AP (WPA2 soft-AP) get only `/`, `/api/status`, `GET` and `PUT /api/user`, and only while the user
+AP is up; any other client (an admin AP client) gets `E_NONE`. The `/api/user` routes need no token.
 
 Errors are `{"err":"E_..."}` with status: `E_SCHEMA`, `E_RESOURCE`, `E_RANGE`,
 `E_UNSTABLE`, `E_EMPTY` 400; `E_AUTH`, `E_NOTOKEN` 401; `E_PROTECT` 422;

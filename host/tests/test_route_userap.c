@@ -88,11 +88,25 @@ static int test_user_put_body_bounds(void)
     return 0;
 }
 
+/* One server on port 80 (ADR 0028 amendment): the station table only for the station interface, the
+ * user AP table only for clients of the soft-AP while the user AP is up. While the admin window owns
+ * the soft-AP (user AP down), its clients get nothing on port 80. */
+static int test_port80_table_choice(void)
+{
+    CHECK(xoweb_pick_table(true, false, false) == XOWEB_TABLE_STA);
+    CHECK(xoweb_pick_table(true, false, true) == XOWEB_TABLE_STA);
+    CHECK(xoweb_pick_table(false, true, true) == XOWEB_TABLE_USERAP);
+    CHECK(xoweb_pick_table(false, true, false) == XOWEB_TABLE_NONE);  /* admin AP clients */
+    CHECK(xoweb_pick_table(false, false, true) == XOWEB_TABLE_NONE);
+    CHECK(xoweb_pick_table(false, false, false) == XOWEB_TABLE_NONE);
+    return 0;
+}
+
 int main(void)
 {
     if (test_user_routes_on_both_servers() || test_no_token_for_user_routes() ||
         test_admin_routes_never_on_user_ap() || test_allowed_on_user_ap_predicate() ||
-        test_user_put_body_bounds()) {
+        test_user_put_body_bounds() || test_port80_table_choice()) {
         return 1;
     }
     printf("PASS: test_route_userap\n");

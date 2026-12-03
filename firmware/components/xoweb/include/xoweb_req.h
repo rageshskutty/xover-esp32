@@ -30,6 +30,10 @@ int xoweb_http_status(const char *err_name);
 /* Writes {"err":"<name>"} NUL terminated; returns length or 0 if cap too small / name not [A-Z_] 1..31. */
 size_t xoweb_err_body(const char *err_name, char *out, size_t cap);
 bool xoweb_request_on_sta(uint32_t local_ip, uint32_t sta_ip); /* sta_ip != 0 && local == sta */
+/* Port 80 serves both interfaces (ADR 0028 amendment): which route table a request may use. */
+typedef enum { XOWEB_TABLE_NONE = 0, XOWEB_TABLE_STA, XOWEB_TABLE_USERAP } xoweb_table_t;
+/* on_sta -> STA; else a soft-AP client while the user AP is up -> USERAP; else NONE (admin AP clients too). */
+xoweb_table_t xoweb_pick_table(bool on_sta, bool from_ap, bool userap_up);
 /* "?id=<[A-Za-z0-9_-]{1,31}>" with no other parameter -> true and id copied (NUL). */
 bool xoweb_query_id(const char *uri, char *id, size_t cap);
 
