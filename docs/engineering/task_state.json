@@ -548,7 +548,7 @@
     {
       "id": "V1-24",
       "title": "WEB-UI index.html",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [],
       "model": "haiku"
