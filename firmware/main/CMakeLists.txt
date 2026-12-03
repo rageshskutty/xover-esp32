@@ -13,6 +13,9 @@ endif()
 if(CONFIG_XOVER_BRINGUP_MODE_TONE)
     list(APPEND main_srcs "bringup_tone.c" "bringup_tone2.c" "bringup_tone2_idf.c")
 endif()
+if(CONFIG_XOVER_BRINGUP_MODE_PASSTHRU)
+    list(APPEND main_srcs "bringup_passthru.c" "bringup_passthru_idf.c")
+endif()
 idf_component_register(SRCS ${main_srcs} INCLUDE_DIRS "."
                        EMBED_TXTFILES ${main_embed}
                        REQUIRES xonet driver esp_driver_mcpwm esp_wifi esp_netif esp_event esp_http_server nvs_flash esp_timer
