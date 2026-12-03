@@ -124,7 +124,11 @@ xosrc_err_t xosrc_apply_name(xosrc_t *s, const char *name)
     if (s == NULL || name == NULL) {
         return XOSRC_E_PARAM;
     }
-    if (strnlen(name, XOSRC_NAME_MAX + 1U) > XOSRC_NAME_MAX) {
+    size_t len = 0U;
+    while (len <= XOSRC_NAME_MAX && name[len] != '\0') {   /* bounded; strnlen is not C11 */
+        len++;
+    }
+    if (len > XOSRC_NAME_MAX) {
         return XOSRC_E_RANGE;
     }
     for (size_t i = 0U; i < s->n; i++) {
