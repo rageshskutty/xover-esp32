@@ -1,0 +1,130 @@
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (24) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (25) boot: compile time Dec  3 2026 22:57:01
+I (25) boot: chip revision: v0.2
+I (25) boot.esp32s3: Boot SPI Speed : 80MHz
+I (29) boot.esp32s3: SPI Mode       : DIO
+I (32) boot.esp32s3: SPI Flash Size : 16MB
+I (36) boot: Partition Table:
+I (39) boot: ## Label            Usage          Type ST Offset   Length
+I (45) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (52) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (58) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (65) boot:  3 ota_0            OTA app          00 10 00020000 00300000
+I (71) boot:  4 ota_1            OTA app          00 11 00320000 00300000
+I (78) boot:  5 xocfg_a          Unknown data     01 40 00620000 00010000
+I (84) boot:  6 xocfg_b          Unknown data     01 41 00630000 00010000
+I (91) boot:  7 storage          Unknown data     01 82 00640000 009c0000
+I (97) boot: No factory image, trying OTA 0
+I (101) esp_image: segment 0: paddr=00020020 vaddr=3c110020 size=34e4ch (216652) map
+I (148) esp_image: segment 1: paddr=00054e74 vaddr=3fc9ac00 size=05a28h ( 23080) load
+I (153) esp_image: segment 2: paddr=0005a8a4 vaddr=40374000 size=05774h ( 22388) load
+I (158) esp_image: segment 3: paddr=00060020 vaddr=42000020 size=106c94h (1076372) map
+I (352) esp_image: segment 4: paddr=00166cbc vaddr=40379774 size=1145ch ( 70748) load
+I (368) esp_image: segment 5: paddr=00178120 vaddr=50000000 size=00020h (    32) load
+I (378) boot: Loaded app from partition at offset 0x20000
+I (378) boot: Set actual ota_seq=1 in otadata[0]
+I (388) octal_psram: vendor id    : 0x0d (AP)
+I (389) octal_psram: dev id       : 0x02 (generation 3)
+I (389) octal_psram: density      : 0x03 (64 Mbit)
+I (391) octal_psram: good-die     : 0x01 (Pass)
+I (395) octal_psram: Latency      : 0x01 (Fixed)
+I (399) octal_psram: VCC          : 0x01 (3V)
+I (403) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (408) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (413) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (418) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (423) octal_psram: DriveStrength: 0x00 (1/1)
+I (427) MSPI Timing: Enter psram timing tuning
+I (432) esp_psram: Found 8MB PSRAM device
+I (435) esp_psram: Speed: 80MHz
+I (438) cpu_start: Multicore app
+I (873) esp_psram: SPI SRAM memory test OK
+I (883) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (884) cpu_start: Pro cpu start user code
+I (884) cpu_start: cpu freq: 240000000 Hz
+I (885) app_init: Application information:
+I (889) app_init: Project name:     xover_esp32
+I (893) app_init: App version:      713b960-dirty
+I (898) app_init: Compile time:     Dec  3 2026 23:20:04
+I (903) app_init: ELF file SHA256:  3182f1c3f...
+I (907) app_init: ESP-IDF:          v5.5.6
+I (911) efuse_init: Min chip rev:     v0.0
+I (915) efuse_init: Max chip rev:     v0.99 
+I (919) efuse_init: Chip rev:         v0.2
+I (923) heap_init: Initializing. RAM available for dynamic allocation:
+I (929) heap_init: At 3FCCB2C8 len 0001E448 (121 KiB): RAM
+I (934) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (939) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (944) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (950) esp_psram: Adding pool of 8147K of PSRAM memory to heap allocator
+I (957) spi_flash: detected chip: boya
+I (960) spi_flash: flash io: dio
+I (963) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (969) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (976) coexist: coex firmware version: 99f7a27
+I (980) coexist: coexist rom version e7ae62f
+I (984) main_task: Started on CPU0
+I (1000) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (1000) main_task: Calling app_main()
+I (1000) xover: bringup mode: NONE (product application)
+I (1047) xoapp: step 2: NVS ready
+I (1051) xoaudit_nvs: audit seq=1547 ev=8 reason=0 detail=00000000
+I (1051) xoapp: source: aux
+I (1052) xoapp: step 3: token absent (token routes answer E_AUTH)
+W (1054) xoapp: DBG heap before xonet_start: int_free=153447 int_big=69632 dma_free=145659 dma_big=69632
+I (1065) pp: pp rom version: e7ae62f
+I (1067) net80211: net80211 rom version: e7ae62f
+I (1073) wifi:wifi driver task: 3fcda630, prio:23, stack:6656, core=0
+I (1082) wifi:wifi firmware version: c6dceae
+I (1082) wifi:wifi certification version: v7.0
+I (1085) wifi:config NVS flash: enabled
+I (1089) wifi:config nano formatting: disabled
+I (1093) wifi:Init data frame dynamic rx buffer num: 32
+I (1098) wifi:Init static rx mgmt buffer num: 5
+I (1102) wifi:Init management short buffer num: 32
+I (1107) wifi:Init static tx buffer num: 16
+I (1111) wifi:Init tx cache buffer num: 32
+I (1115) wifi:Init static tx FG buffer num: 2
+I (1119) wifi:Init static rx buffer size: 1600
+I (1123) wifi:Init static rx buffer num: 10
+I (1127) wifi:Init dynamic rx buffer num: 32
+I (1132) wifi_init: rx ba win: 16
+I (1134) wifi_init: accept mbox: 6
+I (1137) wifi_init: tcpip mbox: 32
+I (1140) wifi_init: udp mbox: 6
+I (1143) wifi_init: tcp mbox: 6
+I (1146) wifi_init: tcp tx win: 5760
+I (1149) wifi_init: tcp rx win: 5760
+I (1152) wifi_init: tcp mss: 1440
+I (1155) wifi_init: WiFi/LWIP prefer SPIRAM
+W (1160) xonet: no Wi-Fi credentials stored: station disabled
+W (1165) xoapp: DBG heap before tdmout_init: int_free=86147 int_big=31744 dma_free=78359 dma_big=31744
+W (1176) i2s_common: the rx channel on I2S1 is switched from master to slave for full-duplex mode
+W (1183) xoapp: DBG heap after tdmout_init: int_free=38971 int_big=29696 dma_free=31183 dma_big=29696
+W (1191) xoapp: DBG heap after audiosrc_init: int_free=38883 int_big=29696 dma_free=31095 dma_big=29696
+W (1200) xoapp: DBG tdmout_init=ESP_OK audiosrc_init=ESP_OK
+I (1218) xoapp: step 4: tdmout, audiosrc and the DSP task are running (engine MUTED)
+W (1218) i2c.master: Please check pull-up resistances whether be connected properly. Otherwise unexpected behavior would happen. For more detailed information, please read docs
+E (1280) pcm5122_boot: DAC0 init failed
+E (1280) xoapp: step 5: DAC init failed: ESP_FAIL
+I (1284) xoaudit_nvs: audit seq=1548 ev=7 reason=1 detail=00000000
+E (1284) xoapp: FAULT latched (reason 1), outputs muted until reboot
+W (1289) xoapp: DBG heap before xouserap_start: int_free=26999 int_big=18432 dma_free=19211 dma_big=18432
+I (1351) phy_init: phy_version 712,87e8c20e,Apr 13 2026,18:51:10
+I (1395) wifi:mode : softAP (c4:9e:7e:38:7e:c5)
+I (1398) wifi:Total power save buffer number: 8
+I (1398) wifi:Init max length of beacon: 752/752
+I (1399) wifi:Init max length of beacon: 752/752
+I (1402) xouserap: user AP up: SSID "xover-7EC5" (WPA2), page on port 80
+I (1407) esp_netif_lwip: DHCP server started on interface WIFI_AP_DEF with IP: 192.168.4.1
+I (1408) xouserap: user AP up: internal heap free 22463 bytes, largest block 14336 bytes
+I (1424) xoapp: step 6: admin window glue started
