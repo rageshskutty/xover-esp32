@@ -302,6 +302,7 @@ extraction; output ids by slot; static peak-gain check with each output's
 mode the P1 lock against `committed` (`E_PROTECT_LOCKED`, also when `committed`
 is NULL). `ADMIN` skips only the P1 lock. On failure `*out` is zeroed.
 `xo_err_str` names the 15 `xo_err_t` codes without the `XO_` prefix.
+
 `cfgstore_part.h` (target only): `cfgstore_part_io(io)` fills `cfgstore_io_t` from the data partitions of subtype 0x40 (slot 0) and 0x41 (slot 1); `ESP_ERR_NOT_FOUND` if either is missing or smaller than `CFGSTORE_SLOT_BYTES`.
 Callbacks use `esp_partition_read`, `esp_partition_erase_range` (whole partition) and `esp_partition_write` (raw NOR, no encryption in v1) and return 0 on `ESP_OK`, -1 otherwise.
 
