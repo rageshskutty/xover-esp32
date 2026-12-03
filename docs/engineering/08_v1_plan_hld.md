@@ -135,6 +135,8 @@ V1-10 AUDIT ────────────> V1-16 AUDIT-NVS ────�
 | 5 | V1-27 | TONE-2LANE bring-up mode | 17, 18 | Haiku | 90 | target build |
 | 5 | V1-28 | BENCH-CHAIN on-target timing | 17 | Sonnet | 150 | target build + human run |
 | 5 | V1-29 | DOCS-V1 user guide | 22-25 | Haiku | docs | - |
+| 1 | V1-30 | LOOPBACK-RAW I2S internal loopback self-test (ADR 0024) | - | Sonnet | 330 | host checker test + target build; board run by dispatcher |
+| 4 | V1-31 | LOOPBACK-DSP chain through the loopback (outline) | 17, 30 | Sonnet | tbd | board run by dispatcher |
 
 Parallel rule: two cards may run at the same time only if their "Files" lists do not overlap. Shared files that every card touches (`host/CMakeLists.txt`, `firmware/CMakeLists.txt` `-Werror` list, `docs/engineering/task_state.json`, `docs/api.md`) are append-only edits; resolve merge conflicts by keeping both sides. Wave 1 is fully parallel (9 lanes). In wave 2, V1-12 -> V1-13 is sequential; V1-02, V1-14, V1-15, V1-16 run beside it.
 
