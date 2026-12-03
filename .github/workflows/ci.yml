@@ -15,7 +15,8 @@ concurrency:
 #    check `guardrails` is matched by commit, so the push run satisfies it.
 # B. Jobs run only when files they test changed; guardrails always runs.
 # C. Pull requests and task branches build firmware modes none (+ loopback when
-#    it exists); main and manual runs build every mode.
+#    it exists); main, manual runs and changes under firmware/main/ or to
+#    this workflow build every mode.
 
 jobs:
   plan:
@@ -58,6 +59,9 @@ jobs:
             if grep -qE '^(firmware/|host/|tools/|configs/|data/|\.github/workflows/)' <<< "$changed"; then host=true; fi
             if grep -qE '^(firmware/|\.github/workflows/)' <<< "$changed"; then target=true; fi
             modes="[$short]"
+            # A change to the bring-up modes or to this workflow builds every mode,
+            # so a new or edited mode is built on its own PR.
+            if grep -qE '^(firmware/main/|\.github/workflows/ci\.yml$)' <<< "$changed"; then modes="[$all]"; fi
           fi
           echo "host=$host target=$target modes=$modes"
           {
