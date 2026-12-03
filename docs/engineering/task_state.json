@@ -387,7 +387,9 @@
       "title": "FEED block feeder (RT) and public tdm_pack.h",
       "state": "open",
       "inferred": false,
-      "tests": []
+      "tests": [
+        "test_dspfeed"
+      ]
     },
     {
       "id": "V1-07",

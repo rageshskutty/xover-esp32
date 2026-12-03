@@ -223,6 +223,10 @@ esp_err_t tdmout_write(uint32_t lane, const void *src, size_t size_bytes,
                        size_t *bytes_written, uint32_t timeout_ms);
 ```
 
+`tdm_pack.h` is public (ADR 0023 D3): `tdm_pack_4slot` and `tdm_pack_2slot` pack
+planar int32 channels into frame-major lane words (lane 0: 4 words per frame,
+lane 1: 2 words per frame). `dspfeed.h` (V1-06) uses it to turn one 64-frame block into lane words.
+
 ## 3. Configuration file
 
 The graph JSON format in the current schema is retired. The replacement
