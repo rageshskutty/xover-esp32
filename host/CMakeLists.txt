@@ -384,3 +384,14 @@ add_executable(test_prot_lock tests/test_prot_lock.c)
 target_include_directories(test_prot_lock PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(test_prot_lock PRIVATE protstore dspchain_cfg)
 add_test(NAME test_prot_lock COMMAND test_prot_lock)
+
+# AUDIT: bounded 64-entry event log, pure ring logic (ADR 0023 D12).
+add_library(xoaudit STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoaudit/xoaudit.c
+)
+target_include_directories(xoaudit PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoaudit/include
+)
+add_executable(test_xoaudit tests/test_xoaudit.c)
+target_link_libraries(test_xoaudit PRIVATE xoaudit)
+add_test(NAME test_xoaudit COMMAND test_xoaudit)
