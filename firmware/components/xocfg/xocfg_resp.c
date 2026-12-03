@@ -1,5 +1,6 @@
 /* V1-26 RESP-API: JSON magnitude response of one output. Core 0 only (double precision, snprintf). */
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -22,12 +23,27 @@ static bool append_num(char *out, size_t cap, size_t *pos, const char *fmt, doub
     return true;
 }
 
-static bool append_array(char *out, size_t cap, size_t *pos, const double *v, const char *fmt)
+/* Appends the grid (want_db false) or the output's bound in dB (want_db true), chunk by chunk, so no
+ * 983-point array sits on the stack (V2-08d). The last value is followed by ']'. */
+static bool append_grid(const xocfg_candidate_t *cand, size_t index, bool want_db, char *out,
+                        size_t cap, size_t *pos)
 {
-    for (size_t k = 0U; k < DSPPROT_STATIC_GRID_POINTS; ++k) {
-        const char sep = (k + 1U < DSPPROT_STATIC_GRID_POINTS) ? ',' : ']';
-        if (!append_num(out, cap, pos, fmt, v[k], sep)) {
+    double f[DSPPROT_STATIC_CHUNK];
+    double db[DSPPROT_STATIC_CHUNK];
+    for (uint32_t k0 = 0U; k0 < DSPPROT_STATIC_GRID_POINTS; k0 += DSPPROT_STATIC_CHUNK) {
+        const uint32_t left = DSPPROT_STATIC_GRID_POINTS - k0;
+        const uint32_t n = (left < DSPPROT_STATIC_CHUNK) ? left : DSPPROT_STATIC_CHUNK;
+        for (uint32_t j = 0U; j < n; j++) {
+            f[j] = dspprot_static_grid_hz(k0 + j);
+        }
+        if (want_db && dspprot_static_bound_db(&cand->chain, index, f, n, db) != DSPPROT_STATIC_OK) {
             return false;
+        }
+        for (uint32_t j = 0U; j < n; j++) {
+            const char sep = (k0 + j + 1U < DSPPROT_STATIC_GRID_POINTS) ? ',' : ']';
+            if (!append_num(out, cap, pos, want_db ? "%.3f" : "%.6g", want_db ? db[j] : f[j], sep)) {
+                return false;
+            }
         }
     }
     return true;
@@ -55,13 +71,6 @@ size_t xocfg_response_json(const xocfg_candidate_t *cand, const char *id, char *
     if (!find_output(cand, id, &index)) {
         return 0U;
     }
-    double f_hz[DSPPROT_STATIC_GRID_POINTS];
-    double db[DSPPROT_STATIC_GRID_POINTS];
-    dspprot_static_grid(f_hz);
-    if (dspprot_static_bound_db(&cand->chain, index, f_hz, DSPPROT_STATIC_GRID_POINTS, db) !=
-        DSPPROT_STATIC_OK) {
-        return 0U;
-    }
     out[0] = '\0';
     size_t pos = 0U;
     const int head = snprintf(out, cap, "{\"id\":\"%s\",\"f_hz\":[", id);
@@ -70,14 +79,14 @@ size_t xocfg_response_json(const xocfg_candidate_t *cand, const char *id, char *
         return 0U;
     }
     pos = (size_t)head;
-    if (!append_array(out, cap, &pos, f_hz, "%.6g") || pos + 8U > cap) {
+    if (!append_grid(cand, index, false, out, cap, &pos) || pos + 8U > cap) {
         out[0] = '\0';
         return 0U;
     }
     (void)memcpy(&out[pos], ",\"db\":[", 7U);
     pos += 7U;
     out[pos] = '\0';
-    if (!append_array(out, cap, &pos, db, "%.3f") || pos + 2U > cap) {
+    if (!append_grid(cand, index, true, out, cap, &pos) || pos + 2U > cap) {
         out[0] = '\0';
         return 0U;
     }

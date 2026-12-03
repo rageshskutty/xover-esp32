@@ -181,6 +181,10 @@ exceeds `min(cap, limit)` (equal passes). Errors `E_PARAM`, `E_RANGE`,
 V1-02: `dspprot_static_group_delay_ms(f, n, f_hz, gd_ms)` sums section group delays in ms
 (empty list 0); `dspprot_static_check_gd(p)` is `E_PROTECT` when any output's weighting
 group delay at 20 Hz exceeds `DSPPROT_GD_MAX_MS` (10 ms, ADR 0014 section 3).
+V2-08d: `dspprot_static_grid_hz(k)` returns grid point k, bit-identical to `dspprot_static_grid`
+(0 for k >= 983). `dspprot_static_check` and `xocfg_response_json` walk the grid in chunks of
+`DSPPROT_STATIC_CHUNK` (64) points, so neither holds a 983-point array on the stack; results are
+unchanged (host test `test_chunks`).
 
 ### 2.2c adminwin and protstore (ADR 0022)
 

@@ -68,3 +68,15 @@ entered by a reboot) and uses 6 static RX buffers with a block-ack window of 6. 
 connects and 20755 B of internal heap stay free (largest block 12288 B). The web server's 32 KB
 internal stack still does not fit; that is V2-08d.
 
+## Amendment 2026-12-04 (V2-08d): web server stack and start order
+
+Measured on the board (docs/bringup-log.md, V2-08d entry). The validate path used 21.3 KB of stack
+because `dspprot_static_check` and `xocfg_response_json` held whole 983-point double arrays. They now
+walk the grid in 64-point chunks (public addition `dspprot_static_grid_hz`, `DSPPROT_STATIC_CHUNK`,
+api.md 2.2d). LOOPBACK-DSP measured 6668 B of stack used for validate plus build, so the port 80 and
+admin server stacks drop from 32768 B to 10240 B. Three more internal RAM changes were needed before the
+task could be created: ordinary allocations above 512 B go to PSRAM first
+(`SPIRAM_MALLOC_ALWAYSINTERNAL=512`), 8 static Wi-Fi TX buffers instead of 16 (about 13 KB), and
+`xoweb_start` runs in boot step 6 before the user AP and the admin task take their RAM (app_task still
+retries if it fails). Result: "main server listening on port 80" on every boot, 24183 B internal heap
+free after the user AP (largest block 15872 B). The stack stays internal because handlers write flash.

@@ -36,6 +36,13 @@ CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
 # also runs (management frame allocation failed); the block-ack window follows the RX count.
 CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
 CONFIG_ESP_WIFI_RX_BA_WIN=6
+# V2-08d: IDF puts every malloc below 16 KB in internal RAM first, even with PSRAM. On the board that
+# fragmented internal RAM until the web server task (10 KB stack) could not start. Ordinary core-0
+# allocations go to PSRAM; drivers and the DSP path request internal or DMA memory explicitly (R3).
+CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=512
+# V2-08d: 16 static TX buffers hold about 26 KB of internal RAM from Wi-Fi start (PSRAM forces static).
+# 8 leave room for the web server task next to the user AP (docs/bringup-log.md, V2-08d).
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=8
 CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER=y
 CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=32
 # Wi-Fi and lwIP code in flash instead of IRAM: frees internal SRAM for the heap; only peak Wi-Fi

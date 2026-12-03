@@ -62,7 +62,7 @@ __attribute__((weak)) esp_err_t xoprov_request(void) { return ESP_ERR_NOT_SUPPOR
 #define AP_MAX_STATIONS    1U
 #define MS_PER_S           1000U
 #define ADMIN_HTTP_PORT       ADMINWIN_IDF_HTTP_PORT
-#define ADMIN_HTTP_STACK_BYTES 32768U /* xocfg validate + build need ~21 KB (board-measured) */
+#define ADMIN_HTTP_STACK_BYTES 10240U /* validate + build use 6668 B since V2-08d (board-measured) */
 #define ADMIN_HTTP_CTRL_PORT  32769U
 
 static const char *TAG = "adminwin";

@@ -26,10 +26,12 @@
 
 #define SRV_PORT           80U
 #define SRV_MAX_HANDLERS   8U
-/* xoapp_apply runs xocfg_validate + xocfg_build on this stack. Board measurement (LOOPBACK-DSP,
- * docs/bringup-logs, V1-31b branch): main_stack_free_min=11420 of 32768 bytes, i.e. about 21.3 KB
- * used; 12 KB overflowed and corrupted the heap. The PUT log line prints the high-water mark. */
-#define SRV_STACK_BYTES    32768U
+/* xoapp_apply runs xocfg_validate + xocfg_build on this stack. V1-31b measured about 21.3 KB used
+ * (12 KB overflowed). V2-08d walks the protection grid in chunks: board measurement (LOOPBACK-DSP,
+ * docs/bringup-logs/loopback-dsp-20261204-v2-08d.txt): main_stack_free_min=26100 of 32768 bytes,
+ * i.e. 6668 bytes used; 10 KB keeps over 50 % margin and fits internal RAM next to Wi-Fi and the
+ * audio DMA (ADR 0029). The PUT log line prints the high-water mark. */
+#define SRV_STACK_BYTES    10240U
 #define RECV_MAX_TIMEOUTS  3U /* consecutive recv timeouts (default 5 s each) before the request fails */
 #define HDR_AUTH_MAX       96U
 #define HDR_TYPE_MAX       48U

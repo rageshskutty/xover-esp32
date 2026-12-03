@@ -7,6 +7,7 @@
 #define DSPPROT_STATIC_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include "dspchain.h"
 #include "dspprot.h"
 
@@ -28,6 +29,13 @@ typedef struct {
 
 /* Fills f_hz[0..DSPPROT_STATIC_GRID_POINTS-1]: f[k] = 20 * 2^(k/96) for k = 0..981, f[982] = 24000. */
 void dspprot_static_grid(double f_hz[DSPPROT_STATIC_GRID_POINTS]);
+
+/* Grid point k of dspprot_static_grid, bit-identical to f_hz[k]; 0 for k >= GRID_POINTS. Lets callers
+ * walk the grid in chunks instead of holding two 983-point arrays on the stack (V2-08d, ADR 0029). */
+double dspprot_static_grid_hz(uint32_t k);
+
+/* Points per chunk used by the callers that walk the grid in pieces (stack budget, ADR 0029). */
+#define DSPPROT_STATIC_CHUNK          64U
 
 /* Conservative bound of output cfg->out[out_index] in dB at each frequency:
  * 20*log10( sum_i |w_i| * |H_pre(ch_i)(f)| * |H_out(f)| * 10^(gain_db/20) ).
