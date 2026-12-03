@@ -19,6 +19,7 @@ xo_err_t xoapp_commit(uint32_t *seq);                           /* D6 commit */
 xo_err_t xoapp_admin_commit(const char *json, size_t len);      /* D7, only while the window is open */
 size_t xoapp_status_json(char *out, size_t cap);                /* D11 keys exactly, returns length */
 size_t xoapp_active_config(char *out, size_t cap);              /* 0 if none */
+size_t xoapp_response_json(const char *id, char *out, size_t cap); /* V1-26, 0 if no active config or id unknown */
 xo_err_t xoapp_check_token(const char *auth_header, size_t len); /* xosec_check_bearer + 1/s limit */
 void xoapp_reload_token(void);                                  /* strong definition of V1-20's weak symbol */
 

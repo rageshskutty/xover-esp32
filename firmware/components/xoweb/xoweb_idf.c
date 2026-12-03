@@ -29,6 +29,7 @@
 #define HDR_TYPE_MAX       48U
 #define ERR_BODY_MAX       64U
 #define SEQ_BODY_MAX       40U
+#define XOWEB_ID_MAX       32U /* "?id=" value, [A-Za-z0-9_-]{1,31} plus NUL */
 #define V4_MAPPED_ZEROS    10U
 #define V4_MAPPED_OFFSET   12U
 #define V4_BYTES           4U
@@ -215,6 +216,14 @@ static esp_err_t do_route(httpd_req_t *req, xoweb_route_t route)
         return (n > 0 && (size_t)n < sizeof body) ? send_json(req, body, (size_t)n)
                                                   : send_err(req, "E_IO");
     }
+    case XOWEB_ROUTE_RESPONSE: {
+        char id[XOWEB_ID_MAX];
+        if (!xoweb_query_id(req->uri, id, sizeof id)) {
+            return send_err(req, "E_SCHEMA");
+        }
+        const size_t n = xoapp_response_json(id, s_buf, sizeof s_buf);
+        return (n == 0U) ? send_err(req, "E_NONE") : send_json(req, s_buf, n);
+    }
     default:
         return send_err(req, "E_NONE");
     }
@@ -226,8 +235,8 @@ static esp_err_t handler(httpd_req_t *req)
         return send_err(req, "E_NONE");
     }
     const xoweb_route_t route = xoweb_route(method_of(req), req->uri, false);
-    if (route == XOWEB_ROUTE_UNKNOWN || route == XOWEB_ROUTE_RESPONSE) {
-        return send_err(req, "E_NONE"); /* RESPONSE answers 404 until V1-26 */
+    if (route == XOWEB_ROUTE_UNKNOWN) {
+        return send_err(req, "E_NONE");
     }
     if (xoweb_route_needs_token(route)) {
         const xo_err_t rc = check_token(req);
