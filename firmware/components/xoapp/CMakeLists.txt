@@ -5,5 +5,5 @@ idf_component_register(
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "../../main"
     REQUIRES dspchain xocfg dspfeed protstore adminwin xosec xoaudit pcm5122 xonet xoprov
-    PRIV_REQUIRES driver esp_timer esp_app_format freertos log nvs_flash audiosrc tdmout xoweb xouserap cjson
+    PRIV_REQUIRES driver esp_timer esp_app_format freertos log nvs_flash audiosrc tdmout xoweb xouserap xocons cjson bt
 )

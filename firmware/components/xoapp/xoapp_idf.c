@@ -9,9 +9,12 @@
 
 #include <stdatomic.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "driver/gpio.h"
+#include "esp_bt.h"
+#include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -36,6 +39,7 @@
 #include "xoprov.h"
 #include "xocfg_build.h"
 #include "xocfg_resp.h"
+#include "xocons.h"
 #include "xomute.h"
 #include "xosrc.h"
 #include "xouser.h"
@@ -883,6 +887,16 @@ void xoapp_snapshot(xoapp_snap_t *s)
     s->admin_open = adminwin_idf_window_open();
 }
 
+/* One-line status for the console `status` command (ADR 0023 D10); reads atomics only. */
+static void cons_status_line(char *out, size_t cap)
+{
+    xoapp_snap_t s;
+    xoapp_snapshot(&s);
+    (void)snprintf(out, cap, "app %s engine %d mute_pin %d committed %d seq %u faults %u admin %d",
+                   appsm_state_str(s.app), (int)s.engine, s.mute_pin ? 1 : 0, s.have_committed ? 1 : 0,
+                   (unsigned)s.committed_seq, (unsigned)s.fault_count, s.admin_open ? 1 : 0);
+}
+
 /* ---- boot (HLD 3.2) ---- */
 static esp_err_t nvs_boot_init(void)
 {
@@ -969,6 +983,12 @@ static void boot(void)
         return;
     }
     ESP_LOGI(TAG, "step 2: NVS ready");
+    /* The USB console starts before the steps that can fault, so it stays usable for recovery
+     * (wifi, token, prov, reboot). It never touches the mute pin (S2). */
+    const esp_err_t cons_rc = xocons_start(cons_status_line);
+    if (cons_rc != ESP_OK) {
+        ESP_LOGE(TAG, "USB console unavailable (%s)", esp_err_to_name(cons_rc));
+    }
     if (xoaudit_nvs_open(&s_audit) != ESP_OK) {
         ESP_LOGW(TAG, "audit log unavailable");
     }
@@ -1053,6 +1073,12 @@ void xoapp_run(void)
     if (nvs_boot_init() == ESP_OK && xoprov_boot_take()) {
         xoprov_run();
     }
+    /* Only the provisioning boot uses Bluetooth, and it is entered by a reboot. The normal path
+     * returns the Bluetooth controller and host RAM to the heap: internal RAM is the binding
+     * budget once Wi-Fi, the audio DMA and the console run (ADR 0029). */
+    const esp_err_t bt_rc = esp_bt_mem_release(ESP_BT_MODE_BTDM);
+    ESP_LOGI(TAG, "Bluetooth RAM released (%s), internal heap free %u", esp_err_to_name(bt_rc),
+             (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     if (xTaskCreatePinnedToCore(app_task, "xo_app", APP_TASK_STACK, NULL, APP_TASK_PRIO, NULL,
                                 APP_TASK_CORE) != pdPASS) {
         ESP_LOGE(TAG, "app task create failed, outputs stay muted");

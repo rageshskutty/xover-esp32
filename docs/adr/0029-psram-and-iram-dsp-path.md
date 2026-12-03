@@ -57,3 +57,14 @@ audio task running (engine muted); user AP up with 22463 bytes internal free, la
 no panic in 25 s. Static DIRAM use 275095 of 341760 bytes (80.49 %). Peak Wi-Fi throughput is lower,
 which the control page does not need. Margin above about 20 KB internal is still small: new core 0
 features must log internal heap with the user AP up.
+
+## Amendment 2026-12-04 (V2-08c): console, Bluetooth RAM and station buffers
+
+Measured on the board (docs/bringup-log.md, V2-08c entry). Starting the USB console (it was never
+started before) costs about 9 KB of internal RAM. With 10 static RX buffers the station could no
+longer associate (management frame allocation failed). The normal boot now releases the Bluetooth
+controller and host RAM (`esp_bt_mem_release`, only the provisioning boot uses Bluetooth and it is
+entered by a reboot) and uses 6 static RX buffers with a block-ack window of 6. Result: the station
+connects and 20755 B of internal heap stay free (largest block 12288 B). The web server's 32 KB
+internal stack still does not fit; that is V2-08d.
+

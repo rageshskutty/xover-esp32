@@ -51,7 +51,9 @@ Not in V1: FIR filters, 96 kHz, feedback graphs, Bluetooth or AirPlay input.
 
 ## 3. USB console
 
-Connect the board's USB port to a computer and open the serial console. Each
+Connect the board's native USB port (on the ESP32-S3 DevKit the connector labelled "USB", not
+the "COM"/UART one) to a computer and open the serial port it creates. The UART port carries
+the boot log and flashing only; it does not accept commands. Each
 line is one command, at most 160 bytes. Commands on main (`xocons_help_text`):
 
 | command | what it does |

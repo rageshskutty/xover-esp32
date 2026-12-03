@@ -66,6 +66,27 @@ in_peak_dbfs=... write_err=... muted=...` repeats every 10 s. DAC2 format regist
   - Before V1-32 (ADR 0026) the up envelope jumped 0 -> 54 % in one window (up_ms=9, FAIL): the protection lookahead delayed the signal past the start of the gain ramp. V1-32 holds the gain at 0 for the lookahead latency first.
   - The CPU ran at 240 MHz.
 
+## V2-08c product firmware on the board: console, Bluetooth provisioning, station (agent run, 2026-12-04)
+
+Agent capture on the real board (ESP32-S3-WROOM-1-N16R8, no DACs attached), product firmware
+mode NONE built from branch `task/V2-08c-console-start`. This is **not** HW-VERIFIED: it is product
+firmware, not LOOPBACK firmware, so ADR 0024 does not apply. Outputs stayed muted throughout (no DAC
+attached, FAULT latched by the expected DAC init failure); no signal was played.
+
+| check | result | evidence |
+|---|---|---|
+| USB console on the native USB port | before this branch: no reply (xocons_start was never called); after: `help` lists all commands, `status` prints `app FAULT engine 0 mute_pin 0 committed 0 seq 0 faults 1 admin 0` | session output, `product-boot-20261204-console-rx10.txt` |
+| `prov start` from the console | board rebooted into provisioning mode, advertised `xover-prov-7EC6`, seen by the laptop (Windows, bleak 3.1.0) at -73 dBm | `product-prov-ble-20261204.txt` |
+| Bluetooth provisioning from Windows | esp_prov (security 2, user `wifiprov`, code from `prov pop`) sent a test hotspot network; device reported "WiFi state: Connected", got 192.168.137.146, then restarted into normal mode | `product-prov-ble-20261204.txt` |
+| station join in normal mode, 10 static RX buffers | FAILED: repeated `m f probe req` / `m f auth` (management frame allocation failed), internal heap free 12659 B after the user AP | session log |
+| station join in normal mode, 6 static RX buffers | `sta ip: 192.168.137.200`, `xonet: STA connected` 4.4 s after boot; internal heap free 20755 B, largest block 12288 B after the user AP | `product-boot-20261204-sta-rx6.txt` |
+| web page on port 80 (station or user AP) | FAILED: connection refused. `httpd_start` needs a 32768 B internal stack (xoweb SRV_STACK_BYTES) and the largest free internal block is 12288 B, so the server never starts | session output |
+| Android and iOS provisioning apps | not tested (no phone in the agent run) | - |
+
+Follow-up: the web server stack does not fit in internal RAM next to Wi-Fi, the audio DMA and the
+console. Flash writes from a PSRAM stack assert in ESP-IDF (`esp_task_stack_is_sane_cache_disabled`),
+so the stack cannot simply move to PSRAM while handlers commit to flash. Next card: V2-08d.
+
 ## T40 lane-offset diagnostic (procedure by the agent; result row for the human)
 
 Procedure: build mode `laneoffset` (`CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y`),
