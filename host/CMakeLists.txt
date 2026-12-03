@@ -371,3 +371,14 @@ add_executable(test_prot_lock tests/test_prot_lock.c)
 target_include_directories(test_prot_lock PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(test_prot_lock PRIVATE protstore dspchain_cfg)
 add_test(NAME test_prot_lock COMMAND test_prot_lock)
+
+# V1-08: USB console line parser (ADR 0023 D10), pure C.
+add_library(xocons_parse STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocons/xocons_parse.c
+)
+target_include_directories(xocons_parse PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xocons/include
+)
+add_executable(test_xocons_parse tests/test_xocons_parse.c)
+target_link_libraries(test_xocons_parse PRIVATE xocons_parse)
+add_test(NAME test_xocons_parse COMMAND test_xocons_parse)
