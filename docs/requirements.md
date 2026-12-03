@@ -78,74 +78,154 @@
 
 ## Listener EQ (draft, not implemented)
 
-Status: draft from the maintainer, 2026-12-03. Not built yet; V2-07 waits until this is
-agreed. Sub handling added the same day at the maintainer's request. The listener EQ is a small taste control for anyone on the user page. It is not
-speaker tuning: the crossover, room correction and protection stay with the admin.
+Status: draft from the maintainer, 2026-12-03, revised the same day into a character model. Not
+built yet; V2-07 waits until this is agreed. The listener EQ is a taste control for anyone on the
+user page. It is not speaker tuning: the crossover, room correction and protection stay with the
+admin.
 
-### What the listener sees
+### Design principles (how an audio engineer would build it for most listeners)
 
-- The main user page shows the source and the volume, plus one **EQ** button.
-- Tapping **EQ** opens a separate EQ page, the way a phone app opens a settings screen. That page
-  has a **Back** button to the main page and a **Flat** button that sets every band to its
-  middle position.
-- The EQ page has two groups, because the subwoofers and the main speakers play different parts
-  of the sound:
-  - **Speakers**: six bands for the left and right speakers;
-  - **Sub**: its own bands for the subwoofers only. They never change the main speakers, and the
-    speaker bands never change the subs.
-- Each band has a name and one line saying what it does. The page shows no frequencies or dB
-  numbers. Bands are listed from the deepest sound to the highest.
+- **Styles first, fine-tuning second.** Most listeners never touch individual bands; they pick a
+  sound they like. The EQ page opens with a row of styles. The character controls fine-tune the
+  chosen style; moving one turns the style into **Custom**.
+- **Characters, not frequencies.** Each name (Presence, Body, ...) is a character of the sound.
+  Behind each name the engineer has shaped the region of sound it stands for, so one control does
+  what the listener means, not what one filter does.
+- **The shape adapts as the control moves.** A character is not a fixed filter turned up and down:
+  - boosts are broad and gentle; cuts get narrower and more targeted, because a wide boost sounds
+    natural and a narrow cut removes a problem without dulling the rest;
+  - where it sounds better, the centre of a character moves a little with the amount (for
+    example, more Air reaches higher so it adds sheen instead of harshness);
+  - some characters bring a small helper: more Presence brings a light Sibilance guard (voices
+    forward without hiss), more Body brings a light Boxiness guard (fuller without going boxy),
+    more Punch tightens Rumble a little (a harder kick without boom).
+- **Neighbours do not pile up.** When neighbouring characters are both turned up, their overlap
+  is limited, so the combined sound never builds a hump that neither control asked for.
+- **Small, safe range.** Every setting, alone or combined, stays pleasant for music, speech and
+  film. No setting can make the system louder or push the drivers harder (see Volume and driver
+  protection).
 
-**Sub**
+### Styles
 
-| Band | What you hear | Typical use |
+| Style | What it does |
+|---|---|
+| Flat | The sound exactly as the speaker designer tuned it. |
+| Warm | A little more Body and Punch, a little less Air. Relaxed, for long listening. |
+| Clear voice | More Presence, less Body and Boxiness, with the Sibilance guard. For TV, podcasts, film dialogue. |
+| Bright | More Air and a little more Presence. Open and detailed. |
+| Bass+ | More Rumble and Punch, within the small range. |
+| Night | Sub level low, Rumble down, Clear voice on. Keeps dialogue clear without shaking the room. |
+| Custom | Shown when the listener has moved any control. |
+
+### Characters
+
+**Sub** (below 80 Hz, the subwoofers)
+
+| Character | What you hear | Typical use |
 |---|---|---|
-| Rumble | The deepest bass, felt more than heard: film rumble, organ, deep synth. | Turn up for more weight; turn down if the room booms or things rattle. |
-| Punch | The thump of a kick drum and the attack of a bass guitar. | Turn up for a tighter, harder hit; turn down if it sounds thick. |
-| Sub level | How loud the subs are against the speakers, down to **Off**. | Match the subs to the room; set Off to remove all deep bass and vibration (at night, for neighbours, or for music you want without it). |
+| Rumble | The deepest bass, felt more than heard: film rumble, organ, deep synth. | More for weight; less if the room booms or things rattle. |
+| Punch | The thump of a kick drum and the attack of a bass guitar. | More for a tighter, harder hit; less if it sounds thick. |
+| Sub level | How loud the subs are against the speakers, down to **Off**. | Match the subs to the room; Off removes all deep bass and vibration (night, neighbours, or music you want without it). |
 
-**Speakers**
+**Speakers** (above 80 Hz, the left and right speakers)
 
-| Band | What you hear | Typical use |
+| Character | What you hear | Typical use |
 |---|---|---|
 | Body | The warmth and fullness of voices and instruments. | Careful: a little more feels fuller; too much sounds muddy. |
-| Boxiness | A hollow, cardboard-box sound. | Turn down to remove the boxy sound. |
+| Boxiness | A hollow, cardboard-box sound. | Less to remove the boxy sound. |
 | Mids | The middle of most instruments and voices, where clarity lives. | Careful: too much sounds honky or nasal. |
-| Presence | How close and forward voices sound. | Turn up to bring vocals forward. |
-| Sibilance | The hiss in "s", "t" and "ch" sounds. | Turn down when these sound harsh or spitty. |
-| Air | Sparkle and openness at the very top. | Turn up for brightness and sheen. |
+| Presence | How close and forward voices sound. | More to bring vocals forward. |
+| Sibilance | The hiss in "s", "t" and "ch" sounds. | Less when these sound harsh or spitty. |
+| Air | Sparkle and openness at the very top. | More for brightness and sheen. |
 
-### How far a band can move
+Optional switch, off by default: **Fuller sound at low volume**. Ears hear less deep bass and
+less top at low volume; when on, a little Rumble, Punch and Air are added as the volume goes down,
+inside the same limits.
 
-- Each band moves in a few small steps from its middle (flat) position, labelled in words, for
-  example "less", "a little less", "flat", "a little more", "more". It is not a free slider with
-  a large range.
-- The range is deliberately small: only as far as still sounds good. No setting of any band, or
-  of all bands together, may make an ordinary source (music, speech, film) unpleasant: no
-  boominess, muddiness, harshness or audible distortion.
-- One exception to the small range: **Sub level** goes all the way down to **Off**, which silences
-  the subwoofers completely, so a listener can avoid all vibration. Turning it back up returns to
-  the level it had before. Upward, Sub level stays within the same small range as the bands.
-- Turning a band down may go a little further than turning it up, because a cut rarely sounds
-  bad and a boost easily does.
-- Turning bands up never makes the system louder overall: the device lowers the volume to make
-  room, so a boost cannot cause clipping or push the speakers harder (protection rules above).
-- Changes are smooth, with no clicks or jumps in level.
-- The setting is kept across a power cycle.
+### How it looks (like an Android app)
+
+- Follows the Android Material look: a top bar, cards, chips, sliders and switches; follows the
+  phone's light or dark theme; touch targets at least 48 dp; usable with one hand.
+- **Main page:** source as chips, a large volume slider, and a **Sound** card showing the current
+  style (for example "Sound: Warm") with an arrow. Tapping the card opens the EQ page.
+- **EQ page:**
+  - top bar with a back arrow, the title "Sound", and an **EQ on/off** switch for an instant
+    compare with Flat;
+  - a scrolling row of style chips;
+  - a small live curve that shows the overall shape, with no numbers or axes;
+  - two cards, **Sub** and **Speakers**, each listing its characters with the name, the one-line
+    description and a horizontal slider with a centre notch. The value is shown in words: "less",
+    "a little less", "flat", "a little more", "more". Sub level shows "Off" at its lowest step.
+- Changes are heard live while a slider moves, smoothly, with no clicks or jumps in level.
+- The setting is saved when the listener leaves the EQ page (no flash write per slider move) and
+  is kept across a power cycle.
+- The page is served by the device and works with no internet: no external fonts, scripts or
+  icons (X5).
+
+### Range
+
+- Each character moves a few worded steps either side of flat. Turning down may go a little
+  further than turning up, because a cut rarely sounds bad and a boost easily does.
+- One exception: **Sub level** goes all the way down to **Off**, which silences the subwoofers so a
+  listener can avoid all vibration. Turning it back up returns to the level it had before. Upward,
+  Sub level stays within the same small range as the characters.
+
+### Volume and driver protection
+
+- The listener volume keeps one locked range and the same feel whatever the EQ does. Behind it
+  sits a hidden **pre-volume** at the input that makes room for the EQ:
+  - when the EQ boosts anywhere, the pre-volume drops by the highest point of the combined EQ
+    curve, so no frequency reaches the drivers louder than it would with the EQ flat at the same
+    volume;
+  - when boosts are reduced, or a cut overlaps a boost and lowers that highest point, the
+    pre-volume comes back up by the same amount;
+  - it never goes above its flat-EQ level (0 dB). Cuts alone cannot raise it, because the
+    frequencies that are not cut would then play louder than with flat EQ, beyond what the
+    protection settings were made for. If a cut-heavy setting sounds quieter, the listener turns
+    the volume up within its normal range.
+- The listener never sees the pre-volume. The mandatory protection stage still runs after the EQ,
+  the crossover and the output chains, and nothing in the EQ can change or bypass it (S5).
+
+### Where it runs
+
+- The EQ runs once on the stereo input, before the crossover, so every output gets the same
+  character and the cost is one set of filters per input channel, not per output. Sub level is
+  the exception: it is a gain on the sub outputs.
+- The two processor cores share the work:
+  - core 0 (the Wi-Fi and web core) does the thinking: when a control moves, it works out the
+    new filters, the adaptive shapes, the neighbour limit and the pre-volume;
+  - core 1 (the audio core) runs the filters on every sample. Per-sample work stays on core 1
+    because only that core can promise no dropouts while Wi-Fi is busy.
+  - Core 0 hands the finished filters to core 1 in one atomic swap with a short gain ramp (R1,
+    R2, R4, S7).
+- The per-sample cost is small (about 16 filters in total, see the note below); it is measured on
+  the board when built (R5).
 
 ### Technical note (for the implementer, not shown on the page)
 
-- ADR 0028 decision 5 put all seven bands on the input, before the crossover. This draft
-  instead puts Rumble, Punch and Sub level on the sub outputs only, and the six speaker bands on
-  the speaker outputs only, all before the protection stage (S5). The sub band shapes are new.
-- The Sub group covers everything below 80 Hz (maintainer, 2026-12-03); the speaker bands work
-  above it. As a proposal, both sub bands stay below 80 Hz: Rumble a low shelf for the deepest
-  octave (roughly below 40 Hz), Punch a broad peak on the kick drum fundamental (roughly 50 to
-  70 Hz). Sub level is a plain gain on the sub outputs.
-- The speaker band shapes in ADR 0028 decision 5 stay. Its range of -12 dB to +6 dB is too wide for
-  this requirement. The proposed limits are a cut of at most 6 dB and a boost of at most 3 dB
-  per band (the same +3 dB boost limit as room correction), in steps of about 1.5 dB. Listening
-  tests decide the final figures, and the ADR is amended before V2-07 starts.
+Proposed starting points; listening tests set the final values, and ADR 0028 decision 5 is
+amended to this model before V2-07 starts.
+
+| Character | Region | Boost shape | Cut shape | Helper on boost |
+|---|---|---|---|---|
+| Rumble | below about 40 Hz | gentle low shelf | steeper low shelf | none |
+| Punch | about 50 to 70 Hz | broad peak, Q about 0.7 | narrower peak, Q about 1.4 | Rumble trimmed by about a third of the boost |
+| Body | about 100 to 250 Hz | broad peak near 150 Hz, Q about 0.7 | Q about 1.2 | Boxiness trimmed by about a quarter of the boost |
+| Boxiness | about 250 to 500 Hz | Q about 0.9 | Q about 1.6 near 350 Hz | none |
+| Mids | about 500 Hz to 1.5 kHz | Q about 0.8 | Q about 1.4 | none |
+| Presence | about 1.5 to 4 kHz | broad peak near 2.5 kHz, Q about 0.7, centre moving up slightly with the amount | Q about 1.2 | Sibilance trimmed by about a third of the boost |
+| Sibilance | about 5 to 8 kHz | Q about 1.0 | narrow, Q about 2, near 6.5 kHz | none |
+| Air | above about 8 kHz | high shelf near 10 kHz, corner moving up with the amount | shelf near 8 kHz | none |
+
+- Helpers are folded into the neighbour's own filter gain, so they add no filters: 8 biquads per
+  input channel, 16 in total.
+- Limits: at most 6 dB cut and 3 dB boost per character at its strongest point (3 dB matches the
+  room-correction boost limit), in steps of about 1.5 dB. The neighbour limit scales boosts down
+  until the combined curve is within +3 dB everywhere on the log grid from 20 Hz to Nyquist.
+- Pre-volume: `-max(0, peak of the combined curve)` on that grid, including the loudness switch.
+- Sub level: a gain on the sub outputs, in the same steps, with Off as a ramped mute of those
+  outputs (S7).
+- Design in double precision on core 0, coefficients in internal SRAM (R3), swapped atomically.
 
 ## Human-owned decisions
 
