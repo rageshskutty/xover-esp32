@@ -13,7 +13,7 @@
 
 #define XOAPP_DOC_MAX 32768U   /* largest configuration document, ADR 0023 D5 */
 
-void xoapp_run(void);                                           /* boot sequence HLD 3.2, then app loop */
+void xoapp_run(void);                       /* boot sequence HLD 3.2 in the app task; returns once it is started */
 xo_err_t xoapp_apply(const char *json, size_t len);             /* D6 apply; blocks up to 1 s */
 xo_err_t xoapp_commit(uint32_t *seq);                           /* D6 commit */
 xo_err_t xoapp_admin_commit(const char *json, size_t len);      /* D7, only while the window is open */

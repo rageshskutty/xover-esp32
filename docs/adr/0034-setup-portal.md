@@ -65,3 +65,16 @@ BLE provisioning, or the V2-12 form on the WPA2 user AP.
   `xouserap.h` (portal entry points), `xocons_parse.h` (`XOCONS_CMD_USERAP_SETUP`), new
   `portal_plan.h` (pure: trigger rules, DNS answer, scan list JSON).
 - Runtime behaviour on phones and laptops is UNVERIFIED until a person runs it.
+
+## Amendment 2026-12-04 (V2-13b, internal RAM)
+On the board, V2-13 left too little internal RAM: the main web server failed to start
+(ESP_ERR_HTTPD_TASK) and the admin window task could not be created. V2-13b changes:
+- The setup task exists only while the setup network is open. A 200 ms esp_timer runs the
+  trigger rules and creates the task on an OPEN action; the task deletes itself after the close.
+  If the task cannot be created, the open is reported as failed and logged with the largest
+  free internal block. Its stack is 3072 bytes (912 bytes unused at close on the board).
+- The scan list, the DNS buffers and the scan JSON buffer live in PSRAM (`EXT_RAM_BSS_ATTR`).
+- `xoapp_run` returns after it starts the app task, so `app_main` returns and IDF frees the
+  main task stack. Public header change: the `xoapp.h` comment only; the signature is unchanged.
+- A manual open (console or button) also uses up the current outage's automatic open, so the
+  setup network does not reopen by itself after it times out.

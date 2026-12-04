@@ -336,8 +336,8 @@ the last successful commit, measured with wrapping `uint32_t` arithmetic.
 
 ### 2.6b xoapp (ADR 0023 D4-D7, D11; V1-21, target only)
 
-`xoapp.h`, core 0. `xoapp_run` never returns: it starts the `xo_app` task (core 0,
-priority 5), which runs the HLD 3.2 boot sequence and then a 100 ms loop (fault
+`xoapp.h`, core 0. `xoapp_run` starts the `xo_app` task (core 0,
+priority 5) and returns, so `app_main` returns and its task stack goes back to internal RAM (V2-13b); the task runs the HLD 3.2 boot sequence and then a 100 ms loop (fault
 check, retired-arena release, admin window open/close tracking). A 10 ms
 `esp_timer` drives `XOVER_PIN_DAC_MUTE_N` from `xomute_pin_high` (D4); the pin is
 re-evaluated directly after every state change. `xoapp_apply`, `xoapp_commit`

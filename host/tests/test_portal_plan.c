@@ -28,6 +28,25 @@ static int test_no_network_opens_at_boot(void)
     return 0;
 }
 
+/* Board finding 2026-12-04: a manual open during an outage counts as that outage's automatic open, so
+ * the network does not come straight back when the manual one times out. */
+static int test_manual_open_uses_up_outage(void)
+{
+    portal_trig_t t;
+    portal_trig_init(&t);
+    CHECK(portal_trig_tick(&t, true, false, false, 0U) == PORTAL_ACT_NONE);
+    portal_trig_request(&t);
+    CHECK(portal_trig_tick(&t, true, false, false, 1000U) == PORTAL_ACT_OPEN);
+    CHECK(portal_trig_tick(&t, true, false, false, 1000U + PORTAL_OPEN_MS) == PORTAL_ACT_CLOSE);
+    CHECK(portal_trig_tick(&t, true, false, false, 1000U + PORTAL_OPEN_MS + 200U) == PORTAL_ACT_NONE);
+    CHECK(portal_trig_tick(&t, true, false, false, PORTAL_OPEN_MS * 4U) == PORTAL_ACT_NONE);
+    /* a join re-arms it: the next outage opens it once more */
+    CHECK(portal_trig_tick(&t, true, true, false, PORTAL_OPEN_MS * 5U) == PORTAL_ACT_NONE);
+    CHECK(portal_trig_tick(&t, true, false, false, PORTAL_OPEN_MS * 6U) == PORTAL_ACT_NONE);
+    CHECK(portal_trig_tick(&t, true, false, false, PORTAL_OPEN_MS * 6U + PORTAL_UNREACH_MS) == PORTAL_ACT_OPEN);
+    return 0;
+}
+
 static int test_unreachable_network(void)
 {
     portal_trig_t t;
@@ -294,6 +313,7 @@ int main(void)
     int fails = 0;
     fails += test_no_network_opens_at_boot();
     fails += test_unreachable_network();
+    fails += test_manual_open_uses_up_outage();
     fails += test_connected_never_opens_by_itself();
     fails += test_save_closes_and_joins();
     fails += test_admin_window_wins();
