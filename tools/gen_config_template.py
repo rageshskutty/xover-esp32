@@ -133,7 +133,7 @@ def example():
     lr4_hp = [_filt("hp2", LR4_XO_HZ, LR_Q), _filt("hp2", LR4_XO_HZ, LR_Q)]
     sub_hp = [_filt("hp2", SUB_XO_HZ, LR_Q), _filt("hp2", SUB_XO_HZ, LR_Q)]
     woofer = sub_hp + lr4_lp + [_filt("peq", 350, 2, -2)]
-    tweeter = lr4_hp + [_filt("hshelf", 8000, LR_Q, 1.5)]
+    tweeter = lr4_hp + [_filt("hshelf", 8000, LR_Q, -1.5)]
     sub = [_filt("hp2", 20, LR_Q), _filt("lp2", SUB_XO_HZ, LR_Q), _filt("lp2", SUB_XO_HZ, LR_Q),
            _filt("notch", 45, 8)]
     tweeter_weighting = [_filt("hp2", 1000, LR_Q)]

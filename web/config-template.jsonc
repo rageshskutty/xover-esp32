@@ -235,7 +235,7 @@
           "type": "hshelf",
           "f_hz": 8000,
           "q": 0.7071,
-          "gain_db": 1.5
+          "gain_db": -1.5
         }
       ],
       "gain_db": -4,
@@ -268,7 +268,7 @@
           "type": "hshelf",
           "f_hz": 8000,
           "q": 0.7071,
-          "gain_db": 1.5
+          "gain_db": -1.5
         }
       ],
       "gain_db": -4,
