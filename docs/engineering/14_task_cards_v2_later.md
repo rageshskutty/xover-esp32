@@ -79,6 +79,18 @@ start order is accepted for now).
   - redesigned on core 0 when the volume changes (R4), swapped atomically, ramped (S7), at most a
     few redesigns per second; on and off switch and reference level on the user page;
   - it runs in the user layer, before protection.
+- **Low-volume sound (starting points for tuning by ear, UNVERIFIED; the ADR fixes the final curve):**
+  - this boost is not a limiter: "never larger than the volume cut" only bounds it;
+  - cut below reference d = max(0, ref_db - vol_db);
+  - bass: low shelf near 100 Hz, about 0.25 dB per dB of d, at most 8 dB;
+  - treble: high shelf near 9 kHz, about 0.1 dB per dB of d, at most 2 dB;
+  - mids stay unchanged, so voices keep their level;
+  - the total boost is also held at or below the volume cut together with the listener EQ;
+  - gain changes smoothed over about 100 ms;
+  - the reference level is set by the listener at the volume where the system sounds balanced;
+  - it follows the volume only: a quietly recorded song is not detected (V2-22 covers level);
+  - listening check: at 10, 20 and 30 dB below reference, compare on and off at equal volume
+    setting and record the preferred slopes.
 - **Tests (host, golden, C2):** gain curve against the contour table at several volumes; boost <=
   volume cut at every grid point; full volume gives exactly flat; ramps; S6 (a violating chain is
   still rejected).
@@ -90,3 +102,62 @@ start order is accepted for now).
   (outbound, list in docs/api.md first, X5), the phone's time from the page, or an RTC (hardware,
   human-only).
 - **Rules:** S7 (style changes ramp), X5, C5, V1.
+
+## Common rules for V2-20 to V2-23 (ADR 0037, proposed)
+- Runtime gain only attenuates. Any static boost or makeup is part of the designed response and
+  counts in the peak-gain cap (ADR 0017).
+- The blocks run before protection. Protection is unchanged and cannot be bypassed (S5).
+- Every block has a bypass, bounded parameters, ramped changes (S7) and host tests first (C2).
+- On-target CPU time is measured before a block is enabled by default (R5).
+- All numbers below are starting points, UNVERIFIED.
+
+## V2-20 SUB-EXT: dynamic sub extension (rumble at low level, kick at high level)
+- **Opus. Blocked on ADR 0037. Branch `task/V2-20-sub-extension`.**
+- A predicted-excursion detector (designer-exported weighting and threshold, no driver data in
+  firmware) drives a cut-only low shelf on the sub output, corner about 45 Hz.
+- At low level the cut is 0 dB and the full designed extension plays. As the detector approaches
+  its threshold the deep bass is reduced first, so the kick region keeps its level.
+- Start: engage 3 dB below the protection peak threshold, at most 9 dB cut, attack 5 ms,
+  release 300 ms.
+- **Tests:** no change below the engage level; cut monotonic with level; never above 0 dB;
+  burst vectors; protection output still within threshold.
+
+## V2-21 DYN-EQ: cut-only dynamic EQ (input side and output side)
+- **Opus. Blocked on ADR 0037. Branch `task/V2-21-dynamic-eq`.**
+- One block, two placements. Input side (corrects the recording, before volume): boom 60-150 Hz
+  (4 dB, 30/250 ms) and harshness 2.5-5 kHz (3 dB, 5/100 ms) first; band level is compared with
+  broadband level, with a silence gate.
+- Output side (level-dependent speaker resonance, after volume): at most two bands per output,
+  absolute threshold, extra cut at most 3 dB, 10/150 ms; disabled until a level sweep shows a
+  need (V2-24).
+- **Tests:** idle below threshold; cut bounded; detector golden vectors; silence gate.
+
+## V2-22 NIGHT-LEVEL: night and level compressor
+- **Opus. Blocked on ADR 0037 and V2-18. Branch `task/V2-22-night-level`.**
+- Optional, off by default. Wideband first, 2:1, at most 6 dB reduction, 20/300 ms. Evens out
+  level differences, which loudness compensation does not do. Today's Night style is a static EQ.
+- Any makeup gain stays within the volume cut, as for V2-18.
+- **Tests:** static curve, timing, bypass identity, makeup bound.
+
+## V2-23 XO-ADJ: listener-adjustable sub crossover, 70-120 Hz
+- **Opus. Blocked on ADR 0037. Branch `task/V2-23-crossover-adjust`.**
+- Step 1: check what `@var` frequency support the chain parser already has (Q1).
+- Mains high-pass and sub low-pass move together (LR4 as two stacked sections), within limits set
+  by the designer in the config. Protection is never edited from the listener page.
+- Redesign on core 0, atomic swap with ramps (R4, S7). Delay and polarity are verified per preset.
+- **Tests:** summed response per step; out-of-limit values rejected (S6).
+
+## V2-24 TUNE-GUIDE: speaker and room tuning guide (documentation only)
+- **Sonnet. Open. Branch `task/V2-24-tuning-guide`.**
+- Box checks (leaks, bracing, damping, tap test, internal standing waves f = 343 / 2L).
+- Near-field and gated measurements; level sweeps at about 70, 80, 85, 90 dB at 1 m, overlaid
+  after level subtraction, to separate linear from level-dependent resonance.
+- The speaker config carries a subsonic high-pass for the sub (no separate firmware stage,
+  ADR 0014). Sub delay and polarity at the crossover; room cuts below 200 Hz.
+- Static tone starting point, kept apart from speaker correction.
+- Acceptance listening: level-matched within 0.2 dB, one change at a time.
+- Follows S3: no speaker connected until HW-VERIFIED protection limits are recorded.
+
+## Order
+V2-07, V2-18, V2-24 on real speakers, V2-20, V2-23, V2-21, V2-22. Punch transient shaping and
+bass harmonics stay in the backlog without a card.

@@ -813,6 +813,54 @@
       "inferred": false,
       "tests": [],
       "model": "sonnet"
+    },
+    {
+      "id": "PLAN-V2-SOUND",
+      "title": "ADR 0037 and cards V2-20 to V2-24; low-volume detail in V2-18",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-20",
+      "title": "SUB-EXT dynamic sub extension",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-21",
+      "title": "DYN-EQ cut-only dynamic EQ",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-22",
+      "title": "NIGHT-LEVEL night and level compressor",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-23",
+      "title": "XO-ADJ listener-adjustable sub crossover",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-24",
+      "title": "TUNE-GUIDE speaker and room tuning guide",
+      "state": "open",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
     }
   ],
   "deferred_tests": [],
