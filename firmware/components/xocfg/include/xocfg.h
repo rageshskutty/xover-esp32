@@ -6,6 +6,7 @@
  * accept a configuration document. Core 0 only (cJSON, heap during the call).
  */
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -34,6 +35,11 @@ typedef struct {
 /* committed may be NULL (unprovisioned). On failure *out is zeroed. */
 xo_err_t xocfg_validate(const char *json, size_t len, const prot_block_t *committed,
                         xocfg_mode_t mode, xocfg_candidate_t *out);
+
+/* ADR 0017 (amended 2026-12-04): true if a validated candidate has an output whose static peak
+ * gain is above DSPPROT_STATIC_WARN_DB (+18 dB). Accepted, but reported as W_PEAK_GAIN_HIGH.
+ * False for NULL or a zeroed candidate. */
+bool xocfg_peak_warn(const xocfg_candidate_t *c);
 
 const char *xo_err_str(xo_err_t e); /* name without the XO_ prefix, "E_UNKNOWN" otherwise */
 

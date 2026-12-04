@@ -25,8 +25,9 @@
 // - Protection records cover the configured outputs exactly, one per output id.
 // - With two thermal stages, rms_tau_ms strictly increases.
 // - Weighting group delay at 20 Hz is at most 10 ms.
-// - The peak static gain of each output chain stays within its peak_gain_cap_db (default 18 dB)
-// and within peak_gain_limit_db when set.
+// - The peak static gain of each output chain stays within its peak_gain_cap_db (default 18 dB,
+// at most 24 dB) and within peak_gain_limit_db when set. A peak above 18 dB is accepted with
+// warning W_PEAK_GAIN_HIGH.
 // - A link names known outputs, and an output appears in at most one link group.
 //
 // RECIPES
@@ -497,8 +498,9 @@
         "release_ms": 150,
         "ceiling_dbfs": -1,
         // peak_gain_cap_db (optional): Optional maximum static chain gain for this output.
-        // Omitted means the default.
-        // Schema: number; unit dB; range (-inf, 18]; default 18.
+        // Omitted means the default; at most 24 dB. Above 18 dB the config is accepted with
+        // warning W_PEAK_GAIN_HIGH. Use a lower cap for tweeters.
+        // Schema: number; unit dB; range (-inf, 24]; default 18.
         // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
         // maintainer from the driver and amplifier data (docs/bringup-log.md).
         "peak_gain_cap_db": 12,
@@ -518,7 +520,7 @@
   },
   // peak_gain_limit_db (optional): Optional global cap on the peak static gain of every output
   // chain (mix weights, filters, gain_db). It may not exceed any output's peak_gain_cap_db.
-  // Schema: number; unit dB; range (-inf, 18].
+  // Schema: number; unit dB; range (-inf, 24].
   "peak_gain_limit_db": 6,
   // links (optional): Optional groups of output ids that share gain reduction: when one member
   // limits, all members get the largest reduction of the group (keeps a stereo image stable).

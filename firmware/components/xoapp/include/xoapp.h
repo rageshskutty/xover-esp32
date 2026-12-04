@@ -6,6 +6,7 @@
  * Every entry point except xoapp_run may be called from any core-0 task; one
  * transaction runs at a time (E_BUSY otherwise). Runtime behaviour is UNVERIFIED.
  */
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "esp_err.h"
@@ -17,6 +18,7 @@ void xoapp_run(void);                       /* boot sequence HLD 3.2 in the app 
 xo_err_t xoapp_apply(const char *json, size_t len);             /* D6 apply; blocks up to 1 s */
 xo_err_t xoapp_commit(uint32_t *seq);                           /* D6 commit */
 xo_err_t xoapp_admin_commit(const char *json, size_t len);      /* D7, only while the window is open */
+bool xoapp_peak_warn(void);                                     /* ADR 0017: last accepted apply or admin commit has a peak above +18 dB */
 size_t xoapp_status_json(char *out, size_t cap);                /* D11 keys exactly, returns length */
 size_t xoapp_active_config(char *out, size_t cap);              /* 0 if none */
 size_t xoapp_response_json(const char *id, char *out, size_t cap); /* V1-26, 0 if no active config or id unknown */

@@ -48,6 +48,7 @@
 #define BYTE_BITS          8U
 #define BYTE_ONES          0xFFU
 #define OK_BODY            "{\"ok\":true}"
+#define OK_WARN_BODY       "{\"ok\":true,\"warnings\":[\"W_PEAK_GAIN_HIGH\"]}"
 
 /* One request at a time (single-threaded server task); holds the request body or a response. */
 /* Core 0 only, never read by the DSP task: placed in PSRAM (ADR 0029). Flash writes from it go through
@@ -232,7 +233,11 @@ static esp_err_t do_route(httpd_req_t *req, xoweb_route_t route)
         const xo_err_t rc = xoapp_apply(s_buf, req->content_len);
         ESP_LOGI(TAG, "PUT /api/config -> %s (stack high water mark %u bytes)", xo_err_str(rc),
                  (unsigned)uxTaskGetStackHighWaterMark(NULL));
-        return (rc == XO_OK) ? send_json(req, OK_BODY, strlen(OK_BODY)) : send_err(req, xo_err_str(rc));
+        if (rc != XO_OK) {
+            return send_err(req, xo_err_str(rc));
+        }
+        const char *ok = xoapp_peak_warn() ? OK_WARN_BODY : OK_BODY;
+        return send_json(req, ok, strlen(ok));
     }
     case XOWEB_ROUTE_CONFIG_COMMIT: {
         uint32_t seq = 0U;

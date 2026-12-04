@@ -189,9 +189,12 @@ RT:
 `dspprot_static_bound_db(cfg, out_index, f_hz, n, bound_db)` is the conservative
 bound of one output in dB (sum of |w| * pre * output chain * gain; polarity and
 delay ignored; 0 gives -400 dB). `dspprot_static_check(cfg, lim, max_db)` is
-the ADR 0017 peak-gain cap: `E_PROTECT` when `limit_db` is non-finite or above
-18, a slot cap is non-finite, above 18 or below `limit_db`, or the grid maximum
-exceeds `min(cap, limit)` (equal passes). Errors `E_PARAM`, `E_RANGE`,
+the ADR 0017 peak-gain cap (amended 2026-12-04): `E_PROTECT` when `limit_given` and
+`limit_db` is non-finite or above `DSPPROT_STATIC_CAP_MAX_DB` (24), a slot cap is
+non-finite, above 24 or (with `limit_given`) below `limit_db`, or the grid maximum
+exceeds the cap, or `min(cap, limit)` when `limit_given` (equal passes). Without
+`peak_gain_limit_db` each output is held to its own cap. `DSPPROT_STATIC_WARN_DB` (18)
+is the warning level, see `xocfg_peak_warn`. Errors `E_PARAM`, `E_RANGE`,
 `E_PROTECT`; `dspprot_static_err_str` gives the names.
 V1-02: `dspprot_static_group_delay_ms(f, n, f_hz, gd_ms)` sums section group delays in ms
 (empty list 0); `dspprot_static_check_gd(p)` is `E_PROTECT` when any output's weighting
@@ -355,7 +358,10 @@ failures to `xo_err_t`: `E_FAULT` (latched FAULT, or no activation ack in 250 ms
 `E_UNPROVISIONED` (no protection record), `E_BUSY` (another transaction, commit
 rate limit, admin window open, engine busy), `E_NONE` (commit with no active
 document), `E_PROTECT_LOCKED` (`xoapp_admin_commit` while no window is open),
-`E_IO` (storage), plus the `xocfg_validate`/`xocfg_build` codes. `xoapp_status_json`
+`E_IO` (storage), plus the `xocfg_validate`/`xocfg_build` codes. `xoapp_peak_warn()`
+is true when the last accepted `xoapp_apply` or `xoapp_admin_commit` candidate had
+`xocfg_peak_warn` set (ADR 0017); the HTTP layer then answers
+`{"ok":true,"warnings":["W_PEAK_GAIN_HIGH"]}` and the app logs a warning. `xoapp_status_json`
 writes the D11 object (returns 0 if `cap` is too small). `xoapp_check_token`
 answers `E_AUTH`, or `E_BUSY` for one second after a failed check. The
 application never calls `dspengine_clear_fault`.
@@ -451,6 +457,9 @@ extraction; output ids by slot; static peak-gain check with each output's
 mode the P1 lock against `committed` (`E_PROTECT_LOCKED`, also when `committed`
 is NULL). `ADMIN` skips only the P1 lock. On failure `*out` is zeroed.
 `xo_err_str` names the 15 `xo_err_t` codes without the `XO_` prefix.
+`xocfg_peak_warn(c)` (ADR 0017, amended 2026-12-04) is true when a validated
+candidate has an output whose static peak gain (`max_db`) is above
+`DSPPROT_STATIC_WARN_DB` (+18 dB); false for NULL or a zeroed candidate.
 
 ### 2.5b2 xocfg: response JSON (V1-26)
 
@@ -540,7 +549,7 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 | GET | `/icon.png` | no | - | 192x192 app icon (`image/png`, cached 1 day) |
 | GET | `/api/status` | no | - | status object |
 | GET | `/api/config` | no | - | active document, or `{"err":"E_NONE"}` 404 |
-| PUT | `/api/config` | yes | config document | `{"ok":true}` |
+| PUT | `/api/config` | yes | config document | `{"ok":true}`, or `{"ok":true,"warnings":["W_PEAK_GAIN_HIGH"]}` when an output's static peak gain is above +18 dB (ADR 0017) |
 | POST | `/api/config/commit` | yes | empty | `{"ok":true,"seq":N}` |
 | GET | `/api/response?id=<out id>` | no | - | `{"f_hz":[...],"db":[...]}` |
 | GET | `/api/user` | no | - | `{"src":"aux","list":["aux"],"vol_db":-20}` (`eq` with V2-07) |
@@ -548,7 +557,7 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 | GET | `/api/wifi` (user AP only) | no | - | `{"configured":true,"connected":false,"reason":201,"ip":"0.0.0.0"}` (`reason`: ESP-IDF reason of the last failed join, 0 if none), V2-12, ADR 0033 |
 | PUT | `/api/wifi` (user AP only) | setup code | `{"ssid":"...","pass":"...","code":"..."}`, at most 512 bytes | `{"ok":true}` (stored, joining); `E_SCHEMA`, `E_AUTH` (wrong code), `E_BUSY` (5 wrong codes, until reboot), `E_IO` |
 | GET | `/admin` or `/` (8080) | no | - | `admin.html` |
-| PUT | `/admin/config` (8080) | yes | config document with protection | `{"ok":true}` |
+| PUT | `/admin/config` (8080) | yes | config document with protection | `{"ok":true}`, or with `"warnings":["W_PEAK_GAIN_HIGH"]` as for `PUT /api/config` |
 | GET | `/admin/template.jsonc` (8080) | no | - | documented configuration template (`text/plain; charset=utf-8`, `Content-Disposition: attachment`), V2-11, ADR 0032 |
 
 Port 80 serves both networks (ADR 0028 decision 4, amended by V2-06b). `xoweb_pick_table(on_sta, from_ap,

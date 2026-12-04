@@ -54,6 +54,7 @@ static int run_vec(const dspchain_filter_t *f, size_t nf, double gain, double ca
         l.cap_db[i] = cap;
     }
     l.limit_db = lim;
+    l.limit_given = true;
     CHECK(dspprot_static_check(&c, &l, mx) == want);
     if (check_db) {
         CHECK(fabs(mx[0] - want_db) <= 0.02);
@@ -96,6 +97,7 @@ static int test_lt_cap(void)
         l.cap_db[i] = 18.0;
     }
     l.limit_db = 18.0;
+    l.limit_given = true;
     CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT);
     CHECK(fabs(mx[0] - 21.94) <= 0.05);
     printf("lt 100 Hz -> 20 Hz peak static gain %.2f dB: rejected\n", mx[0]);
@@ -149,6 +151,7 @@ static int check_example(const char *name, const double *want, size_t n)
         l.cap_db[i] = 18.0;
     }
     l.limit_db = 18.0;
+    l.limit_given = true;
     CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_OK);
     for (size_t i = 0U; i < n; i++) {
         CHECK(fabs(mx[i] - want[i]) <= 0.05);
@@ -181,10 +184,13 @@ static int test_limits(void)
         l.cap_db[i] = 18.0;
     }
     l.limit_db = NAN;
+    l.limit_given = true;
     CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT);
     l.limit_db = 18.0001;
+    l.limit_given = true;
     CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT);
     l.limit_db = 18.0;
+    l.limit_given = true;
     CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_OK);
     CHECK(dspprot_static_check(NULL, &l, mx) == DSPPROT_STATIC_E_PARAM);
     CHECK(dspprot_static_bound_db(NULL, 0U, f, 1U, db) == DSPPROT_STATIC_E_PARAM);
@@ -286,18 +292,67 @@ static int test_chunks(void)
         l.cap_db[i] = 18.0;
     }
     l.limit_db = 18.0;
+    l.limit_given = true;
     double mx[DSPCHAIN_MAX_OUTPUTS];
     CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_OK);
     CHECK(memcmp(&mx[0], &whole, sizeof whole) == 0);
     l.limit_db = whole - 0.001;
+    l.limit_given = true;
     CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT); /* S6: still rejected */
+    return 0;
+}
+
+/* ADR 0017 (amended 2026-12-04): caps up to +24 dB; without a config limit each output keeps its
+ * own cap; S6: above the cap, and caps or limits above +24 dB, are still rejected. */
+static int test_cap24(void)
+{
+    dspchain_filter_t lt;
+    memset(&lt, 0, sizeof(lt));
+    lt.type = DSPCHAIN_F_LT;
+    lt.f_hz = 100.0;
+    lt.q = 0.7071;
+    lt.fp_hz = 20.0;
+    lt.qp = 0.5;
+    dspchain_cfg_t c;
+    dspprot_static_limits_t l;
+    double mx[DSPCHAIN_MAX_OUTPUTS];
+    make_cfg(&c, &lt, 1U, 0.0);
+    for (size_t i = 0U; i < DSPCHAIN_NUM_SLOTS; i++) {
+        l.cap_db[i] = 24.0;
+    }
+    l.limit_db = 0.0;
+    l.limit_given = false;
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_OK);
+    CHECK(mx[0] > DSPPROT_STATIC_WARN_DB);
+    printf("lt 100 Hz -> 20 Hz peak %.2f dB under a 24 dB cap: accepted, above the 18 dB warning\n", mx[0]);
+    l.cap_db[0] = 18.0; /* default record cap still rejects it */
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT);
+    l.cap_db[0] = 24.5;
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT);
+    l.cap_db[0] = 24.0;
+    l.limit_given = true;
+    l.limit_db = 24.5;
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT);
+    l.limit_db = 20.0;
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT);
+    /* Two +12 dB boosts at one frequency plus +3 dB gain (27 dB) fail even a 24 dB cap. */
+    const dspchain_filter_t b2[2] = { peq(1000.0, 12.0), peq(1000.0, 12.0) };
+    CHECK(run_vec(b2, 2U, 3.0, 24.0, 24.0, DSPPROT_STATIC_E_PROTECT, 26.9996, 1) == 0);
+    /* A lower cap on one slot no longer needs a config limit: slot 0 cap 6, others 24. */
+    make_cfg(&c, NULL, 0U, 0.0);
+    l.limit_given = false;
+    l.cap_db[0] = 6.0;
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_OK);
+    c.out[0].gain_db = 7.0;
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT);
     return 0;
 }
 
 int main(void)
 {
     if (test_vectors() != 0 || test_grid() != 0 || test_examples() != 0 || test_limits() != 0 ||
-        test_group_delay() != 0 || test_chunks() != 0 || test_lt_cap() != 0) {
+        test_group_delay() != 0 || test_chunks() != 0 || test_lt_cap() != 0 ||
+        test_cap24() != 0) {
         return 1;
     }
     puts("PASS: test_dspprot_static");

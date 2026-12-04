@@ -32,7 +32,9 @@ GAIN_TYPES = ("peq", "lshelf", "hshelf")
 FILTER_TYPES = ("lp1", "hp1", "lp2", "hp2", "peq", "lshelf", "hshelf",
                 "ap1", "ap2", "notch", "lt")
 LT_KEYS = ("fp_hz", "qp")  # ADR 0036: lt only, required there
-PEAK_GAIN_CAP_DB = 18.0
+PEAK_GAIN_CAP_DB = 18.0   # default record cap when peak_gain_cap_db is omitted (ADR 0017)
+PEAK_GAIN_MAX_DB = 24.0   # largest allowed cap or limit (ADR 0017, amended 2026-12-04)
+PEAK_GAIN_WARN_DB = 18.0  # accepted above this, reported as W_PEAK_GAIN_HIGH
 GD_MAX_MS = 10.0  # (576 - 96) / 48 kHz, ADR 0014 section 3
 PEAK_GAIN_STEPS = math.floor(96.0 * math.log2((FS_HZ / 2.0) / F_MIN_HZ))
 PEAK_GAIN_GRID = np.append(
@@ -300,8 +302,9 @@ def check_peak_gain(config, frequencies_hz):
     if protection is None:
         return None
     records = {record["id"]: record for record in protection.get("outputs", [])}
-    limit = config.get("peak_gain_limit_db", PEAK_GAIN_CAP_DB)
-    if not math.isfinite(float(limit)) or float(limit) > PEAK_GAIN_CAP_DB:
+    limit_given = "peak_gain_limit_db" in config
+    limit = float(config.get("peak_gain_limit_db", PEAK_GAIN_MAX_DB))
+    if limit_given and (not math.isfinite(limit) or limit > PEAK_GAIN_MAX_DB):
         return "E_PROTECT"
     report = evaluate_config(config, frequencies_hz)
     for output in config["outputs"]:
@@ -309,10 +312,21 @@ def check_peak_gain(config, frequencies_hz):
         if record is None:
             return "E_PROTECT"
         record_cap = float(record.get("peak_gain_cap_db", PEAK_GAIN_CAP_DB))
-        if not math.isfinite(record_cap) or record_cap > PEAK_GAIN_CAP_DB or float(limit) > record_cap:
+        if not math.isfinite(record_cap) or record_cap > PEAK_GAIN_MAX_DB:
             return "E_PROTECT"
-        if float(np.max(report[output["id"]]["bound_db"])) > min(record_cap, float(limit)):
+        if limit_given and limit > record_cap:
             return "E_PROTECT"
+        if float(np.max(report[output["id"]]["bound_db"])) > min(record_cap, limit):
+            return "E_PROTECT"
+    return None
+
+
+def peak_gain_warning(config, frequencies_hz):
+    """Return W_PEAK_GAIN_HIGH when any output's static peak exceeds +18 dB (ADR 0017)."""
+    report = evaluate_config(config, frequencies_hz)
+    for output in config["outputs"]:
+        if float(np.max(report[output["id"]]["bound_db"])) > PEAK_GAIN_WARN_DB:
+            return "W_PEAK_GAIN_HIGH"
     return None
 
 

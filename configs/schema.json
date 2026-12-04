@@ -52,7 +52,7 @@
     },
     "peak_gain_limit_db": {
       "type": "number",
-      "maximum": 18,
+      "maximum": 24,
       "description": "Optional lower peak-chain-gain cap; may not exceed the provisioned per-output cap."
     },
     "links": {
@@ -331,9 +331,9 @@
         },
         "peak_gain_cap_db": {
           "type": "number",
-          "maximum": 18,
+          "maximum": 24,
           "default": 18,
-          "description": "Provisioned maximum static chain gain in dB; omitted means +18 dB."
+          "description": "Provisioned maximum static chain gain in dB; omitted means +18 dB, at most +24 dB. Above +18 dB is accepted with warning W_PEAK_GAIN_HIGH."
         },
         "hold_ms": {
           "type": "number",

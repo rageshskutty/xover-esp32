@@ -490,7 +490,9 @@ $("apply").onclick = async () => {
   if (!body) { say("Pick or paste a configuration first."); return; }
   if (body.length > MAX_BODY) { say(explain("E_TOO_LARGE")); return; }
   try { const r = await fetch("/api/config", { method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, auth()), body });
-    if (r.ok) { say("Applied. Save to device to keep it after a restart.", true); poll(); } else { say(explain(await errCode(r))); } }
+    if (r.ok) { const j = await r.json().catch(() => ({}));
+      const hi = Array.isArray(j.warnings) && j.warnings.includes("W_PEAK_GAIN_HIGH");
+      say("Applied." + (hi ? " Warning: an output boosts more than 18 dB somewhere; check the design." : "") + " Save to device to keep it after a restart.", true); poll(); } else { say(explain(await errCode(r))); } }
   catch (e) { say("Device not reachable."); }
 };
 $("commit").onclick = async () => {

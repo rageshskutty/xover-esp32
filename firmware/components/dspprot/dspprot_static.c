@@ -122,7 +122,7 @@ dspprot_static_err_t dspprot_static_check(const dspchain_cfg_t *cfg,
             max_db[i] = DB_FLOOR;
         }
     }
-    if (!isfinite(lim->limit_db) || lim->limit_db > DSPPROT_STATIC_CAP_MAX_DB) {
+    if (lim->limit_given && (!isfinite(lim->limit_db) || lim->limit_db > DSPPROT_STATIC_CAP_MAX_DB)) {
         return DSPPROT_STATIC_E_PROTECT;
     }
     /* The grid is walked in chunks so the check fits a small core-0 stack (V2-08d); every point
@@ -136,7 +136,7 @@ dspprot_static_err_t dspprot_static_check(const dspchain_cfg_t *cfg,
             return DSPPROT_STATIC_E_PARAM;
         }
         const double cap = lim->cap_db[slot];
-        if (!isfinite(cap) || cap > DSPPROT_STATIC_CAP_MAX_DB || lim->limit_db > cap) {
+        if (!isfinite(cap) || cap > DSPPROT_STATIC_CAP_MAX_DB || (lim->limit_given && lim->limit_db > cap)) {
             violated = 1;
             continue;
         }
@@ -160,7 +160,7 @@ dspprot_static_err_t dspprot_static_check(const dspchain_cfg_t *cfg,
         if (max_db != NULL) {
             max_db[i] = mx;
         }
-        const double allowed = (cap < lim->limit_db) ? cap : lim->limit_db;
+        const double allowed = (lim->limit_given && lim->limit_db < cap) ? lim->limit_db : cap;
         if (mx > allowed) {
             violated = 1;
         }

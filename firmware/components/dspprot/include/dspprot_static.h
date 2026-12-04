@@ -6,12 +6,14 @@
 #ifndef DSPPROT_STATIC_H
 #define DSPPROT_STATIC_H
 
+#include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
 #include "dspchain.h"
 #include "dspprot.h"
 
-#define DSPPROT_STATIC_CAP_MAX_DB     18.0   /* ADR 0017, schema maximum */
+#define DSPPROT_STATIC_CAP_MAX_DB     24.0   /* ADR 0017 (amended 2026-12-04), schema maximum */
+#define DSPPROT_STATIC_WARN_DB        18.0   /* ADR 0017: accepted above this, with W_PEAK_GAIN_HIGH */
 #define DSPPROT_STATIC_GRID_STEPS     981U   /* floor(96 * log2(24000 / 20)) */
 #define DSPPROT_STATIC_GRID_POINTS    983U   /* 20 * 2^(k/96), k = 0..981, then 24000 */
 
@@ -24,7 +26,8 @@ typedef enum {
 
 typedef struct {
     double cap_db[DSPCHAIN_NUM_SLOTS]; /* per slot: record peak_gain_cap_db (default 18) */
-    double limit_db;                   /* config peak_gain_limit_db, or 18 when absent */
+    double limit_db;                   /* config peak_gain_limit_db; ignored unless limit_given */
+    bool limit_given;                  /* the config carries peak_gain_limit_db */
 } dspprot_static_limits_t;
 
 /* Fills f_hz[0..DSPPROT_STATIC_GRID_POINTS-1]: f[k] = 20 * 2^(k/96) for k = 0..981, f[982] = 24000. */
@@ -45,9 +48,10 @@ dspprot_static_err_t dspprot_static_bound_db(const dspchain_cfg_t *cfg, size_t o
                                              const double *f_hz, size_t n_points,
                                              double *bound_db);
 
-/* ADR 0017. E_PROTECT if: limit_db not finite or > 18; for any configured output,
- * its slot's cap_db not finite or > 18, or limit_db > cap_db, or
- * max over the grid of bound_db > min(cap_db, limit_db). max_db (optional, may be NULL)
+/* ADR 0017. E_PROTECT if: limit_given and limit_db not finite or > CAP_MAX (24); for any
+ * configured output, its slot's cap_db not finite or > CAP_MAX, or limit_given and
+ * limit_db > cap_db, or max over the grid of bound_db > cap_db (or min(cap_db, limit_db)
+ * when limit_given). Without a limit each output is held to its own cap. max_db (optional, may be NULL)
  * receives the per-output maxima, index = out_index, unused entries -400.0. */
 dspprot_static_err_t dspprot_static_check(const dspchain_cfg_t *cfg,
                                           const dspprot_static_limits_t *lim,
