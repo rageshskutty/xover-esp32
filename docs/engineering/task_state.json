@@ -791,8 +791,24 @@
       "model": "opus"
     },
     {
+      "id": "V2-18",
+      "title": "LOUDNESS volume-tracking loudness compensation (Q31, after V2-07)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-19",
+      "title": "NIGHT-TIMER Night style on a schedule (Q30, waits for a time source, Q38)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
+    },
+    {
       "id": "V2-07",
-      "title": "USER-EQ user volume and seven-band EQ (waits for the listener EQ requirements, docs/requirements.md)",
+      "title": "USER-EQ listener EQ (Q26, Q28-Q31 answered; waits for Q27)",
       "state": "blocked",
       "inferred": false,
       "tests": [],
