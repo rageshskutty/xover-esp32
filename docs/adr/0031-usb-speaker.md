@@ -27,7 +27,8 @@ drive", after asking whether "my laptop of iphone or android phone shall detect 
 3. **Data path.** `audiosrc_set_pull(fn)` (new, atomic pointer, R2) lets the audiosrc producer replace
    each block of PCM1808 frames with frames from `fn` before they enter the ring. The I2S RX keeps
    running and keeps pacing. `xousb_pull` reads the FIFO, unpacks 24-bit little-endian samples to
-   the ring's left-justified 32-bit format, applies the host volume and mute with a 1000-frame
+   the ring's format (signed 24-bit, sign-extended in 32 bits, as the PCM1808 producer writes it;
+   corrected in V2-10c, the code always did this), applies the host volume and mute with a 1000-frame
    (20.8 ms) ramp (S7) and fills any shortfall with silence. A gate waits for the FIFO to reach the
    half level before playing, and drops the excess at that point, so start-up latency is bounded.
    Everything runs on core 0; the DSP task on core 1 is unchanged (R1, R4).
