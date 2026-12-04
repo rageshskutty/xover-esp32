@@ -8,6 +8,7 @@
 
 #define DAC_COUNT 3U
 #define TDM_DAC_COUNT 2U
+#define DAC2_INDEX 2U  /* lane 1, plain I2S (ADR 0018 L1-B) */
 #define I2C_XFER_TIMEOUT_MS 50
 #define I2C_GLITCH_IGNORE_CNT 7U
 #define I2C_WRITE_LEN 2U
@@ -104,10 +105,14 @@ esp_err_t pcm5122_boot_init(const pcm5122_boot_cfg_t *cfg)
         ESP_LOGI(TAG, "DAC%u init done", (unsigned)i);
     }
     if (cfg->init_dac2) {
-        ESP_LOGE(TAG, "DAC2 init requested but no I2S init path exists (docs/questions.md Q14)");
-        return ESP_ERR_NOT_SUPPORTED;
+        if (pcm5122_ctl_init_i2s(&s_boot.ctl_bus, cfg->addr[DAC2_INDEX]) != 0) {
+            ESP_LOGE(TAG, "DAC2 init failed");
+            return ESP_FAIL;
+        }
+        ESP_LOGI(TAG, "DAC2 init done (I2S, 32 bit)");
+    } else {
+        ESP_LOGW(TAG, "DAC2 init skipped");
     }
-    ESP_LOGW(TAG, "DAC2 init skipped (docs/questions.md Q14)");
 
     s_boot.ready = true;
     return ESP_OK;

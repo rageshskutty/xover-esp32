@@ -19,7 +19,7 @@ input L on slots 0, 2, 4 and input R on slots 1, 3, 5, at no more than `CONFIG_X
 The DAC mute pin stays low unless `CONFIG_XOVER_BRINGUP_PASSTHRU_UNMUTE=y` (100 ms delay, warning logged). WARNING
 (AGENTS S3): speakers and amps disconnected only; measure on a scope or a line-level input of at least 1 kOhm, and never
 on the Adafruit PCM5122 breakout headphone jack. The log line `PASSTHRU frames=... underruns=... dropped=...
-in_peak_dbfs=... write_err=... muted=...` repeats every 10 s. DAC2 format register stays open (Q14).
+in_peak_dbfs=... write_err=... muted=...` repeats every 10 s. DAC2 is set to plain I2S, 32 bit over I2C (V1-18b).
 
 ## Template
 - Date:

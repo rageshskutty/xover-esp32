@@ -20,6 +20,28 @@ static const uint8_t s_status_regs[PCM5122_STATUS_REG_COUNT] = {
     0x5BU, 0x5CU, 0x5DU, 0x5FU, 0x76U, 0x72U
 };
 
+static int pcm5122_ctl_write_all(const pcm5122_bus_t *bus, uint8_t addr7, const pcm5122_reg_write_t *w,
+                                 size_t n)
+{
+    for (size_t i = 0U; i < n; i++) {
+        if (bus->write(bus->ctx, addr7, w[i].reg, w[i].val) != 0) {
+            return -1;
+        }
+    }
+    return 0;
+}
+
+int pcm5122_ctl_init_i2s(const pcm5122_bus_t *bus, uint8_t addr7)
+{
+    pcm5122_reg_write_t writes[PCM5122_I2S_WRITE_COUNT];
+    if (bus == NULL || bus->write == NULL ||
+        addr7 < PCM5122_I2C_ADDR_MIN || addr7 > PCM5122_I2C_ADDR_MAX ||
+        pcm5122_i2s_writes(writes) != 0) {
+        return -1;
+    }
+    return pcm5122_ctl_write_all(bus, addr7, writes, PCM5122_I2S_WRITE_COUNT);
+}
+
 int pcm5122_ctl_init_tdm(const pcm5122_bus_t *bus, uint8_t addr7, uint32_t offset_bck)
 {
     pcm5122_reg_write_t writes[PCM5122_TDM_WRITE_COUNT];
@@ -28,12 +50,7 @@ int pcm5122_ctl_init_tdm(const pcm5122_bus_t *bus, uint8_t addr7, uint32_t offse
         pcm5122_tdm_writes(offset_bck, writes) != 0) {
         return -1;
     }
-    for (size_t i = 0U; i < PCM5122_TDM_WRITE_COUNT; i++) {
-        if (bus->write(bus->ctx, addr7, writes[i].reg, writes[i].val) != 0) {
-            return -1;
-        }
-    }
-    return 0;
+    return pcm5122_ctl_write_all(bus, addr7, writes, PCM5122_TDM_WRITE_COUNT);
 }
 
 int pcm5122_ctl_read_status(const pcm5122_bus_t *bus, uint8_t addr7, pcm5122_status_t *out)

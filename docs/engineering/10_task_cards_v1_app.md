@@ -509,7 +509,7 @@ No allocation, no logging, no double.
 | Id | Action | Where the result goes | Unblocks |
 |---|---|---|---|
 | H-ADR | Accept or veto ADRs 0015, 0016, 0017, 0019, 0021, 0023 | ADR status line | formal status |
-| H-Q14 | Cite SLAS763C Table 83 AFMT code for I2S; Reg 0x29 for DAC2 | `docs/hw-verification-notes.md`, answer in `docs/questions.md` Q14 | V1-18 `init_dac2 = true` (follow-up micro-card V1-18b: add `pcm5122_ctl_init_i2s`, test-first) |
+| H-Q14 | Cite SLAS763C Table 83 AFMT code for I2S; Reg 0x29 for DAC2 | `docs/hw-verification-notes.md`, answer in `docs/questions.md` Q14 | Done 2026-12-04 from the cited datasheet (V1-18b below) |
 | H-Q19 | Button pressed level, LED on level | `board_config.h` + Q19 | adminwin hardware |
 | H-Q20 | Confirm connect timeout 120 s, channel 1 | Kconfig defaults + Q20 | - |
 | H-Q15 | Module pin numbers, lane 1 TRM signals | `docs/hw-pinmap.md` + Q15 | docs |
@@ -518,3 +518,13 @@ No allocation, no logging, no double.
 | H-BENCH | Run V1-28 binary | `docs/bench/chain-timing.md`, design.md section 8 | R5 budgets |
 | H-PROT-DATA | Designer protection block for the real drivers | admin-window upload; never committed to the repo unless synthetic | real speakers |
 | H-LISTEN | V1-27 tone (S3, speakers off), then product mode with real protection | `docs/bringup-log.md` | v1 release |
+
+## V1-18b DAC2 I2S init (answers Q14)
+- **Maintainer, 2026-12-04:** "DAC2 is skipped ... this needs attention now".
+- **Source (S1):** TI SLAS763C (rev. Oct 2018) Table 83 p. 82: Reg 0x28 AFMT 00 = I2S, ALEN 11 = 32
+  bits (reset 0x02); Table 84 p. 83: Reg 0x29 AOFS reset 0. Recorded in `docs/hw-verification-notes.md`.
+- **Change:** `pcm5122_i2s_writes` (page 0, 0x28 = 0x03, 0x29 = 0) and `pcm5122_ctl_init_i2s`;
+  `pcm5122_boot_init` runs it on DAC2 when `init_dac2`; `init_dac2 = true` in xoapp, PASSTHRU and
+  TONE2. A DAC2 that does not answer now fails the boot init (app FAULT, outputs muted, S2).
+- **Tests:** `test_pcm5122_regs`, `test_pcm5122_ctl` (write values and order, stop on the first failed
+  write, bad arguments touch no bus). Target build with `-Werror`. DAC2 analog output UNVERIFIED.

@@ -217,9 +217,9 @@ input of at least 1 kOhm (for example a PC sound-card line-in) or measure on a s
 headphones into the Adafruit PCM5122 breakout jack: it cannot drive them
 (`docs/hardware/adafruit-pcm5122-breakout.md`).
 
-**Known limit (Q14).** Both paths below initialise DAC0 and DAC1 only. DAC2 (slots 4 and 5) gets
-no register setup until the I2S format code in `docs/questions.md` Q14 is recorded, so it may stay
-silent or play wrongly. Record what you see.
+**DAC setup.** Both paths below set up all three DACs over I2C at boot: DAC0 and DAC1 for TDM,
+DAC2 (slots 4 and 5) for plain I2S, 32 bit (V1-18b). If a DAC does not answer on I2C, the product
+firmware stays in FAULT and keeps the outputs muted. Record what you see.
 
 Both paths use the ESP-IDF 5.5.6 PowerShell. Flash through the board's UART connector ("COM"). Use
 the COM port that connector creates; it was COM4 on the bench laptop.
@@ -361,7 +361,7 @@ Do not treat any of these as verified. The maintainer records each result in
 
 - Protection limits for each real driver, amplifier and supply (H-PROT-DATA).
 - Analog output on all six channels, the PCM5122 straps, and the DAC2 I2S
-  setup (H-STRAPS, H-Q14).
+  setup on the board (H-STRAPS; the register value itself is cited, V1-18b).
 - The admin button and LED behaviour on hardware, including the button and
   LED polarity (H-Q19), and the connect timeout and AP channel (H-Q20).
 - Speaker safety and listening (H-LISTEN, with the -30 dBFS cap in section 2).

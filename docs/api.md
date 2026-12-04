@@ -262,6 +262,12 @@ The existing component boundaries are retained. Pin assignments, I2S API,
 DAC register values, I2C addresses, straps, and slot offsets remain
 human/datasheet verified inputs. Do not guess hardware values.
 
+`pcm5122_boot_init(cfg)` (V1-18, V1-18b) creates the I2C bus and writes, on page 0, Reg 0x28 = 0x13
+(TDM/DSP, 32 bit) and Reg 0x29 = the slot offset to DAC0 and DAC1, and, when `cfg->init_dac2` is true
+(it is in the product, PASSTHRU and TONE2 builds), Reg 0x28 = 0x03 (I2S, 32 bit) and Reg 0x29 = 0 to
+DAC2 (TI SLAS763C Tables 83 and 84). Any failed write returns `ESP_FAIL`; the app then stays in
+FAULT with the outputs muted (S2).
+
 `tdmout` drives two I2S master TX lanes (ADR 0018 authorises the `lane`
 argument): lane 0 = I2S0, 4-slot TDM, 4 x 32 bit = 128 BCK per frame, MCLK
 18.432 MHz (384 x fS, UNVERIFIED), BCLK 6.144 MHz (UNVERIFIED), carrying DAC0

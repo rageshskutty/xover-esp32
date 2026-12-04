@@ -126,7 +126,7 @@ I2S one board needs only 64 BCK, which is inside the PCM5122 BCK range of
 |---|---|---:|---|---:|---|
 | DAC 0 | 0x4C | 0 | 0, 1 | 0 (`XOVER_DAC0_TDM_OFFSET_BCK`) | left low / left high |
 | DAC 1 | 0x4D | 0 | 2, 3 | 64 (`XOVER_DAC1_TDM_OFFSET_BCK`) | right low / right high |
-| DAC 2 | 0x4E | 1 | I2S left, right | not set (plain I2S; `docs/questions.md` Q14) | sub channels |
+| DAC 2 | 0x4E | 1 | I2S left, right | 0 (plain I2S, Reg 0x28 = 0x03; V1-18b) | sub channels |
 
 All four lane 0 slots carry audio (`XOVER_TDM_SLOT_MASK` 0x0F).
 
@@ -134,8 +134,8 @@ PCM5122 registers, Page 0 (datasheet tables 83 and 84):
 - DAC0 and DAC1: Reg 0x28 AFMT = 01 (TDM/DSP) and ALEN = 11 (32 bit), which is
   0x13 if the reserved bits are written as 0; Reg 0x29 AOFS = offset in BCK from
   the frame start.
-- DAC2: Reg 0x28 needs AFMT = I2S and ALEN = 32 bit. The Table 83 code for I2S is
-  not recorded in this repo yet (`docs/questions.md` Q14), so no value is given here.
+- DAC2: Reg 0x28 AFMT = 00 (I2S) and ALEN = 11 (32 bit), so 0x03; Reg 0x29 AOFS = 0
+  (SLAS763C Table 83 p. 82 and Table 84 p. 83; V1-18b, `docs/questions.md` Q14).
 
 ESP32 side (T29b `tdmout`, ADR 0018 decision 4): lane 0 is an I2S0 TDM master,
 PCM short frame sync (the datasheet needs the sync to be at least 1 BCK wide,

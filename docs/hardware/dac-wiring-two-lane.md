@@ -92,7 +92,7 @@ jumper is open on the three boards actually bought.
 |---|---|---|---|---:|---|
 | 0 | GPIO7 | DAC0 | 0, 1 | 0 | AFMT 01 (TDM), ALEN 11 (32 bit) |
 | 0 | GPIO7 | DAC1 | 2, 3 | 64 | same |
-| 1 | GPIO15 | DAC2 | I2S left, right | not used | AFMT I2S, ALEN 32 bit; code not recorded (`docs/questions.md` Q14) |
+| 1 | GPIO15 | DAC2 | I2S left, right | not used | AFMT 00 (I2S), ALEN 11 (32 bit): Reg 0x28 = 0x03, Reg 0x29 = 0 (SLAS763C Table 83/84, V1-18b) |
 
 Output assignment (low/high/sub) is still the earlier placeholder and is not
 decided here.
@@ -113,5 +113,5 @@ decided here.
 
 ## 5. Not decided here
 
-The Reg 0x28 code for DAC2 (`docs/questions.md` Q14), the lane offset with
+The lane offset with
 Wi-Fi active (T40) and the output assignment per channel.
