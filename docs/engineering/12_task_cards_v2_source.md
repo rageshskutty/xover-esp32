@@ -53,6 +53,15 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
   still refused, S6); `test_xouser` (`vol_db` range, type, duplicate, whole dB, GET body).
 - **Rules:** S5, S6, S7, R1, R2, R4, C5.
 
+## V2-08e mDNS name xover.local
+- **Maintainer, 2026-12-04:** "i recommend a easy name like xover.local for the web page".
+- **Create / change:** the mDNS responder (`espressif/mdns` 1.15.1, ADR 0030) starts after the main
+  web server: host `xover`, service `_http._tcp` port 80; task and buffers in PSRAM, core 0.
+- **Tests:** none on the host (IDF glue only, no logic). Target build with `-Werror`; boot log shows
+  `mdns: http://xover.local/` and the internal heap after start; name lookup from a client is
+  UNVERIFIED until a phone or laptop on the same network opens the page.
+- **Rules:** X4 (licence, pin, ADR), X5 (UDP 5353 multicast, local link), R1-R4 untouched.
+
 ## V2-07 USER-EQ: user volume and seven-band EQ
 - **Deferred (maintainer, 2026-12-03):** not started. It waits until the listener EQ draft in docs/requirements.md is agreed (EQ button opening its own page, bands named in words, small range). The card is revised to match before it opens.
 - **Sonnet, depends on V2-06. Branch `task/V2-07-user-eq`. Est. 250 LOC.**

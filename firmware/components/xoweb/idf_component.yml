@@ -1,0 +1,3 @@
+# V2-08e (ADR 0030): mDNS name xover.local. Apache-2.0, pinned (X4, docs/licenses.md).
+dependencies:
+  espressif/mdns: "==1.15.1"

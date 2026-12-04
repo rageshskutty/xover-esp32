@@ -13,3 +13,11 @@
 - License: Apache-2.0 (ESP-IDF components; NimBLE is Apache-2.0).
 - Purpose: BLE Wi-Fi provisioning boot mode.
 - Notes: the licence of the vendored NimBLE copy inside ESP-IDF 5.5.6 was not checked in this session.
+
+## espressif/mdns (V2-08e)
+- URL: https://components.espressif.com/components/espressif/mdns
+- Version: 1.15.1 (pinned `==1.15.1` in firmware/components/xoweb/idf_component.yml)
+- License: Apache-2.0 (LICENSE file of the 1.15.1 package; upstream commit 587888b46aa6a6fd31d69144a6d36079b7adcbb0)
+- Purpose: mDNS responder so the user page opens at http://xover.local/ (ADR 0030).
+- Notes: fetched by the ESP-IDF component manager at build time; no source is vendored into this
+  repository. Runs on core 0 only.
