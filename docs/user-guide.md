@@ -170,9 +170,12 @@ network: on iPhone, Safari > Share > **Add to Home Screen**; on Android, Chrome 
 menu > **Add to Home screen** (or **Install app**). The xover icon then opens the
 page full screen, without the address bar. The theme and accent colour are kept
 in that browser (settings button at the top right), not on the device. The volume
-knob and the Sound page are shown but stay disabled until the device supports them
-(V2-07); **Preview the controls** in the settings lets you try them without
-changing anything. The page needs no token for these
+knob sets the listening level: drag around it or up and down, use the arrow keys or
+the wheel, or tap **-** / **+**. Its 60 steps go from -60 dB (**Min**) up to 0 dB,
+the level the admin configured; it can only turn down, never above that. Each change
+fades smoothly (about 20 ms) and is kept across a power cycle. The Sound page is
+shown but stays disabled until the device supports the EQ (V2-07); **Preview the
+controls** in the settings lets you try it without changing anything. The page needs no token for these
 controls; configuration upload still needs the token. While an admin window is
 open the user network is switched off, and it comes back when the window closes.
 

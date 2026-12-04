@@ -84,6 +84,15 @@ Facts this depends on:
      runs after it (S5).
    - Volume: -60 to 0 dB in 1 dB steps. 0 dB is the admin's configured level; the user can only
      turn down from there.
+   - Amendment 2026-12-04 (V2-07v, maintainer: "proceed, keep the EQ questions"): volume ships
+     on its own ahead of the EQ, which stays deferred. Public header changes: `dspchain.h` gains
+     `dspengine_set_volume` and `DSPENGINE_VOL_RAMP_FRAMES` (1000 frames, both directions, S7);
+     `xouser.h` gains `vol_db` in the request, `XOUSER_VOL_MIN_DB`/`MAX_DB`/`DEFAULT_DB` (-60, 0,
+     -20) and a `vol_db` argument to `xouser_get_json`. The gain is applied in the engine right
+     after the chain instead of in `pre`: for a linear chain this is the same signal, it costs no
+     filter redesign, and the protection hook and ceiling still run after it (S5). Attenuation
+     only: the engine refuses a gain above 1. Stored in NVS `xover_app`/`vol_db`, first-boot
+     default -20 dB.
    - Seven named bands (amendment 2026-12-03, from the maintainer's band chart). Each band is
      -12 to +6 dB in 1 dB steps, default 0. Centre frequencies are the geometric centre of the
      band; peak Q is centre / bandwidth:

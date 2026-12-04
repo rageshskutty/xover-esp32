@@ -119,7 +119,7 @@ textarea{width:100%;height:200px;border:1px solid var(--line);border-radius:12px
       <h2>Volume</h2>
       <div class="knobwrap" id="volwrap">
         <button class="round" id="voldn" aria-label="Volume down">&minus;</button>
-        <div class="knob" id="knob" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0">
+        <div class="knob" id="knob" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="60" aria-valuenow="0">
           <svg viewBox="0 0 200 200" aria-hidden="true">
             <defs><radialGradient id="kg" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="var(--k1)"/><stop offset="1" stop-color="var(--k2)"/></radialGradient></defs>
             <path d="M43.4 156.6A80 80 0 1 1 156.6 156.6" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/>
@@ -278,21 +278,41 @@ $("sheet").addEventListener("touchstart", e => { sy = $("sheet").scrollTop === 0
 $("sheet").addEventListener("touchend", e => { if (sy !== null && e.changedTouches[0].clientY - sy > 60) { closeSheet(); } sy = null; });
 $("go-demo").onclick = () => { DEMO.on = !DEMO.on; sessionStorage.setItem("xo_demo", DEMO.on ? "1" : "0"); syncDemo(); };
 
-/* ---------- volume knob (enabled when the device reports vol_db, V2-07; preview otherwise) ---------- */
-const VOL = { v: 0, max: 40, live: false };
+/* ---------- volume knob (live when the device reports vol_db, V2-07v; preview otherwise) ----------
+ * Knob steps 0..60 map to vol_db -60..0 dB. At most about 3 PUTs per second (device limit 4); the
+ * last value always goes out. */
+const VOL = { v: 0, max: 60, live: false, sent: null, want: null, busy: false, t: 0, timer: 0, drag: false };
+async function sendVol() {
+  clearTimeout(VOL.timer);
+  if (VOL.want === null || VOL.want === VOL.sent) { return; }
+  const wait = 340 - (Date.now() - VOL.t);
+  if (VOL.busy || wait > 0) { VOL.timer = setTimeout(sendVol, Math.max(wait, 60)); return; }
+  const v = VOL.want;
+  VOL.busy = true; VOL.t = Date.now();
+  try {
+    const r = await fetch("/api/user", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vol_db: v - VOL.max }) });
+    if (r.ok) { VOL.sent = v; } else if ((await errCode(r)) !== "E_BUSY") { VOL.want = VOL.sent; }
+  } catch (e) { VOL.want = VOL.sent; }
+  VOL.busy = false;
+  if (VOL.want !== VOL.sent) { VOL.timer = setTimeout(sendVol, 60); }
+}
 function drawVol() {
   const f = VOL.v / VOL.max;
   $("arc").setAttribute("stroke-dasharray", (f * 100).toFixed(2) + " 100");
   $("ind").style.transform = "rotate(" + (-135 + f * 270).toFixed(1) + "deg)";
   $("knob").setAttribute("aria-valuenow", String(VOL.v));
-  $("volval").textContent = (VOL.live || DEMO.on) ? (VOL.v === 0 ? "Off" : String(VOL.v)) : "–";
+  $("volval").textContent = (VOL.live || DEMO.on) ? (VOL.v === 0 ? "Min" : String(VOL.v)) : "–";
 }
-function setVol(v) { VOL.v = Math.max(0, Math.min(VOL.max, Math.round(v))); drawVol(); }
+function setVol(v) {
+  VOL.v = Math.max(0, Math.min(VOL.max, Math.round(v)));
+  drawVol();
+  if (VOL.live) { VOL.want = VOL.v; sendVol(); }
+}
 (function knobInput() {
   const k = $("knob");
   let last = null;
   const ang = e => { const r = k.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; };
-  k.addEventListener("pointerdown", e => { k.setPointerCapture(e.pointerId); last = { a: ang(e), y: e.clientY, acc: VOL.v }; e.preventDefault(); });
+  k.addEventListener("pointerdown", e => { k.setPointerCapture(e.pointerId); last = { a: ang(e), y: e.clientY, acc: VOL.v }; VOL.drag = true; e.preventDefault(); });
   k.addEventListener("pointermove", e => {
     if (!last) { return; }
     let d = ang(e) - last.a;
@@ -303,7 +323,7 @@ function setVol(v) { VOL.v = Math.max(0, Math.min(VOL.max, Math.round(v))); draw
     last.acc = Math.max(0, Math.min(VOL.max, last.acc + d / 270 * VOL.max + dy / 6));
     setVol(last.acc);
   });
-  const end = () => { last = null; };
+  const end = () => { last = null; VOL.drag = false; };
   k.addEventListener("pointerup", end);
   k.addEventListener("pointercancel", end);
   k.addEventListener("keydown", e => { const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); setVol(VOL.v + s); } });
@@ -358,6 +378,10 @@ async function loadUser() {
     $("srcnote").textContent = SRC.list.length > 1 ? "Tap an input to switch." : "Today the device has one input: AUX (line in).";
     drawSource();
     VOL.live = typeof u.vol_db === "number";
+    if (VOL.live && !VOL.drag && !VOL.busy && VOL.want === VOL.sent) {
+      VOL.v = VOL.sent = VOL.want = Math.max(0, Math.min(VOL.max, u.vol_db + VOL.max));
+      drawVol();
+    }
     syncDemo();
   } catch (e) { $("srcnote").textContent = "Device not reachable."; }
 }

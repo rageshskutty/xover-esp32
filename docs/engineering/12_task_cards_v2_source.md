@@ -42,6 +42,17 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
 - **Evidence (human, board):** internal heap with AP+STA and a client connected.
 - **Rules:** S4, X2, X3, X5, C5, C7, V1, V2.
 
+## V2-07v USER-VOL: listener volume (split from V2-07)
+- **Maintainer, 2026-12-04:** "proceed with any task, keep the questions (for example EQ)". Volume
+  needs no EQ decision (ADR 0028 decision 5 already fixes -60..0 dB in 1 dB steps), so it ships first.
+- **Create / change:** `dspengine_set_volume` (engine gain after the chain, before protection,
+  ramped `DSPENGINE_VOL_RAMP_FRAMES`); `vol_db` in `PUT`/`GET /api/user`; NVS `xover_app`/`vol_db`
+  with a delayed write; the knob on the user page sends it (at most about 3 per second).
+- **Tests (host):** `test_dspengine_volume` (unity default, ramp >= 5 ms down and >= 20 ms up,
+  monotonic, no jump on a new target mid-ramp, the ceiling still clamps, an unprotected chain is
+  still refused, S6); `test_xouser` (`vol_db` range, type, duplicate, whole dB, GET body).
+- **Rules:** S5, S6, S7, R1, R2, R4, C5.
+
 ## V2-07 USER-EQ: user volume and seven-band EQ
 - **Deferred (maintainer, 2026-12-03):** not started. It waits until the listener EQ draft in docs/requirements.md is agreed (EQ button opening its own page, bands named in words, small range). The card is revised to match before it opens.
 - **Sonnet, depends on V2-06. Branch `task/V2-07-user-eq`. Est. 250 LOC.**

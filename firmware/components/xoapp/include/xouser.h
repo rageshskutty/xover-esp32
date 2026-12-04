@@ -14,25 +14,32 @@
 #define XOUSER_DEPTH_MAX  8U     /* X3 */
 #define XOUSER_NODES_MAX  64U    /* X3 */
 #define XOUSER_RATE_PER_S 4U     /* ADR 0028: at most 4 user changes per second */
+#define XOUSER_VOL_MIN_DB (-60)  /* V2-07v listener volume range, whole dB; never above 0 dB */
+#define XOUSER_VOL_MAX_DB 0
+#define XOUSER_VOL_DEFAULT_DB (-20)  /* first boot, before any stored value */
 
 typedef enum { XOUSER_OK = 0, XOUSER_E_PARAM, XOUSER_E_SCHEMA, XOUSER_E_RANGE } xouser_err_t;
 
 typedef struct {
     bool has_src;
     char src[XOSRC_NAME_MAX + 1U];
+    bool has_vol;
+    int8_t vol_db;
 } xouser_req_t;
 
 /* PUT body. Any subset of the known keys, including none. Malformed JSON, a wrong value type, a
  * duplicate key, more than XOUSER_DEPTH_MAX levels or XOUSER_NODES_MAX members, or a length outside
- * 1..XOUSER_BODY_MAX: XOUSER_E_SCHEMA. An unknown key (this version knows only `src`; `vol_db` and
- * `eq` arrive with V2-07) or a `src` longer than XOSRC_NAME_MAX: XOUSER_E_RANGE. *out is written
+ * 1..XOUSER_BODY_MAX: XOUSER_E_SCHEMA. An unknown key (this version knows `src` and `vol_db`; `eq`
+ * arrives with V2-07), a `src` longer than XOSRC_NAME_MAX, or a `vol_db` that is not a whole number
+ * in [XOUSER_VOL_MIN_DB, XOUSER_VOL_MAX_DB]: XOUSER_E_RANGE. A `vol_db` that is not a number:
+ * XOUSER_E_SCHEMA. *out is written
  * only on XOUSER_OK. body need not be NUL terminated. */
 xouser_err_t xouser_parse(const char *body, size_t len, xouser_req_t *out);
 const char *xouser_err_name(xouser_err_t e);   /* "E_SCHEMA", "E_RANGE", "E_PARAM"; "" for OK */
 
-/* GET body {"src":"aux","list":["aux"]}. Returns the length, or 0 if the buffer is too small, no
- * source is current or a name has a character outside [a-z0-9_-]. */
-size_t xouser_get_json(const xosrc_t *s, char *out, size_t cap);
+/* GET body {"src":"aux","list":["aux"],"vol_db":-20}. Returns the length, or 0 if the buffer is too
+ * small, no source is current, a name has a character outside [a-z0-9_-] or vol_db is out of range. */
+size_t xouser_get_json(const xosrc_t *s, int32_t vol_db, char *out, size_t cap);
 
 /* Sliding window: at most XOUSER_RATE_PER_S allowed calls in any 1000 ms. Denied calls use no slot.
  * The caller serialises access. now_ms wraps at 2^32. */

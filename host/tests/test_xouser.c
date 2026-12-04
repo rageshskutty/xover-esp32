@@ -20,6 +20,12 @@ static int test_parse_ok(void)
     CHECK(parse("{\"src\":\"aux\"}", &r) == XOUSER_OK && r.has_src && strcmp(r.src, "aux") == 0);
     CHECK(parse("{}", &r) == XOUSER_OK && !r.has_src);   /* partial update: any subset, including none */
     CHECK(parse(" { \"src\" : \"wifi\" } ", &r) == XOUSER_OK && r.has_src && strcmp(r.src, "wifi") == 0);
+    CHECK(parse("{\"vol_db\":-20}", &r) == XOUSER_OK && r.has_vol && !r.has_src && r.vol_db == -20);
+    CHECK(parse("{\"vol_db\":0}", &r) == XOUSER_OK && r.has_vol && r.vol_db == 0);
+    CHECK(parse("{\"vol_db\":-60}", &r) == XOUSER_OK && r.has_vol && r.vol_db == XOUSER_VOL_MIN_DB);
+    CHECK(parse("{\"vol_db\":-3.0}", &r) == XOUSER_OK && r.vol_db == -3);
+    CHECK(parse("{\"src\":\"aux\",\"vol_db\":-7}", &r) == XOUSER_OK && r.has_src && r.has_vol && r.vol_db == -7);
+    CHECK(parse("{}", &r) == XOUSER_OK && !r.has_vol);
     return 0;
 }
 
@@ -29,10 +35,16 @@ static int test_parse_unknown_and_range(void)
     char text[80];
     CHECK(parse("{\"foo\":1}", &r) == XOUSER_E_RANGE);
     CHECK(parse("{\"src\":\"aux\",\"foo\":1}", &r) == XOUSER_E_RANGE);
-    /* vol_db and eq arrive with V2-07; until then they are unknown keys (nothing changes). */
-    CHECK(parse("{\"vol_db\":-20}", &r) == XOUSER_E_RANGE);
+    /* eq arrives with V2-07; until then it is an unknown key (nothing changes). */
     CHECK(parse("{\"eq\":{\"rumble\":0}}", &r) == XOUSER_E_RANGE);
-    CHECK(parse("{\"src\":\"aux\",\"vol_db\":-20}", &r) == XOUSER_E_RANGE);
+    CHECK(parse("{\"vol_db\":-20,\"eq\":{}}", &r) == XOUSER_E_RANGE);
+    /* vol_db (V2-07v): an integer in [XOUSER_VOL_MIN_DB, XOUSER_VOL_MAX_DB]; never above 0 dB */
+    CHECK(parse("{\"vol_db\":1}", &r) == XOUSER_E_RANGE);
+    CHECK(parse("{\"vol_db\":0.5}", &r) == XOUSER_E_RANGE);
+    CHECK(parse("{\"vol_db\":-61}", &r) == XOUSER_E_RANGE);
+    CHECK(parse("{\"vol_db\":-20.5}", &r) == XOUSER_E_RANGE);
+    CHECK(parse("{\"vol_db\":1e9}", &r) == XOUSER_E_RANGE);
+    CHECK(parse("{\"vol_db\":-1e400}", &r) == XOUSER_E_RANGE);
     CHECK(parse("{\"SRC\":\"aux\"}", &r) == XOUSER_E_RANGE);
     (void)snprintf(text, sizeof text, "{\"src\":\"%.32s\"}", "abcdefghijklmnopqrstuvwxyzabcdefgh");
     CHECK(parse(text, &r) == XOUSER_OK && strlen(r.src) == 32U);   /* 32 chars is allowed */
@@ -51,6 +63,10 @@ static int test_parse_schema(void)
     CHECK(parse("{\"src\":5}", &r) == XOUSER_E_SCHEMA);
     CHECK(parse("{\"src\":null}", &r) == XOUSER_E_SCHEMA);
     CHECK(parse("{\"src\":\"aux\",\"src\":\"aux\"}", &r) == XOUSER_E_SCHEMA);
+    CHECK(parse("{\"vol_db\":\"-20\"}", &r) == XOUSER_E_SCHEMA);
+    CHECK(parse("{\"vol_db\":null}", &r) == XOUSER_E_SCHEMA);
+    CHECK(parse("{\"vol_db\":true}", &r) == XOUSER_E_SCHEMA);
+    CHECK(parse("{\"vol_db\":-1,\"vol_db\":-2}", &r) == XOUSER_E_SCHEMA);
     CHECK(xouser_parse(NULL, 2U, &r) == XOUSER_E_PARAM);
     CHECK(xouser_parse("{}", 2U, NULL) == XOUSER_E_PARAM);
     return 0;
@@ -99,14 +115,16 @@ static int test_get_json(void)
     size_t n = 0U;
     const xosrc_entry_t *d = xosrc_default_table(&n);
     CHECK(xosrc_init(&s, d, n, &h) == XOSRC_OK && xosrc_restore(&s) == XOSRC_OK);
-    CHECK(xouser_get_json(&s, out, sizeof out) == strlen("{\"src\":\"aux\",\"list\":[\"aux\"]}"));
-    CHECK(strcmp(out, "{\"src\":\"aux\",\"list\":[\"aux\"]}") == 0);
+    CHECK(xouser_get_json(&s, -20, out, sizeof out) == strlen("{\"src\":\"aux\",\"list\":[\"aux\"],\"vol_db\":-20}"));
+    CHECK(strcmp(out, "{\"src\":\"aux\",\"list\":[\"aux\"],\"vol_db\":-20}") == 0);
     CHECK(xosrc_init(&s, TBL, 3U, &h) == XOSRC_OK && xosrc_restore(&s) == XOSRC_OK);
     CHECK(xosrc_select(&s, 2U) == XOSRC_OK);
-    CHECK(xouser_get_json(&s, out, sizeof out) > 0U);
-    CHECK(strcmp(out, "{\"src\":\"usb\",\"list\":[\"aux\",\"usb\"]}") == 0);   /* unavailable wifi skipped */
-    CHECK(xouser_get_json(&s, out, 10U) == 0U);                                /* too small */
-    CHECK(xouser_get_json(NULL, out, sizeof out) == 0U);
+    CHECK(xouser_get_json(&s, 0, out, sizeof out) > 0U);
+    CHECK(strcmp(out, "{\"src\":\"usb\",\"list\":[\"aux\",\"usb\"],\"vol_db\":0}") == 0);   /* unavailable wifi skipped */
+    CHECK(xouser_get_json(&s, -60, out, 10U) == 0U);
+    CHECK(xouser_get_json(&s, 1, out, sizeof out) == 0U);                     /* above 0 dB */
+    CHECK(xouser_get_json(&s, -61, out, sizeof out) == 0U);                                /* too small */
+    CHECK(xouser_get_json(NULL, -20, out, sizeof out) == 0U);
     return 0;
 }
 

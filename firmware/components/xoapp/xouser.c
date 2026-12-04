@@ -7,7 +7,9 @@
 
 #define RATE_WINDOW_MS 1000U
 #define SRC_KEY        "src"
+#define VOL_KEY        "vol_db"
 #define LIST_MAX_IDS   16U
+#define VOL_TEXT_MAX   24U   /* "],\"vol_db\":-60}" plus NUL */
 
 static size_t max_depth(const char *s, size_t len)
 {
@@ -37,6 +39,25 @@ static size_t max_depth(const char *s, size_t len)
     return deepest;
 }
 
+/* vol_db: a number, a whole dB step inside the range. Range is checked before the cast. */
+static xouser_err_t parse_vol(const cJSON *it, xouser_req_t *req)
+{
+    if (req->has_vol || !cJSON_IsNumber(it)) {
+        return XOUSER_E_SCHEMA;
+    }
+    const double v = it->valuedouble;
+    if (!(v >= (double)XOUSER_VOL_MIN_DB && v <= (double)XOUSER_VOL_MAX_DB)) {
+        return XOUSER_E_RANGE;
+    }
+    const int8_t db = (int8_t)v;
+    if ((double)db != v) {
+        return XOUSER_E_RANGE;               /* whole dB steps only */
+    }
+    req->vol_db = db;
+    req->has_vol = true;
+    return XOUSER_OK;
+}
+
 xouser_err_t xouser_parse(const char *body, size_t len, xouser_req_t *out)
 {
     if (body == NULL || out == NULL) {
@@ -57,8 +78,10 @@ xouser_err_t xouser_parse(const char *body, size_t len, xouser_req_t *out)
         nodes++;
         if (nodes > XOUSER_NODES_MAX) {
             rc = XOUSER_E_SCHEMA;
+        } else if (it->string != NULL && strcmp(it->string, VOL_KEY) == 0) {
+            rc = parse_vol(it, &req);
         } else if (it->string == NULL || strcmp(it->string, SRC_KEY) != 0) {
-            rc = XOUSER_E_RANGE;               /* unknown key: V2-07 adds vol_db and eq */
+            rc = XOUSER_E_RANGE;               /* unknown key: V2-07 adds eq */
         } else if (req.has_src || !cJSON_IsString(it) || it->valuestring == NULL) {
             rc = XOUSER_E_SCHEMA;
         } else if (strlen(it->valuestring) > XOSRC_NAME_MAX) {
@@ -115,11 +138,12 @@ static bool put(char *out, size_t cap, size_t *n, const char *text)
     return true;
 }
 
-size_t xouser_get_json(const xosrc_t *s, char *out, size_t cap)
+size_t xouser_get_json(const xosrc_t *s, int32_t vol_db, char *out, size_t cap)
 {
     uint8_t cur = 0U;
     uint8_t ids[LIST_MAX_IDS];
-    if (s == NULL || out == NULL || cap == 0U || !xosrc_current(s, &cur)) {
+    if (s == NULL || out == NULL || cap == 0U || vol_db < XOUSER_VOL_MIN_DB || vol_db > XOUSER_VOL_MAX_DB ||
+        !xosrc_current(s, &cur)) {
         return 0U;
     }
     const char *cur_name = xosrc_name(s, cur);
@@ -132,7 +156,9 @@ size_t xouser_get_json(const xosrc_t *s, char *out, size_t cap)
         ok = name_safe(nm) && put(out, cap, &n, (i == 0U) ? "\"" : ",\"") && put(out, cap, &n, nm) &&
              put(out, cap, &n, "\"");
     }
-    ok = ok && put(out, cap, &n, "]}");
+    char vol[VOL_TEXT_MAX];
+    (void)snprintf(vol, sizeof vol, "],\"vol_db\":%d}", (int)vol_db);
+    ok = ok && put(out, cap, &n, vol);
     if (!ok) {
         out[0] = '\0';
         return 0U;

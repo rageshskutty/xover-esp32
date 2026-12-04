@@ -231,7 +231,7 @@ amended to this model before V2-07 starts.
 
 Status: implemented in web/index.html (V2-09b, 2026-12-04): knob, source selector, Sound page,
 Device page, settings sheet with themes and accents, home-screen app mode (manifest and icon).
-Volume and the Sound page stay disabled until the device API has them (V2-07); a "Preview the
+The volume knob is live since V2-07v (`vol_db`); the Sound page stays disabled until the device API has the EQ (V2-07); a "Preview the
 controls" switch in the settings sheet lets them be tried without changing the device. Draft
 text below from the maintainer's description, 2026-12-04. The maintainer gave examples ("volume
 knob", "source as an analog switch", "EQ as a tap-to-open page", "slide up and down", "themes") and
