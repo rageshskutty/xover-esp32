@@ -687,7 +687,7 @@
     {
       "id": "V2-07v",
       "title": "USER-VOL listener volume, split from V2-07 (ADR 0028 decision 5 amendment)",
-      "state": "open",
+      "state": "merged",
       "inferred": false,
       "tests": [
         "test_dspengine_volume"
