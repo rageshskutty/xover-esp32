@@ -17,7 +17,9 @@
 
 #include "xosec_nvs.h"
 
-#define RECONNECT_US    5000000LL
+#define RECONNECT_US    5000000LL   /* first retry after a failed join */
+#define RECONNECT_MAX_S 120U        /* retries double up to this; a join or reload resets them */
+#define US_PER_S        1000000LL
 #define SSID_BUF        33U
 #define PASS_BUF        65U
 #define AP_MAX_STATIONS 1U
@@ -34,29 +36,65 @@ static esp_netif_t *s_sta_netif;
 static esp_netif_t *s_ap_netif;
 static esp_timer_handle_t s_reconnect;
 static atomic_bool s_connected = false;
+static atomic_uint s_last_reason;   /* last disconnect reason; 0 = none since the last join or reload */
+static atomic_uint s_ap_clients;    /* stations on the soft-AP: while > 0 the station does not scan */
+static atomic_uint s_retry_s;       /* next retry delay in seconds */
 
+static void retry_reset(void)
+{
+    atomic_store(&s_retry_s, (unsigned)(RECONNECT_US / US_PER_S));
+}
+
+static void retry_arm(int64_t us)
+{
+    (void)esp_timer_stop(s_reconnect); /* ESP_ERR_INVALID_STATE when idle is fine */
+    if (esp_timer_start_once(s_reconnect, (uint64_t)us) != ESP_OK) {
+        ESP_LOGE(TAG, "reconnect timer failed");
+    }
+}
+
+/* A failed join scans every channel and takes the radio off the soft-AP channel for about 2 s, which
+ * breaks the handshake of a phone joining the user AP. So retries back off (5 s doubling to 120 s), and
+ * while a client is on the soft-AP they wait. xonet_sta_reload still joins at once. */
 static void reconnect_cb(void *arg)
 {
     (void)arg;
+    if (atomic_load(&s_ap_clients) > 0U) {
+        retry_arm(RECONNECT_US);
+        return;
+    }
     (void)esp_wifi_connect();
 }
 
 static void net_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
-    (void)data;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
         (void)esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         atomic_store(&s_connected, false);
+        const wifi_event_sta_disconnected_t *ev = (const wifi_event_sta_disconnected_t *)data;
+        /* Log only when the reason changes, so a retry every 5 s does not flood the console. */
+        if (ev != NULL && ev->reason != atomic_load(&s_last_reason)) {
+            atomic_store(&s_last_reason, ev->reason);
+            ESP_LOGW(TAG, "STA disconnected: reason %u, rssi %d (retries back off up to %u s)",
+                     (unsigned)ev->reason, (int)ev->rssi, (unsigned)RECONNECT_MAX_S);
+        }
         if (s_have_sta && s_reconnect != NULL) {
-            (void)esp_timer_stop(s_reconnect); /* ESP_ERR_INVALID_STATE when idle is fine */
-            if (esp_timer_start_once(s_reconnect, RECONNECT_US) != ESP_OK) {
-                ESP_LOGE(TAG, "reconnect timer failed");
-            }
+            const unsigned delay_s = atomic_load(&s_retry_s);
+            retry_arm((int64_t)delay_s * US_PER_S);
+            atomic_store(&s_retry_s, (delay_s * 2U > RECONNECT_MAX_S) ? RECONNECT_MAX_S : delay_s * 2U);
+        }
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STACONNECTED) {
+        atomic_fetch_add(&s_ap_clients, 1U);
+    } else if (base == WIFI_EVENT && id == WIFI_EVENT_AP_STADISCONNECTED) {
+        if (atomic_load(&s_ap_clients) > 0U) {
+            atomic_fetch_sub(&s_ap_clients, 1U);
         }
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         atomic_store(&s_connected, true);
+        atomic_store(&s_last_reason, 0U);
+        retry_reset();
         ESP_LOGI(TAG, "STA connected");
     }
 }
@@ -110,6 +148,7 @@ esp_err_t xonet_start(void)
     }
     const esp_timer_create_args_t targs = {.callback = reconnect_cb, .name = "xonet_rc"};
     rc = esp_timer_create(&targs, &s_reconnect);
+    retry_reset();
     const wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     if (rc == ESP_OK) {
         rc = esp_wifi_init(&init);
@@ -214,6 +253,7 @@ esp_err_t xonet_ap_stop(void)
         return ESP_OK;
     }
     s_ap_on = false;
+    atomic_store(&s_ap_clients, 0U);
     if (s_have_sta) {
         return esp_wifi_set_mode(WIFI_MODE_STA);
     }
@@ -235,3 +275,31 @@ uint32_t xonet_sta_ip(void) { return netif_addr(s_sta_netif, false); }
 uint32_t xonet_ap_ip(void) { return netif_addr(s_ap_netif, false); }
 uint32_t xonet_ap_mask(void) { return netif_addr(s_ap_netif, true); }
 bool xonet_sta_connected(void) { return atomic_load(&s_connected); }
+bool xonet_sta_configured(void) { return s_inited && s_have_sta; }
+uint32_t xonet_sta_last_reason(void) { return atomic_load(&s_last_reason); }
+
+esp_err_t xonet_sta_reload(void)
+{
+    if (!s_inited) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    esp_err_t rc = esp_wifi_set_mode(s_ap_on ? WIFI_MODE_APSTA : WIFI_MODE_STA);
+    if (rc == ESP_OK) {
+        rc = sta_config_from_nvs();
+    }
+    if (rc != ESP_OK || !s_have_sta) {
+        return rc;
+    }
+    atomic_store(&s_last_reason, 0U);
+    retry_reset();
+    if (!s_started) {
+        rc = esp_wifi_start(); /* STA_START then connects */
+        s_started = (rc == ESP_OK);
+        return rc;
+    }
+    if (atomic_load(&s_connected)) {
+        return esp_wifi_disconnect(); /* the disconnect event arms the reconnect timer */
+    }
+    (void)esp_wifi_connect(); /* already connecting after a mode change is fine: the event log shows the outcome */
+    return ESP_OK;
+}

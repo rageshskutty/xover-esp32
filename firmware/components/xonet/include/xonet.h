@@ -10,7 +10,7 @@
 #include "esp_err.h"
 
 /* esp_netif_init, default event loop, both netifs, esp_wifi_init. Loads credentials;
- * if present: STA mode, connect, auto-reconnect every 5 s on disconnect. Idempotent. */
+ * if present: STA mode, connect, auto-reconnect after a disconnect (5 s doubling to 120 s; V2-12). Idempotent. */
 esp_err_t xonet_start(void);
 /* Admin AP on (APSTA if STA credentials exist, else AP): hidden, open, max 1 station. */
 esp_err_t xonet_ap_start(const char *ssid, uint8_t channel);
@@ -23,5 +23,14 @@ uint32_t xonet_sta_ip(void);                   /* network byte order as lwIP sto
 uint32_t xonet_ap_ip(void);
 uint32_t xonet_ap_mask(void);
 bool xonet_sta_connected(void);
+/* V2-12 (ADR 0033): station credentials are stored (NVS) and the station is enabled. */
+bool xonet_sta_configured(void);
+/* V2-12 (ADR 0033): re-reads the station credentials from NVS after xosec_nvs_wifi_set and joins that
+ * network without a reboot (APSTA while a soft-AP is up, else STA). If the station was connected it is
+ * disconnected and the reconnect timer joins the new network. ESP_ERR_INVALID_STATE before xonet_start. */
+esp_err_t xonet_sta_reload(void);
+/* V2-12: ESP-IDF reason of the last failed join (wifi_err_reason_t), 0 after a join or reload. While a
+ * client is on the soft-AP the station does not retry, so phones on the user AP stay connected. */
+uint32_t xonet_sta_last_reason(void);
 
 #endif

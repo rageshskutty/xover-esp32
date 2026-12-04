@@ -36,6 +36,8 @@ static const route_row_t k_userap[] = {
     {XOWEB_M_PUT, "/api/user", XOWEB_ROUTE_USER_PUT},
     {XOWEB_M_GET, "/manifest.json", XOWEB_ROUTE_MANIFEST},
     {XOWEB_M_GET, "/icon.png", XOWEB_ROUTE_ICON},
+    {XOWEB_M_GET, "/api/wifi", XOWEB_ROUTE_WIFI_GET},
+    {XOWEB_M_PUT, "/api/wifi", XOWEB_ROUTE_WIFI_PUT},
 };
 
 static const route_row_t k_admin[] = {
@@ -102,7 +104,8 @@ bool xoweb_route_needs_token(xoweb_route_t r)
 
 bool xoweb_route_has_body(xoweb_route_t r)
 {
-    return r == XOWEB_ROUTE_CONFIG_PUT || r == XOWEB_ROUTE_ADMIN_CONFIG_PUT || r == XOWEB_ROUTE_USER_PUT;
+    return r == XOWEB_ROUTE_CONFIG_PUT || r == XOWEB_ROUTE_ADMIN_CONFIG_PUT || r == XOWEB_ROUTE_USER_PUT ||
+           r == XOWEB_ROUTE_WIFI_PUT;
 }
 
 static char lower(char c)
@@ -132,7 +135,13 @@ xoweb_body_err_t xoweb_check_body(xoweb_route_t r, size_t content_len, const cha
     if (content_len == 0U) {
         return XOWEB_BODY_E_EMPTY;
     }
-    if (content_len > ((r == XOWEB_ROUTE_USER_PUT) ? XOWEB_USER_BODY_MAX : XOWEB_BODY_MAX)) {
+    size_t cap = XOWEB_BODY_MAX;
+    if (r == XOWEB_ROUTE_USER_PUT) {
+        cap = XOWEB_USER_BODY_MAX;
+    } else if (r == XOWEB_ROUTE_WIFI_PUT) {
+        cap = XOWEB_WIFI_PUT_MAX;
+    }
+    if (content_len > cap) {
         return XOWEB_BODY_E_TOO_LARGE;
     }
     return media_is_json(content_type) ? XOWEB_BODY_OK : XOWEB_BODY_E_MEDIA;
