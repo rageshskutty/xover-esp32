@@ -305,7 +305,7 @@ with `ESP_ERR_TIMEOUT`.
 
 ### 2.6a xonet (ADR 0023 D8, D10)
 
-`xonet.h` (ESP-IDF, V1-19, core 0): `xonet_start` (idempotent; netif, default event loop, Wi-Fi init, loads the station credentials via `xosec_nvs_wifi_load`; with credentials it starts the station and reconnects every 5 s after a disconnect, without them Wi-Fi stays off), `xonet_ap_start(ssid, channel)` (hidden open AP, max 1 station; APSTA when station credentials exist, else AP), `xonet_ap_stop` (back to STA, or Wi-Fi off), `xonet_sta_ip`, `xonet_ap_ip`, `xonet_ap_mask` (lwIP network byte order, 0 if none), `xonet_sta_connected`. Credentials are never logged. The admin httpd (adminwin) listens on port 8080, control port 32769.
+`xonet.h` (ESP-IDF, V1-19, core 0): `xonet_start` (idempotent; netif, default event loop, Wi-Fi init, loads the station credentials via `xosec_nvs_wifi_load`; with credentials it starts the station and reconnects every 5 s after a disconnect, without them Wi-Fi stays off), `xonet_ap_start(ssid, channel)` (hidden open AP, max 1 station; APSTA when station credentials exist, else AP), `xonet_ap_stop` (back to STA, or Wi-Fi off), `xonet_sta_ip`, `xonet_ap_ip`, `xonet_ap_mask` (lwIP network byte order, 0 if none), `xonet_sta_connected`. Credentials are never logged. The admin httpd (adminwin) listens on port 8080, control port 32769. V2-12 (ADR 0033): `xonet_sta_configured` (credentials stored and station enabled) and `xonet_sta_reload` (re-reads the credentials after `xosec_nvs_wifi_set` and joins without a reboot: APSTA while a soft-AP is up, else STA; a connected station is disconnected and the reconnect timer joins the new network). A failed join logs `STA disconnected: reason N, rssi R` when the reason changes (no SSID, no password). `xonet_sta_last_reason` returns that reason (0 after a join or reload). While a client is on the soft-AP the reconnect timer does not join (a failed join scans every channel and drops the soft-AP clients); once the soft-AP is empty it retries with back-off (5 s doubling to 120 s, reset by a join or `xonet_sta_reload`), because each failed join takes the radio off the soft-AP channel for about 2 s.
 
 ### 2.7 xosec (ADR 0023 D9)
 
@@ -517,6 +517,8 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 | GET | `/api/response?id=<out id>` | no | - | `{"f_hz":[...],"db":[...]}` |
 | GET | `/api/user` | no | - | `{"src":"aux","list":["aux"],"vol_db":-20}` (`eq` with V2-07) |
 | PUT | `/api/user` | no | any of `{"src":"aux","vol_db":-20}` (whole dB, -60..0), at most 256 bytes | `{"ok":true}`; `E_RANGE`, `E_SCHEMA`, `E_BUSY` (over 4 per second or busy) |
+| GET | `/api/wifi` (user AP only) | no | - | `{"configured":true,"connected":false,"reason":201,"ip":"0.0.0.0"}` (`reason`: ESP-IDF reason of the last failed join, 0 if none), V2-12, ADR 0033 |
+| PUT | `/api/wifi` (user AP only) | setup code | `{"ssid":"...","pass":"...","code":"..."}`, at most 512 bytes | `{"ok":true}` (stored, joining); `E_SCHEMA`, `E_AUTH` (wrong code), `E_BUSY` (5 wrong codes, until reboot), `E_IO` |
 | GET | `/admin` or `/` (8080) | no | - | `admin.html` |
 | PUT | `/admin/config` (8080) | yes | config document with protection | `{"ok":true}` |
 | GET | `/admin/template.jsonc` (8080) | no | - | documented configuration template (`text/plain; charset=utf-8`, `Content-Disposition: attachment`), V2-11, ADR 0032 |
@@ -524,11 +526,19 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 Port 80 serves both networks (ADR 0028 decision 4, amended by V2-06b). `xoweb_pick_table(on_sta, from_ap,
 userap_up)` picks the route table per request: station clients get the station routes above; clients of
 the user AP (WPA2 soft-AP) get only `/`, `/manifest.json`, `/icon.png`, `/api/status`, `GET` and
-`PUT /api/user`, and only while the user AP is up; any other client (an admin AP client) gets `E_NONE`. The `/api/user` routes need no token.
+`PUT /api/user`, `GET` and `PUT /api/wifi` (V2-12), and only while the user AP is up; any other client (an admin AP client) gets `E_NONE`. The `/api/user` routes need no token.
 `xoweb_route_t` gains `XOWEB_ROUTE_MANIFEST` and `XOWEB_ROUTE_ICON` (V2-09b, ADR 0028 amendment
 2026-12-04); `xoweb_route_on_userap` is true for both. They are embedded constants served without
-the shared document buffer. The page has no password input, so browsers show no insecure-password
-warning over HTTP.
+the shared document buffer. Since V2-12 the page has a Wi-Fi password input, shown only when `GET /api/wifi`
+answers (user AP clients); browsers may flag it as not secure over HTTP, while the user AP link is WPA2.
+
+`xoweb_wifi.h` (pure, host-tested, V2-12, ADR 0033): `xoweb_wifi_parse(body, &req)` checks the
+`PUT /api/wifi` body (exactly `ssid` 1..32 bytes, `pass` empty or 8..64, `code` 10 characters, no
+other key, no ` `) and wipes `req` on any error; `xoweb_wifi_code_eq` compares the setup code in
+constant time; `xoweb_wifi_locked(fails)` is true from 5 wrong codes; `xoweb_wifi_req_wipe`. The
+handler checks bounds, lockout, schema, code, then `xosec_nvs_wifi_set` and `xonet_sta_reload`; the
+setup code is the BLE proof of possession (`xoprov_pop_get`). `xoweb_req.h` gains
+`XOWEB_ROUTE_WIFI_GET`, `XOWEB_ROUTE_WIFI_PUT` (user AP table only) and `XOWEB_WIFI_PUT_MAX` (512).
 
 Errors are `{"err":"E_..."}` with status: `E_SCHEMA`, `E_RESOURCE`, `E_RANGE`,
 `E_UNSTABLE`, `E_EMPTY` 400; `E_AUTH`, `E_NOTOKEN` 401; `E_PROTECT` 422;

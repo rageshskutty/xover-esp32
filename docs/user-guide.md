@@ -180,6 +180,16 @@ source. On your home network `http://xover.local/` works too; if your phone does
 not find that name (some older Android phones, guest networks), use the device
 address from your router's list of connected devices.
 
+**Home Wi-Fi from the page (no app).** While your phone or laptop is on `xover-XXXX`,
+the page shows a **Home Wi-Fi** card. Enter your home network name, its password
+and the 10-character setup code (console `prov pop`, the same code as the
+Bluetooth setup), then **Join this network**. The device stores the network and
+joins it without a restart; the card then shows its home address, and
+`http://xover.local/` works from your home Wi-Fi. Only 2.4 GHz networks work.
+After 5 wrong codes the card refuses until the device restarts. The card is
+not shown on your home network, so nobody there can move the device to another
+network. Not yet verified on hardware.
+
 To use the page like an app, add it to the home screen once while on that
 network: on iPhone, Safari > Share > **Add to Home Screen**; on Android, Chrome >
 menu > **Add to Home screen** (or **Install app**). The xover icon then opens the
