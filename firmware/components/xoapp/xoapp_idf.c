@@ -1007,7 +1007,7 @@ static esp_err_t dac_boot_init(void)
         .addr = {XOVER_DAC0_I2C_ADDR, XOVER_DAC1_I2C_ADDR, XOVER_DAC2_I2C_ADDR},
         .tdm_offset_bck = {XOVER_DAC0_TDM_OFFSET_BCK, XOVER_DAC1_TDM_OFFSET_BCK},
         .lane_bck = {LANE0_BCK, LANE0_BCK, LANE1_BCK},
-        .init_dac2 = false,
+        .init_dac2 = true,
     };
     return pcm5122_boot_init(&cfg);
 }
@@ -1106,7 +1106,7 @@ static void boot(void)
         const esp_err_t dac = dac_boot_init();
         if (dac == ESP_OK) {
             s_dac_ok = true;
-            ESP_LOGI(TAG, "step 5: DAC0 and DAC1 initialised (DAC2 init skipped, docs/questions.md Q14)");
+            ESP_LOGI(TAG, "step 5: DAC0, DAC1 (TDM) and DAC2 (I2S) initialised");
         } else {
             ESP_LOGE(TAG, "step 5: DAC init failed: %s", esp_err_to_name(dac));
             latch_fault(REASON_DAC_INIT);

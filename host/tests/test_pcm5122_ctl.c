@@ -91,6 +91,30 @@ int main(void)
     }
     CHECK(m.n_wr == 0U && m.n_rd == 0U);
 
+    /* V1-18b, DAC2 on lane 1 (plain I2S, ADR 0018 L1-B): page 0, Reg 0x28 = AFMT 00 (I2S) and
+     * ALEN 11 (32 bit) = 0x03, Reg 0x29 = 0 (no offset). TI SLAS763C Tables 83 and 84, p. 82-83. */
+    reset(&m);
+    CHECK(pcm5122_ctl_init_i2s(&bus, 0x4EU) == 0);
+    CHECK(m.n_wr == 3U && m.n_rd == 0U);
+    CHECK(m.wr_addr[0] == 0x4EU && m.wr_reg[0] == 0x00U && m.wr_val[0] == 0x00U);
+    CHECK(m.wr_addr[1] == 0x4EU && m.wr_reg[1] == 0x28U && m.wr_val[1] == 0x03U);
+    CHECK(m.wr_addr[2] == 0x4EU && m.wr_reg[2] == 0x29U && m.wr_val[2] == 0x00U);
+    for (int k = 0; k < 3; k++) {
+        reset(&m);
+        m.fail_write_at = k;
+        CHECK(pcm5122_ctl_init_i2s(&bus, 0x4EU) == -1);
+        CHECK(m.n_wr == (unsigned)(k + 1));
+    }
+    reset(&m);
+    CHECK(pcm5122_ctl_init_i2s(&bus, 0x07U) == -1);
+    CHECK(pcm5122_ctl_init_i2s(&bus, 0x78U) == -1);
+    CHECK(pcm5122_ctl_init_i2s(NULL, 0x4EU) == -1);
+    {
+        pcm5122_bus_t nowrite = {NULL, mock_read, &m};
+        CHECK(pcm5122_ctl_init_i2s(&nowrite, 0x4EU) == -1);
+    }
+    CHECK(m.n_wr == 0U && m.n_rd == 0U);
+
     /* Status decode of a healthy 48 kHz TDM stream; reads in a fixed order. */
     reset(&m);
     running(&m);

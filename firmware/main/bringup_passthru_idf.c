@@ -127,7 +127,7 @@ void bringup_passthru_run(void)
         .addr = {XOVER_DAC0_I2C_ADDR, XOVER_DAC1_I2C_ADDR, XOVER_DAC2_I2C_ADDR},
         .tdm_offset_bck = {XOVER_DAC0_TDM_OFFSET_BCK, XOVER_DAC1_TDM_OFFSET_BCK},
         .lane_bck = {PASSTHRU_LANE0_BCK, PASSTHRU_LANE0_BCK, PASSTHRU_LANE1_BCK},
-        .init_dac2 = false,
+        .init_dac2 = true,
     };
     s_boot_rc = pcm5122_boot_init(&cfg);
     if (s_boot_rc != ESP_OK) {

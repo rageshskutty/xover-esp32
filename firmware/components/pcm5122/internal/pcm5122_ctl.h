@@ -12,6 +12,9 @@ typedef struct {
 } pcm5122_status_t;
 
 int pcm5122_ctl_init_tdm(const pcm5122_bus_t *bus, uint8_t addr7, uint32_t offset_bck);
+/* V1-18b: DAC2 on lane 1, plain I2S 32 bit, no offset (pcm5122_i2s_writes). 0 or -1; stops at the
+ * first failed write. */
+int pcm5122_ctl_init_i2s(const pcm5122_bus_t *bus, uint8_t addr7);
 int pcm5122_ctl_read_status(const pcm5122_bus_t *bus, uint8_t addr7, pcm5122_status_t *out);
 /* 1 when the DAC reports 48 kHz, SCK = 384 fS, no clock error, run state, and
  * lane_bck_per_frame BCK per frame. The caller derives lane_bck_per_frame from the

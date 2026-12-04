@@ -38,6 +38,20 @@ int main(void)
         for (size_t i = 0U; i < PCM5122_TDM_WRITE_COUNT; i++) CHECK(w[i].reg == 0xEEU && w[i].val == 0xEEU);
     }
     CHECK(pcm5122_tdm_writes(0U, NULL) == -1);
-    puts("PASS: PCM5122 TDM register writes");
+
+    /* V1-18b: DAC2 plain I2S, 32 bit (SLAS763C Table 83: AFMT 00 = I2S, ALEN 11 = 32 bits;
+     * Table 84: AOFS 0 = no offset). */
+    CHECK(PCM5122_AFMT_I2S == 0x00U);
+    CHECK(PCM5122_AUDIO_FORMAT_I2S_32 == 0x03U);
+    CHECK(PCM5122_I2S_WRITE_COUNT == 3U);
+    {
+        pcm5122_reg_write_t w[PCM5122_I2S_WRITE_COUNT];
+        CHECK(pcm5122_i2s_writes(w) == 0);
+        CHECK(w[0].reg == 0x00U && w[0].val == 0x00U);
+        CHECK(w[1].reg == 0x28U && w[1].val == 0x03U);
+        CHECK(w[2].reg == 0x29U && w[2].val == 0x00U);
+    }
+    CHECK(pcm5122_i2s_writes(NULL) == -1);
+    puts("PASS: PCM5122 TDM and I2S register writes");
     return 0;
 }
