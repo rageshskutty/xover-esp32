@@ -1,6 +1,6 @@
-# V2 task cards: later features (Q12, Q21)
+# V2 task cards: later features (Q12, Q21, Q30, Q31)
 
-Recorded on 2026-12-04 from the maintainer's answers. V2-17 is `blocked`. V2-16 was blocked on Q36
+Recorded on 2026-12-04 from the maintainer's answers. V2-17 and V2-19 are `blocked`; V2-18 follows V2-07. V2-16 was blocked on Q36
 (answered: Spotify Connect and AirPlay) and is now open as a plan; V2-17 is planned for later (the current
 start order is accepted for now).
 
@@ -57,3 +57,28 @@ start order is accepted for now).
 - **Evidence:** lane skew measured on the bench (logic analyser on WS0/WS1) before and after;
   that is a human or "agent, loopback" measurement (V1, ADR 0024).
 - **Rules:** S1, S2, S7, R1, R2, C5 (if a header changes), V1, V2.
+
+## V2-18 LOUDNESS: volume-tracking loudness compensation
+- **Opus. After V2-07 (Q31). Branch `task/V2-18-loudness`.**
+- **Why:** at low volume the ear hears bass (and some treble) less than mid frequencies, so the
+  same mix sounds thin when quiet. The maintainer wants the device to follow the volume.
+- **Design (to confirm in an ADR):**
+  - a low shelf (and a smaller high shelf) whose gain is a function of how far `vol_db` is below a
+    reference level, shaped after the equal-loudness contours (ISO 226; cite the edition used and
+    take the numbers from it, not from memory, X1);
+  - the boost is never larger than the volume cut, so the total gain never exceeds flat at full
+    volume: the static peak-gain cap and the limiters stay valid (ADR 0017, S5);
+  - redesigned on core 0 when the volume changes (R4), swapped atomically, ramped (S7), at most a
+    few redesigns per second; on and off switch and reference level on the user page;
+  - it runs in the user layer, before protection.
+- **Tests (host, golden, C2):** gain curve against the contour table at several volumes; boost <=
+  volume cut at every grid point; full volume gives exactly flat; ramps; S6 (a violating chain is
+  still rejected).
+- **Rules:** S5, S6, S7, R1, R2, R4, C2, C5, V1.
+
+## V2-19 NIGHT-TIMER: Night style on a schedule
+- **Sonnet. Blocked on Q38 (time source). Branch `task/V2-19-night-timer`.**
+- **What:** switch the Night style on and off at set hours (Q30). Needs the time of day: SNTP
+  (outbound, list in docs/api.md first, X5), the phone's time from the page, or an RTC (hardware,
+  human-only).
+- **Rules:** S7 (style changes ramp), X5, C5, V1.
