@@ -297,7 +297,7 @@ def planning_errors(state, cmake_text, test_files, existing_paths):
 
 
 SHA_RE = re.compile(r"[0-9a-f]{40}")
-TASK_STATES = ("open", "blocked", "review", "merged", "needs_rework")
+TASK_STATES = ("open", "blocked", "review", "merged", "needs_rework", "superseded")
 MAX_REPORTED_PATHS = 5
 
 

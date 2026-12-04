@@ -62,8 +62,8 @@
     },
     {
       "id": "WAVDEC",
-      "title": "WAV/AIFF streaming decoder",
-      "state": "open",
+      "title": "WAV/AIFF streaming decoder (code on main; folded into V2-16 DEC-PLAN)",
+      "state": "blocked",
       "inferred": true,
       "tests": [
         "test_wavdec"
@@ -105,8 +105,8 @@
     },
     {
       "id": "T27",
-      "title": "tdmout TDM packing (rework under T29, ADR 0015)",
-      "state": "needs_rework",
+      "title": "tdmout TDM packing (rework under T29, ADR 0015; superseded, Q13)",
+      "state": "superseded",
       "inferred": true,
       "tests": [
         "test_tdm_pack"
@@ -764,6 +764,22 @@
       "state": "review",
       "inferred": false,
       "tests": ["test_board_pins"],
+      "model": "opus"
+    },
+    {
+      "id": "V2-16",
+      "title": "DEC-PLAN decoder feature plan (WAV and other codecs; waits for a file or stream source, Q36)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-17",
+      "title": "I2S-SYNC start I2S0 and I2S1 together (Q21, later)",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
       "model": "opus"
     },
     {

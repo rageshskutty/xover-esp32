@@ -82,9 +82,9 @@ block shape, PEQ-only role, look-ahead, designer threshold/ceiling/margin
 keys, protected record missing/unknown keys, output/protected-ID join,
 limiter bounds, unstable `x_model`, `vpk_at_0dbfs > clip_v`, protected TDM
 slot count, static sum-bound violation, missing subsonic HP, empty chain,
-and SOS sample-rate mismatch. Legacy graph fixtures remain explicitly
-excluded from the chain-v1 schema gate and continue to feed the old C
-validator regression test. Synthetic protected metadata is test-only and
+and SOS sample-rate mismatch. Legacy graph fixtures were excluded from the
+chain-v1 schema gate; the configs/legacy folder was deleted on 2026-12-04
+(questions.md Q11). Synthetic protected metadata is test-only and
 must never imply hardware-approved values. Run `python tools/check.py`, host
 build, CTest, sanitizers, and coverage; record command output.
 
