@@ -195,8 +195,8 @@ static void test_compare_fields(const prot_block_t *base)
     {
         /* Weighting filters compared in order, every field. */
         a.out[0].n_weighting = 2U;
-        a.out[0].weighting[0] = (dspchain_filter_t){ DSPCHAIN_F_HP2, 30.0, 0.7071, 0.0 };
-        a.out[0].weighting[1] = (dspchain_filter_t){ DSPCHAIN_F_PEQ, 1000.0, 1.0, -6.0 };
+        a.out[0].weighting[0] = (dspchain_filter_t){ DSPCHAIN_F_HP2, 30.0, 0.7071, 0.0, 0.0, 0.0 };
+        a.out[0].weighting[1] = (dspchain_filter_t){ DSPCHAIN_F_PEQ, 1000.0, 1.0, -6.0, 0.0, 0.0 };
         b = a;
         CHECK(prot_block_check_locked(&a, &b) == PROT_OK);
         LOCKED_AFTER(b.out[0].weighting[1].type = DSPCHAIN_F_NOTCH);

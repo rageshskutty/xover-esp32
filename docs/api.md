@@ -60,6 +60,9 @@ dsp_err_t dsp_design_peq(double f_hz, double q, double gain_db,
                          double fs_hz, dsp_sos_t *out);
 dsp_err_t dsp_design_shelf(dsp_shelf_t, double f_hz, double gain_db,
                            double fs_hz, dsp_sos_t *out);
+dsp_err_t dsp_design_shelf_q(dsp_shelf_t, double f_hz, double q,
+                             double gain_db, double fs_hz,
+                             dsp_sos_t *out);   /* ADR 0036 */
 dsp_err_t dsp_design_allpass(double f_hz, double q,
                              double fs_hz, dsp_sos_t *out);
 dsp_err_t dsp_design_notch(double f_hz, double q,
@@ -87,7 +90,11 @@ JSON loader is the separate CFG-PARSE card. Constants: 64 frames per block,
 Core 0:
 - `dspchain_design_filter(f, out)`: validates `f_hz` in [20, 21600), `q` in
   [0.1, 20], `gain_db` in [-24, 12] (exactly 0 unless PEQ or shelf) and
-  expands one filter to one biquad (`dsp_sos_t`).
+  expands one filter to one biquad (`dsp_sos_t`). Shelves use `q` (RBJ shelf
+  with Q; 0.7071 is the old fixed shape). `DSPCHAIN_F_LT` (ADR 0036), the
+  Linkwitz transform, reads `f_hz`/`q` as the box f0/Q0 and `fp_hz`/`qp` as
+  the target (same bounds as `f_hz`/`q`); other types ignore those two fields.
+  There is no Linkwitz-Riley type: LR4 is two `lp2`/`hp2` at q 0.7071.
 - `dspchain_size(cfg, &bytes)`, `dspchain_build(cfg, arena, bytes, &chain,
   &used)`: all-or-nothing, caller-owned 8-byte aligned arena, `used == bytes`.
   Structural errors return `E_PARAM`, numeric `E_RANGE`, more than 96
@@ -140,7 +147,9 @@ duplicate key, schema or chain-semantic violation), `E_RESOURCE` (more than 96
 biquads over pre, output and weighting filters; more outputs or slots than
 the DACs). On failure the output struct is zeroed. Protection and links are
 schema-checked only; their semantics are PROT-STATIC. `dspchain_cfg_err_str`
-gives the code name.
+gives the code name. Filter objects have `type`, `f_hz`, `q`, `gain_db`; an
+`lt` filter (ADR 0036) also requires `fp_hz` and `qp`, which are rejected on
+every other type, and `lt` is rejected in protection weighting.
 
 ### 2.2b dspprot (ADR 0021)
 

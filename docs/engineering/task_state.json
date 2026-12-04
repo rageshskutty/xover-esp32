@@ -767,6 +767,14 @@
       "model": "opus"
     },
     {
+      "id": "V2-15",
+      "title": "Linkwitz transform filter type and shelf Q (ADR 0036)",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
       "id": "V2-16",
       "title": "DEC-PLAN decoder feature plan (WAV and other codecs; waits for a file or stream source, Q36)",
       "state": "blocked",

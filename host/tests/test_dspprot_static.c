@@ -77,6 +77,39 @@ static int test_vectors(void)
     return 0;
 }
 
+/* V2-15 S6: a Linkwitz transform is a boost like any other; the static cap still rejects
+ * it. A 100 Hz box pushed to 20 Hz peaks near +22 dB on the cap grid (oracle 21.94). */
+static int test_lt_cap(void)
+{
+    dspchain_filter_t lt;
+    memset(&lt, 0, sizeof(lt));
+    lt.type = DSPCHAIN_F_LT;
+    lt.f_hz = 100.0;
+    lt.q = 0.7071;
+    lt.fp_hz = 20.0;
+    lt.qp = 0.5;
+    dspchain_cfg_t c;
+    dspprot_static_limits_t l;
+    double mx[DSPCHAIN_MAX_OUTPUTS];
+    make_cfg(&c, &lt, 1U, 0.0);
+    for (size_t i = 0U; i < DSPCHAIN_NUM_SLOTS; i++) {
+        l.cap_db[i] = 18.0;
+    }
+    l.limit_db = 18.0;
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_E_PROTECT);
+    CHECK(fabs(mx[0] - 21.94) <= 0.05);
+    printf("lt 100 Hz -> 20 Hz peak static gain %.2f dB: rejected\n", mx[0]);
+    /* A mild transform (45 Hz Q 0.9 -> 30 Hz Q 0.6: +7 dB at DC, oracle 4.64 dB at the grid) passes. */
+    lt.f_hz = 45.0;
+    lt.q = 0.9;
+    lt.fp_hz = 30.0;
+    lt.qp = 0.6;
+    make_cfg(&c, &lt, 1U, 0.0);
+    CHECK(dspprot_static_check(&c, &l, mx) == DSPPROT_STATIC_OK);
+    CHECK(fabs(mx[0] - 4.64) <= 0.05);
+    return 0;
+}
+
 static int test_grid(void)
 {
     double f[DSPPROT_STATIC_GRID_POINTS];
@@ -264,7 +297,7 @@ static int test_chunks(void)
 int main(void)
 {
     if (test_vectors() != 0 || test_grid() != 0 || test_examples() != 0 || test_limits() != 0 ||
-        test_group_delay() != 0 || test_chunks() != 0) {
+        test_group_delay() != 0 || test_chunks() != 0 || test_lt_cap() != 0) {
         return 1;
     }
     puts("PASS: test_dspprot_static");

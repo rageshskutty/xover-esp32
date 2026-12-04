@@ -45,14 +45,17 @@ typedef enum {
     DSPCHAIN_F_HSHELF,
     DSPCHAIN_F_AP1,
     DSPCHAIN_F_AP2,
-    DSPCHAIN_F_NOTCH
+    DSPCHAIN_F_NOTCH,
+    DSPCHAIN_F_LT     /* Linkwitz transform (ADR 0036); never in protection weighting */
 } dspchain_ftype_t;
 
 typedef struct {
     dspchain_ftype_t type;
-    double f_hz;      /* [20, 21600) */
-    double q;         /* [0.1, 20] */
+    double f_hz;      /* [20, 21600); LT: box resonance f0 */
+    double q;         /* [0.1, 20]; LT: box Q0; LSHELF/HSHELF: shelf Q (0.7071 = S 1) */
     double gain_db;   /* [-24, 12]; exactly 0 unless PEQ, LSHELF, HSHELF */
+    double fp_hz;     /* LT only: target fp, [20, 21600); ignored by other types */
+    double qp;        /* LT only: target Qp, [0.1, 20]; ignored by other types */
 } dspchain_filter_t;
 
 typedef struct {
