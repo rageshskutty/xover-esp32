@@ -210,7 +210,7 @@ answer others like an unknown path); `adminwin_ipv4_from_mapped` unwraps
 
 `adminwin_idf.h` (target): `adminwin_idf_start`, `adminwin_idf_mute_required`,
 `adminwin_idf_window_open`, and event posts `adminwin_idf_serial_arm`,
-`adminwin_idf_report_auth_fail`, `adminwin_idf_report_commit`. Admin HTTP routes (V1-23, ADR 0023 D7 amendment) are registered once at boot by `xoweb_admin_register` (declared in `xoweb_srv.h`) through `adminwin_idf_set_routes(routes, n)`, before `adminwin_idf_start`; handlers use `adminwin_idf_request_from_ap`, `adminwin_idf_window_usable` (window open and not yet used by a commit) and `adminwin_idf_auth_allowed`, and the token check `xoapp_check_admin_token` (no station limiter). `GET /`, `GET /admin` and `PUT /admin/config` answer 404 unless the window is usable and the request came from the AP. The pure gate is `xoweb_admin_gate`, `xoweb_admin_host_ok`, `xoweb_admin_counts_as_auth_fail` in `xoweb_req.h`.
+`adminwin_idf_report_auth_fail`, `adminwin_idf_report_commit`. Admin HTTP routes (V1-23, ADR 0023 D7 amendment) are registered once at boot by `xoweb_admin_register` (declared in `xoweb_srv.h`) through `adminwin_idf_set_routes(routes, n)`, before `adminwin_idf_start`; handlers use `adminwin_idf_request_from_ap`, `adminwin_idf_window_usable` (window open and not yet used by a commit) and `adminwin_idf_auth_allowed`, and the token check `xoapp_check_admin_token` (no station limiter). `GET /`, `GET /admin`, `GET /admin/template.jsonc` and `PUT /admin/config` answer 404 unless the window is usable and the request came from the AP. The admin table is full at `ADMINWIN_IDF_MAX_ROUTES` (4); a compile-time assert guards it. The pure gate is `xoweb_admin_gate`, `xoweb_admin_host_ok`, `xoweb_admin_counts_as_auth_fail` in `xoweb_req.h`.
 
 `prot_block.h`: `prot_block_from_json(json, len, &blk)` extracts the
 protection block of a document that passed `dspchain_cfg_parse`
@@ -455,6 +455,12 @@ The schema handles closed local shapes; cross-field uniqueness, channel
 membership, protected-record joins, protected limiter bounds, and static
 response sufficiency are semantic validation. See ADRs 0012 and 0013.
 
+A documented template is generated from the schema by `tools/gen_config_template.py` (V2-11,
+ADR 0032): `web/config-template.jsonc` (whole-line `//` comments on every key: meaning, type,
+unit, range, enums, array limits; protection values marked as examples) and its strict copy
+`configs/example_template.json`. `tools/check.py` fails when either is stale. The admin page serves
+the template at `GET /admin/template.jsonc`.
+
 Unknown keys reject. Physical units are included in key names. Uploaded
 configuration cannot modify the separately provisioned `drv`, `amp`, or
 `supply` protected block.
@@ -507,6 +513,7 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 | PUT | `/api/user` | no | any of `{"src":"aux","vol_db":-20}` (whole dB, -60..0), at most 256 bytes | `{"ok":true}`; `E_RANGE`, `E_SCHEMA`, `E_BUSY` (over 4 per second or busy) |
 | GET | `/admin` or `/` (8080) | no | - | `admin.html` |
 | PUT | `/admin/config` (8080) | yes | config document with protection | `{"ok":true}` |
+| GET | `/admin/template.jsonc` (8080) | no | - | documented configuration template (`text/plain; charset=utf-8`, `Content-Disposition: attachment`), V2-11, ADR 0032 |
 
 Port 80 serves both networks (ADR 0028 decision 4, amended by V2-06b). `xoweb_pick_table(on_sta, from_ap,
 userap_up)` picks the route table per request: station clients get the station routes above; clients of

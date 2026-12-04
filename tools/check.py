@@ -136,6 +136,14 @@ def check_configs():
         else: print("  ok   %s rejected with %s" % (name,expect))
     return failures
 
+def check_config_template():
+    """V2-11: web/config-template.jsonc and configs/example_template.json match the schema."""
+    import gen_config_template
+    errs = gen_config_template.check()
+    if not errs:
+        print("  ok   web/config-template.jsonc and configs/example_template.json are current")
+    return errs
+
 BANNED_CALLS = (
     "malloc", "calloc", "realloc", "free", "strdup", "printf", "snprintf", "puts",
     "vTaskDelay", "xSemaphoreTake", "xQueueSend", "xQueueReceive", "xQueueSendToBack",
@@ -489,7 +497,7 @@ def main():
         return 2
     failures = []
     for title, fn in (("scanner self-test", selftest_rt_scan), ("planning self-test", selftest_planning), ("todo self-test", selftest_todo),
-                      ("configs", check_configs), ("planning integrity", check_planning),
+                      ("configs", check_configs), ("config template", check_config_template), ("planning integrity", check_planning),
                       ("real-time scan", check_rt_files), ("todo task ids", check_todos),
                       ("secrets", check_secrets)):
         print("[%s]" % title)

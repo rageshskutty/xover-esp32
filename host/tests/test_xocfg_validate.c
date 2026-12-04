@@ -93,6 +93,25 @@ static int test_example_2way_sub(void)
     return 0;
 }
 
+/* V2-11: the admin-page template (comments removed) is accepted by the firmware validator, and its
+ * protection block is locked like any other once committed (S4). */
+static int test_example_template(void)
+{
+    size_t len = 0U;
+    char *raw = read_file("example_template.json", &len);
+    CHECK(raw != NULL);
+    CHECK(xocfg_validate(raw, len, NULL, XOCFG_MODE_ADMIN, &g_ref) == XO_OK);
+    CHECK(g_ref.slot_mask == 0x1FU);
+    CHECK(g_ref.chain.n_outputs == 5U);
+    CHECK(g_ref.block.n_outputs == 5U);
+    const prot_block_t committed = g_ref.block;
+    CHECK(xocfg_validate(raw, len, &committed, XOCFG_MODE_NETWORK, &g_cand) == XO_OK);
+    CHECK(xocfg_validate(raw, len, NULL, XOCFG_MODE_NETWORK, &g_cand) == XO_E_PROTECT_LOCKED);
+    free(raw);
+    printf("  example_template: mask 0x%X\n", (unsigned)g_ref.slot_mask);
+    return 0;
+}
+
 static int test_unprovisioned(void)
 {
     static const char *const names[] = { "example_lr4_lowpass.json", "example_lr_difference.json",
@@ -186,7 +205,7 @@ static int test_err_str(void)
 
 int main(void)
 {
-    if (test_example_2way_sub() != 0 || test_unprovisioned() != 0 ||
+    if (test_example_2way_sub() != 0 || test_example_template() != 0 || test_unprovisioned() != 0 ||
         test_s6_invalid_fixtures() != 0 || test_stacked_boosts() != 0 || test_err_str() != 0) {
         return 1;
     }
