@@ -817,7 +817,7 @@
     {
       "id": "V2-07c",
       "title": "USER-EQ-DSP listener EQ design (usereq) and engine stage (ADR 0037)",
-      "state": "open",
+      "state": "review",
       "inferred": false,
       "tests": ["test_usereq", "test_dspengine_eq"],
       "model": "opus"
