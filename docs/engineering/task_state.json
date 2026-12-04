@@ -506,6 +506,14 @@
       "model": "sonnet"
     },
     {
+      "id": "V1-18b",
+      "title": "DAC2 I2S init: Reg 0x28 = 0x03, Reg 0x29 = 0 (SLAS763C Tables 83, 84; answers Q14)",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
       "id": "V1-19",
       "title": "NET-WIFI xonet and admin glue refactor",
       "state": "merged",

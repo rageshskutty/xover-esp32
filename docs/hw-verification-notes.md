@@ -12,8 +12,8 @@ This note answers the UNVERIFIED lists in `docs/hw-pinmap.md` sections 2 and 4. 
 |---|---|---|
 | TDM at 48 kHz needs BCK = 128 x fS or 256 x fS per frame | Confirmed. TDM/DSP rows: up to 48 kHz, BCK = 128 or 256 x fS. 192 BCK is not allowed. The ESP32-S3 caps a TDM frame at 128 BCK (ADR 0015, TRM check), so lane 0 is 4 slots of 32 bit = 128 BCK and DAC2 moves to its own plain-I2S lane at 64 BCK (ADR 0018, `board_config.h`). Corrected by T33: the earlier conclusion of one 8 x 32 frame is withdrawn | SLAS763C 8.3.2.1, Table 4; ADR 0015; ADR 0018 |
 | Register 0x28 value | AFMT bits 5:4 = 01 (TDM/DSP), ALEN bits 1:0 = 11 (32 bit), so 0x13 | Table 83 |
-| Register 0x28 for DAC2 on lane 1 (plain I2S, ADR 0018 L1-B) | NOT RECORDED. The AFMT code for I2S is not cited from Table 83 anywhere in this repo, so `pcm5122_ctl_init_i2s` is not implemented (T29c, docs/questions.md Q14) | — |
-| Register 0x29 meaning | AOFS (8 bit) is the number of BCK from the start (MSB) of the audio frame to the start of the wanted sample. Offsets 0, 64 and 128 are valid values | Table 84 |
+| Register 0x28 for DAC2 on lane 1 (plain I2S, ADR 0018 L1-B) | AFMT bits 5:4: 00 = I2S, 01 = TDM/DSP, 10 = RTJ, 11 = LTJ (default 00). ALEN bits 1:0: 00 = 16, 01 = 20, 10 = 24, 11 = 32 bits (default 10). Reset value 0x02 (I2S, 24 bit). DAC2 gets AFMT 00, ALEN 11, so 0x03 (`pcm5122_ctl_init_i2s`, V1-18b, answers docs/questions.md Q14) | TI SLAS763C (Aug 2012, rev. Oct 2018), Table 83 p. 82 |
+| Register 0x29 meaning | AOFS (8 bit) is the number of BCK from the start (MSB) of the audio frame to the start of the wanted sample. Offsets 0, 64 and 128 are valid values. Reset value 0 (no offset); DAC2 is written 0 explicitly (V1-18b) | Table 84, p. 83 |
 | Frame start | Rising edge of LRCK is the frame start; LRCK high time must be at least one BCK | 8.3.2.2 note |
 | Clock registers | None needed. In software mode, with a valid SCK, BCK and LRCK, the device auto-configures its clock tree and PLL. 48 kHz with SCK = 384 x fS = 18.432 MHz is a listed combination (Table 32; DTSR code 0111 in Table 104; ADR 0015 "Datasheet check"), and both lanes use it (ADR 0018 decision 3). Clock auto-set is on by default (Reg 0x25 DCAS = 0) | 8.3.6.2, Table 32, Table 82 |
 | BCK limits | BCK must be stable between 32 and 256 x fS. Lane 0 (128 x fS) and lane 1 (64 x fS) are inside the range | Table 82 (IDBK), Table 4 |
@@ -48,8 +48,8 @@ answers on I2C.
 | Step | Write | Meaning |
 |---|---|---|
 | 1 | Reg 0x00 = 0x00 | Select page 0 |
-| 2 | Reg 0x28 = 0x13 on DAC 0 and DAC 1 (lane 0). DAC 2 (lane 1): I2S, 32 bit; code not recorded (`docs/questions.md` Q14) | TDM/DSP, 32 bit on lane 0 |
-| 3 | Reg 0x29 = 0 or 64 (DAC 0, 1) | Slot offset in BCK (subject to unverified item 2); not used on DAC 2 |
+| 2 | Reg 0x28 = 0x13 on DAC 0 and DAC 1 (lane 0); Reg 0x28 = 0x03 on DAC 2 (lane 1) | TDM/DSP, 32 bit on lane 0; I2S, 32 bit on lane 1 |
+| 3 | Reg 0x29 = 0 or 64 (DAC 0, 1); 0 on DAC 2 | Slot offset in BCK (subject to unverified item 2); no offset on DAC 2 |
 | 4 | Start MCLK, BCK, WS from the ESP32 | Part auto-detects the clocks |
 | 5 | After clocks are stable, release the MUTE line | Soft un-mute |
 

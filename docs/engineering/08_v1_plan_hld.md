@@ -18,7 +18,7 @@ Stereo analog input (PCM1808 aux ADC on I2S1 RX) -> per-output chain (`dspchain`
 | Protected record + P1 lock | `protstore` | merged (PROT-STORE) |
 | Admin window | `adminwin` | merged (PROT-STORE) |
 | Two I2S lanes, RX | `tdmout` | merged (T29b, T42) |
-| DAC registers, status | `pcm5122` | merged (T23, T25, T29c); DAC2 I2S init blocked on Q14 |
+| DAC registers, status | `pcm5122` | merged (T23, T25, T29c, V1-18b DAC2 I2S init) |
 | Aux ADC producer | `audiosrc` | merged (T42); straps unchecked (H-STRAPS) |
 | WAV decoder | `wavdec` | on main, not used in v1 (Q12) |
 | Bring-up modes | `main` | NONE, PINWALK, I2CSCAN, LANEOFFSET |
@@ -61,7 +61,7 @@ Cross-core data: engine requests are atomics (`dspengine_request_activate/stop`,
 2. `nvs_flash_init` (erase and re-init only on `ESP_ERR_NVS_NO_FREE_PAGES` / `NEW_VERSION_FOUND`).
 3. `xoaudit_log(BOOT)`; `xosec` load token; `xonet_start()`.
 4. `tdmout_init`, `audiosrc_init`; start `xo_dsp` (it calls `tdmout_start`, `audiosrc_start`, outputs silence, engine MUTED). Clocks run before the DACs are configured (order verified by the TONE bring-up, `bringup_tone2_idf.c`; docs/questions.md Q21).
-5. DAC init (V1-18): I2C bus, DAC0 offset 0, DAC1 offset 64 (TDM). DAC2 only when `XOVER_DAC2_I2S_INIT` exists (H-Q14). Failure: app `FAULT`, activation never attempted.
+5. DAC init (V1-18): I2C bus, DAC0 offset 0, DAC1 offset 64 (TDM). DAC2 plain I2S, 32 bit (V1-18b, Q14 answered from SLAS763C). Failure: app `FAULT`, activation never attempted.
 6. `adminwin_idf_start()` (before step 7 because `adminwin_idf_mute_required()` is true until the glue has polled once, so the unmute edge could not rise otherwise; ADR 0025).
 7. `prot_store_load`: none -> app `UNPROVISIONED`, stay muted, serve UI and admin.
 8. `cfgstore_load` -> `xocfg_validate(doc, committed_prot, XOCFG_MODE_BOOT)` -> `xocfg_build_protect` and `dspengine_set_protect` (one dedicated protection instance, ADR 0025) -> `xocfg_build` into chain arena A -> D4 unmute order -> `RUN`.
