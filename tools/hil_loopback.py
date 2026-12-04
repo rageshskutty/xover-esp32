@@ -4,7 +4,8 @@
 --mode usb runs LOOPBACK-USB (V2-10c): once the board reports ready, tools/usb_play.py plays
 --wav FILE or --synth SECONDS to the XOVER USB speaker (run by --player-python, which needs
 numpy), and the board's CRCs are compared with the ones the player computed for the samples it
-sent. The PC must have the board's native USB port connected and its volume at 100 %.
+sent, one result per segment (the board ends a result after one second of silence). The PC must
+have the board's native USB port connected and its volume at 100 %.
 
 Run from the ESP-IDF 5.5.6 environment (idf.py and pyserial available).
 Exit code: 0 on PASS, 1 on FAIL, 2 on timeout or tool error.
@@ -29,6 +30,7 @@ DSP_EXTRA_S = 15
 USB_READY_S = 60          # boot, graph build and USB start
 USB_ENUM_S = 3            # let Windows enumerate the speaker after the board is ready
 USB_RESULT_S = 30         # one second of silence ends a playback; margin for the host to stop
+RESET_PULSE_S = 0.1       # EN held low through RTS, as esptool's hard reset
 
 MODES = {
     "raw": {
@@ -108,10 +110,16 @@ def read_line(ser, lines: list) -> str:
 
 
 def capture_usb(port: str, lines: list, mode: dict, player_cmd: list) -> dict:
-    """Waits for ready, runs the player, captures until the result line; returns the player's JSON."""
+    """Resets the board, waits for ready, runs the player and captures one result line per segment the
+    player reports; returns the player's JSON."""
     import serial  # pyserial, from the ESP-IDF environment
 
     with serial.Serial(port, BAUD, timeout=1) as ser:
+        # Reset the board so the ready line is printed again (needed with --no-flash).
+        ser.dtr = False
+        ser.rts = True
+        time.sleep(RESET_PULSE_S)
+        ser.rts = False
         deadline = time.monotonic() + USB_READY_S
         while mode["ready_mark"] not in read_line(ser, lines):
             if time.monotonic() > deadline:
@@ -119,30 +127,38 @@ def capture_usb(port: str, lines: list, mode: dict, player_cmd: list) -> dict:
         time.sleep(USB_ENUM_S)
         player = subprocess.Popen(player_cmd, cwd=REPO, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                   text=True)
+        first = len(lines)
         while player.poll() is None:
             read_line(ser, lines)
         out = player.stdout.read() if player.stdout else ""
         lines.extend(f"[player] {ln}" for ln in out.splitlines())
         if player.returncode != 0:
             raise OSError(f"player failed ({player.returncode}): {out.strip()[-300:]}")
+        expect = json.loads(out.strip().splitlines()[-1])
+        want = len(expect["segments"])
         deadline = time.monotonic() + USB_RESULT_S
-        while mode["result_mark"] not in read_line(ser, lines):
+        while sum(mode["result_mark"] in ln for ln in lines[first:]) < want:
+            read_line(ser, lines)
             if time.monotonic() > deadline:
-                raise TimeoutError(f"no {mode['result_mark']} line before the deadline")
-    return json.loads(out.strip().splitlines()[-1])
+                raise TimeoutError(f"fewer than {want} {mode['result_mark']} lines before the deadline")
+    return expect
 
 
 def judge_usb(lines: list, expect: dict, result_mark: str) -> tuple:
-    """PASS only if the board passed (scaled == rx) and its CRCs equal the ones the player sent."""
-    res = next(ln for ln in reversed(lines) if result_mark in ln)
-    got = dict(re.findall(r"(\w+_crc)=([0-9a-f]{8})", res))
-    checks = [
-        (result_mark + " PASS" in res, "board: scaled tap == rx tap"),
-        (got.get("usb_crc") == expect["usb_crc"], f"usb_crc {got.get('usb_crc')} == file {expect['usb_crc']}"),
-        (got.get("scaled_crc") == expect["scaled_crc"],
-         f"scaled_crc {got.get('scaled_crc')} == file>>5 {expect['scaled_crc']}"),
-        (got.get("rx_crc") == expect["scaled_crc"], f"rx_crc {got.get('rx_crc')} == file>>5 {expect['scaled_crc']}"),
-    ]
+    """PASS only if, for every segment, the board passed (scaled == rx) and its CRCs equal the file's."""
+    segs = expect["segments"]
+    results = [ln for ln in lines if result_mark in ln and not ln.startswith("[player]")][-len(segs):]
+    checks = [(len(segs) > 0 and len(results) == len(segs), f"{len(results)} board results for {len(segs)} segments")]
+    for k, (res, want) in enumerate(zip(results, segs), start=1):
+        got = dict(re.findall(r"(\w+_crc)=([0-9a-f]{8})", res))
+        checks += [
+            (result_mark + " PASS" in res, f"segment {k} board: scaled tap == rx tap"),
+            (got.get("usb_crc") == want["usb_crc"], f"segment {k} usb_crc {got.get('usb_crc')} == file {want['usb_crc']}"),
+            (got.get("scaled_crc") == want["scaled_crc"],
+             f"segment {k} scaled_crc {got.get('scaled_crc')} == file>>5 {want['scaled_crc']}"),
+            (got.get("rx_crc") == want["scaled_crc"],
+             f"segment {k} rx_crc {got.get('rx_crc')} == file>>5 {want['scaled_crc']}"),
+        ]
     report = [f"LOOPBACK-USB check {'ok  ' if ok else 'FAIL'} {what}" for ok, what in checks]
     return all(ok for ok, _ in checks), report
 
