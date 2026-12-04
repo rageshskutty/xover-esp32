@@ -131,6 +131,7 @@ start order is accepted for now).
   absolute threshold, extra cut at most 3 dB, 10/150 ms; disabled until a level sweep shows a
   need (V2-24).
 - **Tests:** idle below threshold; cut bounded; detector golden vectors; silence gate.
+- Further input bands (mud, sibilance): `15_sound_design_notes.md` section 2.
 
 ## V2-22 NIGHT-LEVEL: night and level compressor
 - **Opus. Blocked on ADR 0037 and V2-18. Branch `task/V2-22-night-level`.**
@@ -170,3 +171,7 @@ start order is accepted for now).
 ## Order
 V2-07, V2-18, V2-24 on real speakers, V2-20, V2-23, V2-21, V2-22. Punch transient shaping and
 bass harmonics stay in the backlog without a card.
+
+## V2-26 DESIGN-RECORD: sound design notes (documentation only)
+- `15_sound_design_notes.md`: tone starting values, extra dynamic EQ bands, sub power limit method,
+  tuning targets and open hardware inputs. All proposals, UNVERIFIED.

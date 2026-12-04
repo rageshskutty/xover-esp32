@@ -869,6 +869,14 @@
       "inferred": false,
       "tests": [],
       "model": "opus"
+    },
+    {
+      "id": "V2-26",
+      "title": "DESIGN-RECORD sound design notes and open inputs",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
     }
   ],
   "deferred_tests": [],
