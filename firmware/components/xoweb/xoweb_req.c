@@ -25,6 +25,8 @@ static const route_row_t k_main[] = {
     {XOWEB_M_GET, "/api/response", XOWEB_ROUTE_RESPONSE},
     {XOWEB_M_GET, "/api/user", XOWEB_ROUTE_USER_GET},
     {XOWEB_M_PUT, "/api/user", XOWEB_ROUTE_USER_PUT},
+    {XOWEB_M_GET, "/manifest.json", XOWEB_ROUTE_MANIFEST},
+    {XOWEB_M_GET, "/icon.png", XOWEB_ROUTE_ICON},
 };
 
 static const route_row_t k_userap[] = {
@@ -32,6 +34,8 @@ static const route_row_t k_userap[] = {
     {XOWEB_M_GET, "/api/status", XOWEB_ROUTE_STATUS},
     {XOWEB_M_GET, "/api/user", XOWEB_ROUTE_USER_GET},
     {XOWEB_M_PUT, "/api/user", XOWEB_ROUTE_USER_PUT},
+    {XOWEB_M_GET, "/manifest.json", XOWEB_ROUTE_MANIFEST},
+    {XOWEB_M_GET, "/icon.png", XOWEB_ROUTE_ICON},
 };
 
 static const route_row_t k_admin[] = {

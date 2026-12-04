@@ -11,14 +11,15 @@ typedef enum { XOWEB_M_GET = 0, XOWEB_M_PUT, XOWEB_M_POST, XOWEB_M_OTHER } xoweb
 typedef enum { XOWEB_ROUTE_UNKNOWN = 0, XOWEB_ROUTE_INDEX, XOWEB_ROUTE_STATUS, XOWEB_ROUTE_CONFIG_GET,
                XOWEB_ROUTE_CONFIG_PUT, XOWEB_ROUTE_CONFIG_COMMIT, XOWEB_ROUTE_RESPONSE,
                XOWEB_ROUTE_ADMIN_PAGE, XOWEB_ROUTE_ADMIN_CONFIG_PUT, XOWEB_ROUTE_USER_GET,
-               XOWEB_ROUTE_USER_PUT } xoweb_route_t;
+               XOWEB_ROUTE_USER_PUT, XOWEB_ROUTE_MANIFEST, XOWEB_ROUTE_ICON } xoweb_route_t;
 typedef enum { XOWEB_BODY_OK = 0, XOWEB_BODY_E_TOO_LARGE, XOWEB_BODY_E_MEDIA, XOWEB_BODY_E_EMPTY } xoweb_body_err_t;
 
 /* Path compare ignores everything from the first '?'. NULL uri -> UNKNOWN. */
 xoweb_route_t xoweb_route(xoweb_method_t m, const char *uri, bool admin_server);
-/* User AP server table (V2-06): index, status and /api/user only. Admin and config routes are never in it. */
+/* User AP server table (V2-06): index, status, /api/user and the home-screen app files (V2-09b: manifest,
+ * icon) only. Admin and config routes are never in it. */
 xoweb_route_t xoweb_route_userap(xoweb_method_t m, const char *uri);
-bool xoweb_route_on_userap(xoweb_route_t r); /* INDEX, STATUS, USER_GET, USER_PUT */
+bool xoweb_route_on_userap(xoweb_route_t r); /* INDEX, STATUS, USER_GET, USER_PUT, MANIFEST, ICON */
 bool xoweb_route_needs_token(xoweb_route_t r); /* CONFIG_PUT, CONFIG_COMMIT, ADMIN_CONFIG_PUT; the user routes need none */
 bool xoweb_route_has_body(xoweb_route_t r);    /* CONFIG_PUT, ADMIN_CONFIG_PUT, USER_PUT */
 /* Body routes: content_len 0 -> E_EMPTY, > 32768 (USER_PUT: > 256) -> E_TOO_LARGE, content_type not

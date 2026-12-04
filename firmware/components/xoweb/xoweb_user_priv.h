@@ -6,5 +6,7 @@
 
 /* GET/PUT /api/user. Uses a small stack buffer, so the station server need not take its shared document buffer. */
 esp_err_t xoweb_user_route(httpd_req_t *req, xoweb_route_t route);
-/* A port 80 request from a user AP client: user AP table only (index, status, /api/user), else 404. */
+/* The embedded page assets: index (GET /), manifest and icon (V2-09b). Any other route answers 404. */
+esp_err_t xoweb_send_asset(httpd_req_t *req, xoweb_route_t route);
+/* A port 80 request from a user AP client: user AP table only (page assets, status, /api/user), else 404. */
 esp_err_t xoweb_user_ap_route(httpd_req_t *req);

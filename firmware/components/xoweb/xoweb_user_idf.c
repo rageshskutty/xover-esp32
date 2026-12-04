@@ -23,6 +23,12 @@
 #define OK_BODY           "{\"ok\":true}"
 
 extern const char index_html_start[] asm("_binary_index_html_start");
+extern const char manifest_json_start[] asm("_binary_manifest_json_start");
+extern const uint8_t icon_png_start[] asm("_binary_icon_png_start");
+extern const uint8_t icon_png_end[] asm("_binary_icon_png_end");
+
+/* The manifest and icon never change within one firmware image (V2-09b). */
+#define ASSET_CACHE "public, max-age=86400"
 
 static const char *status_line(int code)
 {
@@ -131,6 +137,25 @@ esp_err_t xoweb_user_route(httpd_req_t *req, xoweb_route_t route)
     return (route == XOWEB_ROUTE_USER_GET) ? user_get(req) : user_put(req);
 }
 
+esp_err_t xoweb_send_asset(httpd_req_t *req, xoweb_route_t route)
+{
+    switch (route) {
+    case XOWEB_ROUTE_INDEX:
+        (void)httpd_resp_set_type(req, "text/html");
+        return httpd_resp_send(req, index_html_start, HTTPD_RESP_USE_STRLEN);
+    case XOWEB_ROUTE_MANIFEST:
+        (void)httpd_resp_set_type(req, "application/manifest+json");
+        (void)httpd_resp_set_hdr(req, "Cache-Control", ASSET_CACHE);
+        return httpd_resp_send(req, manifest_json_start, HTTPD_RESP_USE_STRLEN);
+    case XOWEB_ROUTE_ICON:
+        (void)httpd_resp_set_type(req, "image/png");
+        (void)httpd_resp_set_hdr(req, "Cache-Control", ASSET_CACHE);
+        return httpd_resp_send(req, (const char *)icon_png_start, (ssize_t)(icon_png_end - icon_png_start));
+    default:
+        return send_err(req, "E_NONE");
+    }
+}
+
 /* Port 80 requests from user AP clients (the caller chose XOWEB_TABLE_USERAP): only the user AP table. */
 esp_err_t xoweb_user_ap_route(httpd_req_t *req)
 {
@@ -140,8 +165,9 @@ esp_err_t xoweb_user_ap_route(httpd_req_t *req)
     }
     switch (route) {
     case XOWEB_ROUTE_INDEX:
-        (void)httpd_resp_set_type(req, "text/html");
-        return httpd_resp_send(req, index_html_start, HTTPD_RESP_USE_STRLEN);
+    case XOWEB_ROUTE_MANIFEST:
+    case XOWEB_ROUTE_ICON:
+        return xoweb_send_asset(req, route);
     case XOWEB_ROUTE_STATUS: {
         char body[STATUS_BODY_MAX];
         const size_t n = xoapp_status_json(body, sizeof body);
