@@ -776,15 +776,15 @@
     },
     {
       "id": "V2-16",
-      "title": "DEC-PLAN decoder feature plan (WAV and other codecs; waits for a file or stream source, Q36)",
-      "state": "blocked",
+      "title": "DEC-PLAN streaming decoder plan: Vorbis, ALAC, AAC, 44.1->48 kHz resampler for Spotify Connect and AirPlay (Q36, Q37)",
+      "state": "open",
       "inferred": false,
       "tests": [],
       "model": "opus"
     },
     {
       "id": "V2-17",
-      "title": "I2S-SYNC start I2S0 and I2S1 together (Q21, later)",
+      "title": "I2S-SYNC start I2S0 and I2S1 together, with an RTOS review of every combination (Q21, later)",
       "state": "blocked",
       "inferred": false,
       "tests": [],
