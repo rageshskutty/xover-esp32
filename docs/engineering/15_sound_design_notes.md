@@ -59,3 +59,35 @@ excursion; that is the weighted peak detector. Protection changes need the admin
 | Sub driver data (Re, Xmax, power rating, thermal data if any), wiring, and an excursion export without crossover or LT | sub protection record (V2-25) |
 | Official woofer datasheet | confirming Xmax, Re, Bl, Mms, power rating |
 | Measured impedance of each built box (f0, Q) | Linkwitz transform and excursion weighting (Q35) |
+
+## 6. Mid-woofer, Peerless SM16-KVY-8, closed 11 L (UNVERIFIED note, not a configuration)
+
+Sources: the maintainer's VituixCAD enclosure file (Vb 11 L, Qa 9, Ql 19, Eg 19 V; box f0
+81.33 Hz, Q 1.0261; Linkwitz transform to 80 Hz, Q 0.707; 2nd-order high-pass 80 Hz, Q 0.71).
+Driver data from a retailer listing, not an official datasheet:
+https://diyaudiocart.com/product/peerless-sm16-kvy-8-6-5-hi-fi-woofer-kevlar/
+(Re 5.00 ohm, Bl 4.457 Tm, Mms 10.52 g, Xmax 5 mm, 50 W RMS).
+
+Filters matching the design (box, transform and high-pass give a 4th-order Linkwitz-Riley
+acoustic high-pass at 80 Hz on paper):
+
+```
+{"type": "lt",  "f_hz": 81.33, "q": 1.0261, "fp_hz": 80, "qp": 0.707, "gain_db": 0}
+{"type": "hp2", "f_hz": 80, "q": 0.7071, "gain_db": 0}
+```
+
+Calculation (linear model; stiffness from f0 and Mms): 0.324 mm peak per volt peak at low
+frequency. At 19 V rms sine: 4.5 mm peak at 80 Hz with both filters, 10.2 mm at 59 Hz without
+them. 19 V rms is about 72 W into Re, above the 50 W rating.
+
+| Protection quantity | Value |
+|---|---|
+| Peak weighting | `lp2` 81.33 Hz, Q 1.0261 (group delay at 20 Hz about 2.2 ms) |
+| Weighted peak limit, 1.5 dB excursion margin | 13.0 V peak at the amplifier output |
+| Thermal limit, 50 W into Re, 1 dB margin | 14.1 V rms |
+| Thermal time constant | not published; about 5 s is an ASSUMPTION |
+| `hold_ms` / `release_ms` | 17 / 200, starting values |
+
+Convert to dBFS with the measured amplifier output at 0 dBFS (section 5). The ceiling needs the
+measured clipping voltage. Re-derive everything if the measured box differs.
+

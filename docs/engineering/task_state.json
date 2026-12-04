@@ -891,7 +891,7 @@
     },
     {
       "id": "GATE-ADR",
-      "reason": "ADR 0018 was accepted by the maintainer on 2026-12-01 (D-LANE1 = L1-B, skew budget 100 us). ADR 0015, 0016 and 0017 are still Proposed; maintainer accept or reject. Blocks the Step 4 unblock. ADR 0019 (dspchain runtime contract) is Proposed; maintainer answers its questions Q1 to Q5 before CHAIN-RT starts."
+      "reason": "ADR 0018 was accepted by the maintainer on 2026-12-01 (D-LANE1 = L1-B, skew budget 100 us). ADR 0015, 0016 and 0017 are still Proposed; maintainer accept or reject. Blocks the Step 4 unblock. ADR 0019 (dspchain runtime contract) was accepted by the maintainer on 2026-12-05 (Q1 to Q5)."
     }
   ]
 }

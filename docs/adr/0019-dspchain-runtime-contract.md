@@ -1,5 +1,5 @@
 # ADR 0019: dspchain runtime contract (filter expansion, chain builder, RT processor, engine)
-- Status: proposed
+- Status: accepted
 - Date: 2026-12-02
 - Task: CHAIN-RT
 
@@ -82,3 +82,16 @@ A NaN or Inf in any configured slot after the hook zeroes ALL six outputs of tha
 - Q3: immediate mute step on NaN/Inf (deviation from S7).
 - Q4: `tools/check.py` counts detector weighting filters in the 96 budget. The builder counts chain filters only; PROT-STATIC must enforce the combined bound.
 - Q5: `DSPCHAIN_NUM_SLOTS` as a constant 6 in the public header instead of derived from `board_config.h` (the component must stay host-testable and cannot include it).
+
+## Maintainer decision (2026-12-05)
+Q1 to Q5 accepted.
+- Q1: the stage order is fixed in firmware; the JSON orders only the filters within a list.
+- Q2: slot map as confirmed by ADR 0023 D3.
+- Q3: all outputs mute at once on NaN or Inf. At application level the fault stays latched until
+  reboot (ADR 0023); there is no automatic unmute.
+- Q4: the 96 budget includes detector weighting filters; the configuration parser and
+  `tools/check.py` enforce the combined count.
+- Q5: six slots as a constant in the public header.
+
+This accepts the design. It is not a hardware verification; timing and behaviour on the board keep
+their own labels.
