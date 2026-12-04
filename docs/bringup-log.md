@@ -152,6 +152,22 @@ Agent capture, branch `task/V2-10a-usb-audio`, no DACs attached, native USB port
 | internal heap | user AP up with internal heap free 11483 B, largest block 7680 B (21003 / 12800 B before USB, V2-08e). Not a failure; tracked in the V2-10a PR | `product-boot-20261204-usb.txt` |
 | audio streamed from the host to the DACs | UNVERIFIED: no DACs fitted, and the app is in FAULT without them. The maintainer's bench setup (2026-12-04): board and DACs on USB power, headphones on the DAC outputs, no amps or speakers; first listen at low device and host volume (S3). Q34 | - |
 
+## V2-10c LOOPBACK-USB on the board (agent run, 2026-12-04)
+
+Agent capture with `tools/hil_loopback.py --mode usb --synth 20`, firmware commit `e997e29` (branch
+`task/V2-10c-loopback-usb`), mode `CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_USB`, no DACs attached, DAC
+mute pin low, native USB port to the laptop (Windows 11, device "Speakers (XOVER speaker)", host
+volume 100 %), console on COM4. Log: [loopback-usb-20261204-synth.txt](bringup-logs/loopback-usb-20261204-synth.txt).
+
+| check | result | evidence |
+|---|---|---|
+| USB samples equal the file sent (20 s synthetic, 959998 frames hashed) | HW-VERIFIED (agent, loopback): usb_crc 5dc4fe73 = file 5dc4fe73 | log, `[player]` and `taps` lines |
+| scaled (-30.1 dB) equals the file >> 5 | HW-VERIFIED (agent, loopback): 5b87d6fd = 5b87d6fd | log |
+| TDM slots 0/1 read back bit-exact (DSP passthrough with protection) | HW-VERIFIED (agent, loopback): rx_crc 5b87d6fd, maxdiff 0, clipped 0, peak 233637 (-31.1 dBFS) | log, `RESULT PASS` |
+| DSP task and ring | 18563 blocks, underrun 0, resync 0, tx_timeouts 0, faults 0, ring dropped 0 | log, `stats` line |
+| USB FIFO | usb_dropped 42 frames: the start gate dropping its excess at the half-level point (ADR 0031 decision 3); outside the hashed span, which matched | log |
+| analog output, DACs, listening | not covered (ADR 0024 item 4); a full-song run waits for a 48 kHz file from the maintainer | - |
+
 ## T40 lane-offset diagnostic (procedure by the agent; result row for the human)
 
 Procedure: build mode `laneoffset` (`CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y`),

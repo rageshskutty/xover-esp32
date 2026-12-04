@@ -705,9 +705,17 @@
     {
       "id": "V2-10a",
       "title": "USB speaker input, UAC1 48 kHz stereo 24-bit (ADR 0031)",
-      "state": "review",
+      "state": "merged",
       "inferred": false,
       "tests": ["test_usbpcm"],
+      "model": "opus"
+    },
+    {
+      "id": "V2-10c",
+      "title": "LOOPBACK-USB self-test: USB speaker to TDM read-back, CRC per playback (ADR 0024 amendment 2)",
+      "state": "review",
+      "inferred": false,
+      "tests": ["test_lbusb_meter"],
       "model": "opus"
     },
     {

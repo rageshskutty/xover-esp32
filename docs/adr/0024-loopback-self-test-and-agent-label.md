@@ -63,3 +63,33 @@ engine and protection, `tdm_pack`, `tdmout`, readers on core 0. Decisions:
   host by `test_loopback_dsp_model`. PASS rules and result lines are those of
   card V1-31. The label HW-VERIFIED (agent, loopback) covers the digital chain
   output only, as in item 4 above.
+
+## Amendment 2: LOOPBACK-USB (V2-10c)
+
+A third mode, `CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_USB` (USB audio on, console on
+UART0), checks the USB speaker input of ADR 0031 end to end without a DAC.
+Decisions:
+
+- E1 The audiosrc producer is the ring-paced one of LOOPBACK-DSP (D1); in this
+  mode each fill comes from the pull function instead of the tone. The pull
+  function is `xousb_pull` followed by an arithmetic shift right by 5
+  (-30.10 dB), so even a full-scale stream from the computer stays below the
+  S3 cap of -30 dBFS. The DAC mute pin is never touched (S2).
+- E2 Fixture `configs/examples/loopback_usb.json`: passthrough, slot 0 = L,
+  slot 1 = R, unity gain, with a protection block whose thresholds the scaled
+  stream never reaches, so the chain is bit-exact (24-bit in, float, q31 out).
+- E3 Three meters (`lbusb_meter`, pure, host-tested): CRC-32 (zlib) over the
+  3-byte little-endian L,R samples from the first to the last non-zero frame,
+  so latency and host padding do not matter. Taps: USB samples, scaled
+  samples, slots 0/1 read back (`word >> 8`). A playback ends after one second
+  of silence on both the USB and read-back taps; the board prints
+  `LOOPBACK-USB RESULT PASS` when scaled and read-back CRCs and frame counts
+  match and nothing clipped, then restarts the meters for the next playback.
+- E4 `tools/hil_loopback.py --mode usb` plays a WAV or a synthetic signal with
+  `tools/usb_play.py` (winmm, nothing to install) and requires, besides the
+  board's PASS, that the board's USB and scaled CRCs equal the ones computed
+  for the samples sent. That needs host volume 100 % and no Windows audio
+  processing; the board logs the host volume and mute.
+- The label HW-VERIFIED (agent, loopback) covers the digital path from the USB
+  samples to the TDM words only (item 4). Listening, analog output and the
+  host's own audio path are not covered.

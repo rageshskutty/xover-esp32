@@ -637,6 +637,15 @@ if(NOT MSVC)
     target_include_directories(lbdsp_meter PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/main)
     target_link_libraries(lbdsp_meter PUBLIC m)
 
+    add_library(lbusb_meter STATIC
+        ${CMAKE_CURRENT_LIST_DIR}/../firmware/main/lbusb_meter.c
+    )
+    target_include_directories(lbusb_meter PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/main)
+
+    add_executable(test_lbusb_meter tests/test_lbusb_meter.c)
+    target_link_libraries(test_lbusb_meter PRIVATE lbusb_meter)
+    add_test(NAME test_lbusb_meter COMMAND test_lbusb_meter)
+
     add_executable(test_audiosrc_tone tests/test_audiosrc_tone.c)
     target_link_libraries(test_audiosrc_tone PRIVATE audiosrc_tone m)
     add_test(NAME test_audiosrc_tone COMMAND test_audiosrc_tone)

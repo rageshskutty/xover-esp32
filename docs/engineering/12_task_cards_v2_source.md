@@ -77,6 +77,20 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
 - **Rules:** S2, S5, S7 (ramps on host volume and on the source switch), R1-R4 (core 0 only),
   X4 (licence, pin, ADR), X5 (no network traffic), C5 (ADR 0031, api.md).
 
+## V2-10c LOOPBACK-USB self-test (ADR 0024 amendment 2)
+- **Maintainer, 2026-12-04:** "test usb audio in loopback mode from pc to the usb to the i2s in tdm
+  and read back play a full song".
+- **Create / change:** bring-up mode `CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_USB`
+  (`bringup_loopback_usb.c`, `lbusb_meter`, fixture `configs/examples/loopback_usb.json`); the
+  ring-paced audiosrc producer and the tdmout loopback also in this mode; `tools/usb_play.py`
+  (winmm player, CRCs of the samples sent); `tools/hil_loopback.py --mode usb`. Fix the api.md and
+  ADR 0031 wording of the unpack format (signed 24-bit, not left-justified).
+- **Tests (host):** `test_lbusb_meter` (CRC equals zlib, chunking and leading/trailing silence do
+  not change it, one changed sample does, edges). Target build of the mode with `-Werror`. On the
+  board: `hil_loopback.py --mode usb` PASS with the synthetic signal and, if the maintainer shares
+  one, a full song; label HW-VERIFIED (agent, loopback), digital path only.
+- **Rules:** S2 (mute pin untouched), S3 (-30.1 dB shift), R1-R4 (DSP task unchanged), V1 (ADR 0024).
+
 ## V2-11 Documented configuration template on the admin page
 - **Maintainer, 2026-12-04:** "in the admin page there shall be a fully documented template json
   ready to download with all the configuration parameters and example configurations as required;

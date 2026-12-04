@@ -19,8 +19,8 @@
 #include "board_config.h"
 #include "tdm_pack.h"
 
-/* ADR 0024: internal loopback (din equals dout) in LOOPBACK and LOOPBACK-DSP builds. */
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK) || defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
+/* ADR 0024: internal loopback (din equals dout) in LOOPBACK, LOOPBACK-DSP and LOOPBACK-USB builds. */
+#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK) || defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP) ||     defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_USB)
 #define TDMOUT_LOOPBACK 1
 #else
 #define TDMOUT_LOOPBACK 0

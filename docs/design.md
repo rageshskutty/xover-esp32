@@ -294,6 +294,15 @@ full-block service, and deadline margin must be reported separately.
   `-30 + dspprot_static_bound_db` (0.5 dB), the S7 ramp lengths and the task
   counters over a soak. The DAC mute pin stays low. Board results are
   UNVERIFIED until captured per ADR 0024.
+- Bring-up mode LOOPBACK-USB (V2-10c, ADR 0024 amendment 2) plays what a
+  computer sends to the USB speaker through the same path: `xousb_pull`,
+  a fixed -30.1 dB shift (S3), the ring-paced producer, `dsptask`, the
+  passthrough configuration `configs/examples/loopback_usb.json` (slot 0 = L,
+  slot 1 = R, with protection), `tdm_pack`, `tdmout`, internal loopback. Three
+  CRC-32 meters (`lbusb_meter`) hash the USB samples, the scaled samples and
+  slots 0/1 read back; scaled equal to read-back proves the path bit-exact,
+  and `tools/hil_loopback.py --mode usb` compares the board's CRCs with the
+  file it played. Console on UART0; DAC mute pin low.
 
 ## 10. Security
 
