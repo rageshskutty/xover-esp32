@@ -190,10 +190,10 @@ static int test_build_rejects(void)
     REJECT((c.out[0].n_thermal = 2U, c.out[0].thermal[1].rms_tau_ms = 500.0,
             c.out[0].thermal[1].rms_threshold_dbfs = -3.0), DSPPROT_E_RANGE);
     REJECT((c.out[0].n_weighting = 1U,
-            c.out[0].weighting[0] = (dspchain_filter_t){ DSPCHAIN_F_LP2, 19.0, 0.7, 0.0 }),
+            c.out[0].weighting[0] = (dspchain_filter_t){ DSPCHAIN_F_LP2, 19.0, 0.7, 0.0, 0.0, 0.0 }),
            DSPPROT_E_RANGE);
     REJECT((c.out[0].n_weighting = 1U,
-            c.out[0].weighting[0] = (dspchain_filter_t){ DSPCHAIN_F_LP2, 50.0, 0.7, 1.0 }),
+            c.out[0].weighting[0] = (dspchain_filter_t){ DSPCHAIN_F_LP2, 50.0, 0.7, 1.0, 0.0, 0.0 }),
            DSPPROT_E_RANGE);
     /* links */
     REJECT((c.n_outputs = 2U, default_out(&c.out[1], 3U), c.n_links = 1U,
@@ -238,7 +238,7 @@ static int test_size_and_ceilings(void)
         default_out(&c.out[s], s);
         c.out[s].n_weighting = (uint8_t)DSPPROT_MAX_WEIGHTING;
         for (uint8_t k = 0U; k < DSPPROT_MAX_WEIGHTING; ++k) {
-            c.out[s].weighting[k] = (dspchain_filter_t){ DSPCHAIN_F_PEQ, 100.0 * (k + 1U), 1.0, -3.0 };
+            c.out[s].weighting[k] = (dspchain_filter_t){ DSPCHAIN_F_PEQ, 100.0 * (k + 1U), 1.0, -3.0, 0.0, 0.0 };
         }
         c.out[s].n_thermal = 2U;
         c.out[s].thermal[1].rms_threshold_dbfs = -6.0;
@@ -547,7 +547,7 @@ static int test_nan_then_reset(void)
     c.out[0].thermal[1].rms_threshold_dbfs = -9.0;
     c.out[0].thermal[1].rms_tau_ms = 200.0;
     c.out[0].n_weighting = 1U;
-    c.out[0].weighting[0] = (dspchain_filter_t){ DSPCHAIN_F_LP2, 200.0, 0.7071067811865476, 0.0 };
+    c.out[0].weighting[0] = (dspchain_filter_t){ DSPCHAIN_F_LP2, 200.0, 0.7071067811865476, 0.0, 0.0, 0.0 };
     dspprot_t *p = build(&c);
     CHECK(p != NULL);
 

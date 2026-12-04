@@ -54,7 +54,7 @@ static const char *const k_channels[DSPCHAIN_MAX_INPUTS] = {
 };
 
 static const char *const k_ftypes[] = {
-    "lp1", "hp1", "lp2", "hp2", "peq", "lshelf", "hshelf", "ap1", "ap2", "notch"
+    "lp1", "hp1", "lp2", "hp2", "peq", "lshelf", "hshelf", "ap1", "ap2", "notch", "lt"
 };
 #define CFG_N_FTYPES (sizeof k_ftypes / sizeof k_ftypes[0])
 
@@ -226,13 +226,18 @@ static bool array_in(const cJSON *it, size_t lo, size_t hi, size_t *n)
 
 /* ---------- schema pieces ---------- */
 
-enum { F_TYPE, F_F, F_Q, F_GAIN, F_N };
-static const char *const k_filter_keys[F_N] = { "type", "f_hz", "q", "gain_db" };
+/* fp_hz and qp (ADR 0036) are required for lt and rejected on every other type. */
+enum { F_TYPE, F_F, F_Q, F_GAIN, F_FP, F_QP, F_N };
+static const char *const k_filter_keys[F_N] = {
+    "type", "f_hz", "q", "gain_db", "fp_hz", "qp"
+};
+#define F_BASE_KEYS ((1U << F_TYPE) | (1U << F_F) | (1U << F_Q) | (1U << F_GAIN))
 
-static bool parse_filter(const cJSON *o, dspchain_filter_t *f)
+/* allow_lt is false for protection weighting: the detector never takes an lt. */
+static bool parse_filter(const cJSON *o, dspchain_filter_t *f, bool allow_lt)
 {
     const cJSON *k[F_N];
-    if (!obj_keys(o, k_filter_keys, F_N, (1U << F_N) - 1U, k)) return false;
+    if (!obj_keys(o, k_filter_keys, F_N, F_BASE_KEYS, k)) return false;
     if (!cJSON_IsString(k[F_TYPE])) return false;
     size_t t = 0;
     while (t < CFG_N_FTYPES && strcmp(k[F_TYPE]->valuestring, k_ftypes[t]) != 0) t++;
@@ -241,18 +246,27 @@ static bool parse_filter(const cJSON *o, dspchain_filter_t *f)
     if (!num_in(k[F_F], CFG_F_MIN_HZ, CFG_F_MAX_HZ, &f->f_hz)) return false;
     if (f->f_hz >= CFG_F_MAX_HZ) return false;
     if (!num_in(k[F_Q], CFG_Q_MIN, CFG_Q_MAX, &f->q)) return false;
-    return num_in(k[F_GAIN], CFG_FGAIN_MIN_DB, CFG_FGAIN_MAX_DB, &f->gain_db);
+    if (!num_in(k[F_GAIN], CFG_FGAIN_MIN_DB, CFG_FGAIN_MAX_DB, &f->gain_db)) return false;
+    f->fp_hz = 0.0;
+    f->qp = 0.0;
+    if (f->type != DSPCHAIN_F_LT) {
+        return k[F_FP] == NULL && k[F_QP] == NULL;
+    }
+    if (!allow_lt || k[F_FP] == NULL || k[F_QP] == NULL) return false;
+    if (!num_in(k[F_FP], CFG_F_MIN_HZ, CFG_F_MAX_HZ, &f->fp_hz)) return false;
+    if (f->fp_hz >= CFG_F_MAX_HZ) return false;
+    return num_in(k[F_QP], CFG_Q_MIN, CFG_Q_MAX, &f->qp);
 }
 
 /* filters array (max entries `max`) into f[]; *n gets the count. */
 static bool parse_filters(const cJSON *arr, size_t max, dspchain_filter_t *f,
-                          uint8_t *n)
+                          uint8_t *n, bool allow_lt)
 {
     size_t cnt = 0;
     if (!array_in(arr, 0U, max, &cnt)) return false;
     size_t i = 0;
     for (const cJSON *it = arr->child; it != NULL; it = it->next, i++) {
-        if (!parse_filter(it, &f[i])) return false;
+        if (!parse_filter(it, &f[i], allow_lt)) return false;
     }
     *n = (uint8_t)cnt;
     return true;
@@ -300,7 +314,7 @@ static bool parse_output(const cJSON *o, dspchain_out_cfg_t *out,
     out->n_in = (uint8_t)n_in;
 
     if (!parse_filters(k[O_FILT], CFG_MAX_FILTERS, out->filters,
-                       &out->n_filters)) {
+                       &out->n_filters, true)) {
         return false;
     }
     if (!num_in(k[O_GAIN], CFG_OGAIN_MIN_DB, CFG_OGAIN_MAX_DB, &out->gain_db)) {
@@ -346,7 +360,7 @@ static bool check_protection(const cJSON *p, size_t *biquads)
         if (!obj_keys(k[PO_W], k_weighting_keys, 1U, 1U, w)) return false;
         dspchain_filter_t wf[CFG_MAX_WEIGHTING];
         uint8_t nw = 0;
-        if (!parse_filters(w[0], CFG_MAX_WEIGHTING, wf, &nw)) return false;
+        if (!parse_filters(w[0], CFG_MAX_WEIGHTING, wf, &nw, false)) return false;
         *biquads += nw;
 
         if (!num_in(k[PO_PEAK], CFG_DBFS_MIN, CFG_DBFS_MAX, &v)) return false;
@@ -417,7 +431,7 @@ static err_t convert(const cJSON *root, dspchain_cfg_t *cfg)
             const cJSON *pk[P_N];
             if (!obj_keys(it, k_pre_keys, P_N, (1U << P_N) - 1U, pk)) return DSPCHAIN_CFG_E_SCHEMA;
             if (!channel_of(pk[P_CH], &p->channel)) return DSPCHAIN_CFG_E_SCHEMA;
-            if (!parse_filters(pk[P_FILT], CFG_MAX_FILTERS, p->f, &p->n)) return DSPCHAIN_CFG_E_SCHEMA;
+            if (!parse_filters(pk[P_FILT], CFG_MAX_FILTERS, p->f, &p->n, true)) return DSPCHAIN_CFG_E_SCHEMA;
         }
     }
 

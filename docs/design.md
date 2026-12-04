@@ -86,6 +86,14 @@ frozen before implementation.
 - Bessel: normalization convention must be approved against VituixCAD.
   Until decided, Bessel is rejected as E_UNSUPPORTED.
 - RBJ cookbook conventions apply to PEQ, low/high shelf, notch and all-pass.
+  Shelves take Q (ADR 0036; 0.7071 is the classic S = 1 shape).
+- Linkwitz transform `lt` (ADR 0036): one biquad with zeros at the sealed box
+  resonance (f0, Q0) and poles at the target (fp, Qp). Each polynomial is
+  bilinear-transformed with its own prewarp, so both corners land exactly; the
+  gain is 1 at Nyquist and (f0/fp)^2 toward DC. Numerator float32, denominator
+  split hi/lo like lp2/hp2. Always pair it with a subsonic high pass below fp.
+- No ready-made Linkwitz-Riley type in the JSON: LR4 = two identical lp2/hp2
+  at Q 0.7071 in a row, LR8 = four.
 
 ## 4. User DSP stage catalog
 

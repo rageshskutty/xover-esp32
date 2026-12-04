@@ -59,12 +59,22 @@ DOCS = {
                   "all members get the largest reduction of the group (keeps a stereo image "
                   "stable). An output may appear in at most one group.",
     "filter.type": "Filter shape. lp1/hp1: 1st-order low/high pass. lp2/hp2: 2nd-order low/high "
-                   "pass (q 0.7071 = Butterworth; two identical lp2/hp2 at q 0.7071 = "
-                   "Linkwitz-Riley 4th order). peq: peaking EQ. lshelf/hshelf: low/high shelf. "
-                   "ap1/ap2: 1st/2nd-order all pass (phase only). notch: band reject.",
-    "filter.f_hz": "Corner, centre or shelf frequency.",
+                   "pass (q 0.7071 = Butterworth). There is no ready-made Linkwitz-Riley type: "
+                   "LR4 is two identical lp2 (or hp2) in a row at q 0.7071, LR8 is four. "
+                   "peq: peaking EQ. lshelf/hshelf: low/high shelf. ap1/ap2: 1st/2nd-order all "
+                   "pass (phase only). notch: band reject. lt: Linkwitz transform for a sealed "
+                   "box, moves the box resonance (f_hz, q) to a target (fp_hz, qp).",
+    "filter.f_hz": "Corner, centre or shelf frequency. For lt: the box resonance f0 (measured in "
+                   "the box).",
     "filter.q": "Quality factor (bandwidth). Ignored by lp1, hp1 and ap1, but still required and "
-                "range-checked.",
+                "range-checked. Shelves: slope, 0.7071 is the classic shape, higher is steeper "
+                "with a small overshoot. For lt: the box Q (Qtc).",
+    "filter.fp_hz": "lt only (required there, rejected on every other type): target resonance fp. "
+                    "Below the box f0 the lt boosts the bass by up to (f0/fp)^2, so always put a "
+                    "subsonic high pass (for example two hp2 at q 0.7071) below fp. The example "
+                    "values are placeholders, not a measured box.",
+    "filter.qp": "lt only (required there, rejected on every other type): target Q, for example "
+                 "0.5 to 0.7071.",
     "filter.gain_db": "Gain at f_hz. Must be exactly 0 unless type is peq, lshelf or hshelf.",
     "pre.channel": "Input channel this chain filters. Must be declared in 'inputs'.",
     "pre.filters": "Filters run in order.",
@@ -108,6 +118,10 @@ def _filt(t, f, q, g=0):
     return {"type": t, "f_hz": f, "q": q, "gain_db": g}
 
 
+def _lt(f0, q0, fp, qp):
+    return {"type": "lt", "f_hz": f0, "q": q0, "gain_db": 0, "fp_hz": fp, "qp": qp}
+
+
 def _out(oid, slot, mix, filters, gain=0, polarity=1, delay=0):
     return {"id": oid, "slot": slot, "in": [{"channel": c, "weight": w} for c, w in mix],
             "filters": filters, "gain_db": gain, "polarity": polarity, "delay_samples": delay}
@@ -134,8 +148,9 @@ def example():
     sub_hp = [_filt("hp2", SUB_XO_HZ, LR_Q), _filt("hp2", SUB_XO_HZ, LR_Q)]
     woofer = sub_hp + lr4_lp + [_filt("peq", 350, 2, -2)]
     tweeter = lr4_hp + [_filt("hshelf", 8000, LR_Q, -1.5)]
-    sub = [_filt("hp2", 20, LR_Q), _filt("lp2", SUB_XO_HZ, LR_Q), _filt("lp2", SUB_XO_HZ, LR_Q),
-           _filt("notch", 45, 8)]
+    # Sealed sub: LR4 subsonic at 20 Hz, then a Linkwitz transform (placeholder box values).
+    sub = [_filt("hp2", 20, LR_Q), _filt("hp2", 20, LR_Q), _lt(45, 0.9, 30, 0.6),
+           _filt("lp2", SUB_XO_HZ, LR_Q), _filt("lp2", SUB_XO_HZ, LR_Q), _filt("notch", 45, 8)]
     tweeter_weighting = [_filt("hp2", 1000, LR_Q)]
     one_stage = [(-12, 250)]
     two_stage = [(-12, 250), (-18, 5000)]
@@ -315,6 +330,7 @@ def header(constants):
         "channels within one output mix are unique.",
         "- At most %(biquads)d filters in total over pre, output filters and protection weighting.",
         "- gain_db of a filter is 0 unless the type is peq, lshelf or hshelf.",
+        "- fp_hz and qp appear on lt filters only, and lt is not allowed in protection weighting.",
         "- Protection records cover the configured outputs exactly, one per output id.",
         "- With two thermal stages, rms_tau_ms strictly increases.",
         "- Weighting group delay at 20 Hz is at most %(gd)s ms.",
@@ -324,7 +340,11 @@ def header(constants):
         "",
         "RECIPES",
         "- Butterworth 2nd order: one lp2 or hp2 with q 0.7071.",
-        "- Linkwitz-Riley 4th order: two identical lp2 (or hp2) with q 0.7071.",
+        "- Linkwitz-Riley 4th order (LR4): two identical lp2 (or hp2) in a row with q 0.7071. "
+        "LR8: four. Butterworth 4th order: q 0.5412 then 1.3066.",
+        "- Sealed box bass extension: hp2 + hp2 at q 0.7071 below fp (subsonic), then lt with the "
+        "measured box f0 and Q in f_hz and q and the target in fp_hz and qp "
+        "(configs/example_sealed_lt.json).",
         "- Mono sub from stereo: in = L weight 0.5 and R weight 0.5.",
         "- Time alignment: delay_samples = distance difference in cm x 48000 / 34300.",
         "- More examples: configs/example_2way_sub.json (2.1), configs/example_lr4_lowpass.json, "

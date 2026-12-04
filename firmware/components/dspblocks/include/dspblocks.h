@@ -60,6 +60,9 @@ dsp_err_t dsp_design_xo(dsp_family_t family, dsp_mode_t mode, unsigned order,
                         double fc_hz, double fs_hz, dsp_cascade_t *out);
 dsp_err_t dsp_design_peq(double f_hz, double q, double gain_db, double fs_hz, dsp_sos_t *out);
 dsp_err_t dsp_design_shelf(dsp_shelf_t shape, double f_hz, double gain_db, double fs_hz, dsp_sos_t *out);
+/* RBJ shelf with Q in [0.1, 20] (ADR 0036); q = 1/sqrt(2) is dsp_design_shelf. */
+dsp_err_t dsp_design_shelf_q(dsp_shelf_t shape, double f_hz, double q, double gain_db, double fs_hz,
+                             dsp_sos_t *out);
 dsp_err_t dsp_design_allpass(double f_hz, double q, double fs_hz, dsp_sos_t *out);
 dsp_err_t dsp_design_notch(double f_hz, double q, double fs_hz, dsp_sos_t *out);
 dsp_err_t dsp_check_stable(const dsp_sos_t *s);
