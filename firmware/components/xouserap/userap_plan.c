@@ -16,6 +16,8 @@ void userap_hand_init(userap_hand_t *h, bool enabled)
     h->enabled = enabled;
     h->window = false;
     h->user_up = false;
+    h->portal = false;
+    h->portal_up = false;
 }
 
 void userap_hand_event(userap_hand_t *h, userap_ev_t ev)
@@ -23,6 +25,7 @@ void userap_hand_event(userap_hand_t *h, userap_ev_t ev)
     switch (ev) {
     case USERAP_EV_WINDOW_OPEN:
         h->window = true;
+        h->portal = false; /* the window outranks the setup network and ends it */
         break;
     case USERAP_EV_WINDOW_CLOSED:
         h->window = false;
@@ -33,6 +36,12 @@ void userap_hand_event(userap_hand_t *h, userap_ev_t ev)
     case USERAP_EV_DISABLE:
         h->enabled = false;
         break;
+    case USERAP_EV_PORTAL_OPEN:
+        h->portal = !h->window;
+        break;
+    case USERAP_EV_PORTAL_CLOSE:
+        h->portal = false;
+        break;
     default:
         break;
     }
@@ -40,13 +49,19 @@ void userap_hand_event(userap_hand_t *h, userap_ev_t ev)
 
 userap_act_t userap_hand_next(const userap_hand_t *h)
 {
-    if (h->user_up && (h->window || !h->enabled)) {
+    if (h->user_up && (h->window || !h->enabled || h->portal)) {
         return USERAP_ACT_STOP_USER;
     }
-    if (!h->user_up && !h->window && h->enabled) {
-        return USERAP_ACT_START_USER;
+    if (h->portal_up && (h->window || !h->portal)) {
+        return USERAP_ACT_STOP_PORTAL;
     }
-    return USERAP_ACT_NONE;
+    if (h->user_up || h->portal_up || h->window) {
+        return USERAP_ACT_NONE;
+    }
+    if (h->portal) {
+        return USERAP_ACT_START_PORTAL;
+    }
+    return h->enabled ? USERAP_ACT_START_USER : USERAP_ACT_NONE;
 }
 
 void userap_hand_done(userap_hand_t *h, userap_act_t act, bool ok)
@@ -55,12 +70,17 @@ void userap_hand_done(userap_hand_t *h, userap_act_t act, bool ok)
         h->user_up = false;
     } else if (act == USERAP_ACT_START_USER) {
         h->user_up = ok && !h->window;
+    } else if (act == USERAP_ACT_STOP_PORTAL) {
+        h->portal_up = false;
+    } else if (act == USERAP_ACT_START_PORTAL) {
+        h->portal_up = ok && !h->window;
+        h->portal = h->portal && ok;
     }
 }
 
 bool userap_hand_admin_ap_allowed(const userap_hand_t *h)
 {
-    return !h->user_up;
+    return !h->user_up && !h->portal_up;
 }
 
 bool userap_pass_valid(const char *pass)

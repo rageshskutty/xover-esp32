@@ -26,4 +26,12 @@ esp_err_t xouserap_set_enabled(bool on);         /* persisted */
 /* One console line: ssid, passphrase and on/off. The only place the passphrase leaves this component. */
 void xouserap_show(char *out, size_t cap);
 
+/* Setup network `xover-connect` (ADR 0034, V2-13). It replaces the user AP while it is up; its port 80
+ * clients get the setup table only. */
+bool xouserap_portal_up(void);                       /* any task */
+esp_err_t xouserap_portal_request(void);             /* button or console: open it (or restart its 5 min) */
+void xouserap_portal_saved(void);                    /* the page stored a network: close in 3 s, then join */
+/* JSON list of the networks found when it opened (portal_scan_json); 0 if cap is too small. Any task. */
+size_t xouserap_portal_scan_json(char *out, size_t cap);
+
 #endif /* XOUSERAP_H */

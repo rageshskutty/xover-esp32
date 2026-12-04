@@ -393,7 +393,26 @@ close reason; the two are never requested together. `userap_pass_valid` (8..63 p
 `xouserap_is_up`. NVS namespace `xover_sec`, keys `uap_pass` (string) and `uap_on` (u8, default on); the
 passphrase is never logged. `xonet_ap_start_wpa2(ssid, pass, channel, max_stations)`: visible WPA2-PSK soft-AP
 (the user AP uses up to 4 clients and the admin AP channel setting). `adminwin_idf_set_handover(before, after)`:
-hooks around the admin AP start and stop. Console: `userap set <pass>|show|off|on`.
+hooks around the admin AP start and stop. Console: `userap set <pass>|show|off|on|setup`.
+
+Setup network (ADR 0034, V2-13). `portal_plan.h`, pure C: `portal_trig_init/request/saved/failed/tick` and
+`portal_trig_take_join` decide when `xover-connect` opens (no network stored; a stored network not joined
+for `PORTAL_UNREACH_MS` 120 s, once per outage, re-armed by a join or a save; on request) and closes
+(`PORTAL_OPEN_MS` 300 s, `PORTAL_SAVE_CLOSE_MS` 3 s after a save, or the admin window). `portal_dns_answer`
+answers one standard query with exactly one question: type A class IN gets one A record (TTL 60 s) with the
+setup address, any other type NOERROR without an answer; malformed queries, responses, other opcodes,
+compression in the question, names over 255 bytes and messages over 512 bytes are dropped.
+`portal_scan_merge` (no hidden names, strongest entry per name, strongest first, at most 16) and
+`portal_scan_json` (`{"aps":[{"ssid":"...","rssi":-50,"open":false}]}`, names JSON-escaped).
+`userap_plan.h` gains `USERAP_EV_PORTAL_OPEN/CLOSE` and `USERAP_ACT_START/STOP_PORTAL`: rank admin window,
+then setup network, then user AP; never two up; a failed setup start drops the request.
+`xouserap.h` gains `xouserap_portal_up`, `xouserap_portal_request`, `xouserap_portal_saved`,
+`xouserap_portal_scan_json`. Its task (`xo_setup`, core 0) ticks the triggers every 200 ms, answers DNS on
+UDP 53 only for soft-AP clients while the setup network is up, scans once after it opens, and calls
+`xonet_sta_reload` after a save has closed it. `xonet_ap_start_setup(ssid, channel, max_stations)`: visible,
+open, APSTA; the station neither joins nor retries while it is up. `adminwin_idf_set_portal(request, up)`:
+the gesture hook and the LED source. `prov_gesture_take_portal` (hold 2 s, release, no second press within
+3 s) and `prov_gesture_status_level` (setup up: 250 ms blink; station connected: on; else off).
 
 ### 2.5 xocfg: cfgstore (ADR 0023 D5)
 
@@ -524,9 +543,21 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 | GET | `/admin/template.jsonc` (8080) | no | - | documented configuration template (`text/plain; charset=utf-8`, `Content-Disposition: attachment`), V2-11, ADR 0032 |
 
 Port 80 serves both networks (ADR 0028 decision 4, amended by V2-06b). `xoweb_pick_table(on_sta, from_ap,
-userap_up)` picks the route table per request: station clients get the station routes above; clients of
+userap_up, portal_up)` picks the route table per request: station clients get the station routes above; clients of
 the user AP (WPA2 soft-AP) get only `/`, `/manifest.json`, `/icon.png`, `/api/status`, `GET` and
 `PUT /api/user`, `GET` and `PUT /api/wifi` (V2-12), and only while the user AP is up; any other client (an admin AP client) gets `E_NONE`. The `/api/user` routes need no token.
+While the setup network `xover-connect` is up (V2-13, ADR 0034) its clients get `XOWEB_TABLE_PORTAL` only
+(`xoweb_route_portal`):
+
+| Method | Path (setup network only) | Token | Body | Answer |
+|---|---|---|---|---|
+| GET | `/` | no | - | `setup.html` (`Cache-Control: no-store`) |
+| GET | `/api/scan` | no | - | `{"aps":[{"ssid":"Home","rssi":-50,"open":false}]}` (found when it opened) |
+| PUT | `/api/setup` | no | `{"ssid":"...","pass":"..."}`, at most 512 bytes | `{"ok":true}` (stored; closes in 3 s, then joins); `E_SCHEMA`, `E_IO` |
+| GET | any other path | no | - | `302` to `http://192.168.4.1/` (phones then show the page) |
+
+Other methods on other paths get `E_NONE`. `xoweb_wifi_parse_setup` checks the `PUT /api/setup` body with
+the `PUT /api/wifi` rules but exactly the two keys `ssid` and `pass`.
 `xoweb_route_t` gains `XOWEB_ROUTE_MANIFEST` and `XOWEB_ROUTE_ICON` (V2-09b, ADR 0028 amendment
 2026-12-04); `xoweb_route_on_userap` is true for both. They are embedded constants served without
 the shared document buffer. Since V2-12 the page has a Wi-Fi password input, shown only when `GET /api/wifi`
@@ -534,7 +565,7 @@ answers (user AP clients); browsers may flag it as not secure over HTTP, while t
 
 `xoweb_wifi.h` (pure, host-tested, V2-12, ADR 0033): `xoweb_wifi_parse(body, &req)` checks the
 `PUT /api/wifi` body (exactly `ssid` 1..32 bytes, `pass` empty or 8..64, `code` 10 characters, no
-other key, no ` `) and wipes `req` on any error; `xoweb_wifi_code_eq` compares the setup code in
+other key, no `\u0000`) and wipes `req` on any error; `xoweb_wifi_code_eq` compares the setup code in
 constant time; `xoweb_wifi_locked(fails)` is true from 5 wrong codes; `xoweb_wifi_req_wipe`. The
 handler checks bounds, lockout, schema, code, then `xosec_nvs_wifi_set` and `xonet_sta_reload`; the
 setup code is the BLE proof of possession (`xoprov_pop_get`). `xoweb_req.h` gains

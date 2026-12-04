@@ -48,12 +48,14 @@ void prov_gesture_sample(prov_gesture_t *g, bool pressed, bool window_open, uint
 
     if (window_open) {
         g->event = false;
+        g->portal = false;
         cancel(g, pressed);
         return;
     }
     if (g->state == PROV_GESTURE_GAP && elapsed(now_ms, g->since_ms, PROV_GESTURE_GAP_MS)) {
         cancel(g, pressed);
         g->state = PROV_GESTURE_IDLE; /* a press now is a fresh first press */
+        g->portal = true;             /* no second press: the setup network (ADR 0034) */
     }
 
     switch (g->state) {
@@ -112,6 +114,23 @@ bool prov_gesture_take_event(prov_gesture_t *g)
         return false;
     }
     g->event = false;
+    return true;
+}
+
+bool prov_gesture_status_level(bool setup_up, bool sta_connected, uint32_t now_ms)
+{
+    if (setup_up) {
+        return ((now_ms / PROV_GESTURE_SETUP_BLINK_MS) % 2U) == 0U;
+    }
+    return sta_connected;
+}
+
+bool prov_gesture_take_portal(prov_gesture_t *g)
+{
+    if (g == NULL || !g->portal) {
+        return false;
+    }
+    g->portal = false;
     return true;
 }
 

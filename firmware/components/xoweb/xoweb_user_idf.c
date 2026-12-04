@@ -3,6 +3,7 @@
  * clients get the station table, user AP clients only the user AP table (index, status, /api/user); no
  * token, the network is the access control. Runtime UNVERIFIED.
  * /api/wifi (V2-12, ADR 0033): station Wi-Fi setup, user AP only, gated by the device setup code.
+ * Setup network table (V2-13, ADR 0034): page, scan list and PUT /api/setup for `xover-connect` clients.
  */
 #include "xoweb_user_priv.h"
 
@@ -17,7 +18,9 @@
 #include "xoapp.h"
 #include "xonet.h"
 #include "xoprov.h"
+#include "portal_plan.h"
 #include "xosec_nvs.h"
+#include "xouserap.h"
 #include "xoweb_req.h"
 #include "xoweb_wifi.h"
 
@@ -34,6 +37,8 @@
 #define IP_SHIFT_1        8U
 #define IP_SHIFT_2        16U
 #define IP_SHIFT_3        24U
+#define PORTAL_HOME       "http://192.168.4.1/" /* the soft-AP address (esp_netif default) */
+#define HTTP_FOUND        302
 
 _Static_assert(XOWEB_WIFI_PUT_MAX == XOWEB_WIFI_BODY_MAX, "route cap and parser cap must agree");
 _Static_assert(XOWEB_WIFI_CODE_LEN + 1U == XOPROV_POP_CAP, "setup code is the BLE proof of possession");
@@ -43,6 +48,7 @@ static uint32_t s_wifi_fails; /* wrong setup codes since boot; only the httpd ta
 
 extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char manifest_json_start[] asm("_binary_manifest_json_start");
+extern const char setup_html_start[] asm("_binary_setup_html_start");
 extern const uint8_t icon_png_start[] asm("_binary_icon_png_start");
 extern const uint8_t icon_png_end[] asm("_binary_icon_png_end");
 
@@ -53,6 +59,7 @@ static const char *status_line(int code)
 {
     switch (code) {
     case 200: return "200 OK";
+    case 302: return "302 Found";
     case 400: return "400 Bad Request";
     case 404: return "404 Not Found";
     case 409: return "409 Conflict";
@@ -214,6 +221,72 @@ static esp_err_t wifi_put(httpd_req_t *req)
         ESP_LOGE(TAG, "wifi setup: station reload failed, the stored network applies after reboot");
     }
     return rc;
+}
+
+/* PUT /api/setup (ADR 0034): body bounds, schema, store; then the setup network closes and the station
+ * joins. No setup code: the open network is short-lived and single-client instead. */
+static esp_err_t setup_put(httpd_req_t *req)
+{
+    char type[HDR_TYPE_MAX];
+    const char *ct = NULL;
+    if (httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof type) != ESP_ERR_NOT_FOUND) {
+        ct = type;
+    }
+    const xoweb_body_err_t be = xoweb_check_body(XOWEB_ROUTE_PORTAL_SETUP, req->content_len, ct);
+    if (be != XOWEB_BODY_OK) {
+        return send_err(req, body_err_name(be));
+    }
+    char body[WIFI_BODY_CAP];
+    if (!recv_body(req, body)) {
+        return ESP_FAIL;
+    }
+    xoweb_wifi_req_t w;
+    const xoweb_wifi_err_t pe = xoweb_wifi_parse_setup(body, &w);
+    (void)memset(body, 0, sizeof body);
+    if (pe != XOWEB_WIFI_OK) {
+        return send_err(req, "E_SCHEMA");
+    }
+    const esp_err_t se = xosec_nvs_wifi_set(w.ssid, w.pass);
+    xoweb_wifi_req_wipe(&w);
+    if (se != ESP_OK) {
+        return send_err(req, "E_IO");
+    }
+    ESP_LOGI(TAG, "setup: station network stored from the setup network page");
+    const esp_err_t rc = send_json(req, OK_BODY, strlen(OK_BODY));
+    xouserap_portal_saved(); /* closes in 3 s, then the station joins */
+    return rc;
+}
+
+static esp_err_t portal_scan(httpd_req_t *req)
+{
+    static char json[PORTAL_SCAN_JSON]; /* one httpd task: a static buffer keeps the stack small */
+    const size_t n = xouserap_portal_scan_json(json, sizeof json);
+    return (n == 0U) ? send_err(req, "E_BUSY") : send_json(req, json, n);
+}
+
+esp_err_t xoweb_portal_route(httpd_req_t *req)
+{
+    const xoweb_method_t m = method_of(req);
+    switch (xoweb_route_portal(m, req->uri)) {
+    case XOWEB_ROUTE_PORTAL_PAGE:
+        (void)httpd_resp_set_type(req, "text/html");
+        (void)httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+        return httpd_resp_send(req, setup_html_start, HTTPD_RESP_USE_STRLEN);
+    case XOWEB_ROUTE_PORTAL_SCAN:
+        return portal_scan(req);
+    case XOWEB_ROUTE_PORTAL_SETUP:
+        return setup_put(req);
+    default:
+        break;
+    }
+    if (m != XOWEB_M_GET) {
+        return send_err(req, "E_NONE");
+    }
+    /* phone and laptop connectivity probes land here: the redirect makes them show the setup page */
+    (void)httpd_resp_set_status(req, status_line(HTTP_FOUND));
+    (void)httpd_resp_set_hdr(req, "Location", PORTAL_HOME);
+    (void)httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+    return httpd_resp_send(req, NULL, 0);
 }
 
 esp_err_t xoweb_user_route(httpd_req_t *req, xoweb_route_t route)

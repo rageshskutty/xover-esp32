@@ -52,6 +52,11 @@ esp_err_t adminwin_idf_set_routes(const httpd_uri_t *routes, size_t n);
  * before adminwin_idf_start (ESP_ERR_INVALID_STATE afterwards). NULL hooks are allowed. */
 esp_err_t adminwin_idf_set_handover(bool (*before_ap)(void), void (*after_ap)(void));
 
+/* Setup network hooks (ADR 0034, V2-13): request runs in the glue task when the button gesture asks for
+ * the setup network (prov_gesture_take_portal); up() selects the LED pattern (fast blink). Call before
+ * adminwin_idf_start (ESP_ERR_INVALID_STATE afterwards). NULL hooks are allowed. */
+esp_err_t adminwin_idf_set_portal(void (*request)(void), bool (*up)(void));
+
 /* For route handlers: true only for a request from a client of the admin AP,
  * received on the AP interface. Callers answer anything else like an unknown path. */
 bool adminwin_idf_request_from_ap(httpd_req_t *req);

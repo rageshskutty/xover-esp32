@@ -90,6 +90,8 @@ static portMUX_TYPE s_snap_lock = portMUX_INITIALIZER_UNLOCKED;
 static adminwin_led_t s_last_led = ADMINWIN_LED_OFF;
 static bool (*s_before_ap)(void);         /* user AP hand-over hooks, set before start */
 static void (*s_after_ap)(void);
+static void (*s_portal_request)(void);    /* setup network hooks (ADR 0034), set before start */
+static bool (*s_portal_up)(void);
 
 static uint32_t now_ms(void)
 {
@@ -167,6 +169,16 @@ esp_err_t adminwin_idf_set_handover(bool (*before_ap)(void), void (*after_ap)(vo
     }
     s_before_ap = before_ap;
     s_after_ap = after_ap;
+    return ESP_OK;
+}
+
+esp_err_t adminwin_idf_set_portal(void (*request)(void), bool (*up)(void))
+{
+    if (s_queue != NULL) {
+        return ESP_ERR_INVALID_STATE; /* the glue task reads the hooks: set them before start */
+    }
+    s_portal_request = request;
+    s_portal_up = up;
     return ESP_OK;
 }
 
@@ -375,6 +387,10 @@ static void admin_task(void *arg)
         prov_gesture_sample(&pg, pressed, adminwin_is_open(&aw), t);
         /* The gesture's second press is hidden from the admin hold detector (ADR 0027). */
         adminwin_button(&aw, pressed && !prov_gesture_consumed(&pg), t);
+        if (prov_gesture_take_portal(&pg) && s_portal_request != NULL) {
+            ESP_LOGI(TAG, "setup network gesture");
+            s_portal_request();
+        }
         if (prov_gesture_take_event(&pg)) {
             /* ADR 0027: set the one-shot flag and reboot into provisioning mode (outputs stay muted). */
             ESP_LOGI(TAG, "enter provisioning gesture");
@@ -445,9 +461,14 @@ static void admin_task(void *arg)
             pg_last_led = pled;
             pg_led_since = t;
         }
-        const bool lit = (led != ADMINWIN_LED_OFF)
-                             ? adminwin_led_level(led, (uint32_t)(t - led_since))
-                             : prov_gesture_led_level(pled, (uint32_t)(t - pg_led_since));
+        bool lit = false;
+        if (led != ADMINWIN_LED_OFF) {
+            lit = adminwin_led_level(led, (uint32_t)(t - led_since));
+        } else if (pled != PROV_GESTURE_LED_OFF) {
+            lit = prov_gesture_led_level(pled, (uint32_t)(t - pg_led_since));
+        } else {
+            lit = prov_gesture_status_level(s_portal_up != NULL && s_portal_up(), xonet_sta_connected(), t);
+        }
         if (gpio_set_level((gpio_num_t)XOVER_PIN_ADMIN_LED, lit ? LED_ON_LEVEL : (1 - LED_ON_LEVEL)) != ESP_OK) {
             ESP_LOGE(TAG, "admin LED write failed");
         }

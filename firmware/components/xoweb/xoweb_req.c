@@ -40,6 +40,12 @@ static const route_row_t k_userap[] = {
     {XOWEB_M_PUT, "/api/wifi", XOWEB_ROUTE_WIFI_PUT},
 };
 
+static const route_row_t k_portal[] = {
+    {XOWEB_M_GET, "/", XOWEB_ROUTE_PORTAL_PAGE},
+    {XOWEB_M_GET, "/api/scan", XOWEB_ROUTE_PORTAL_SCAN},
+    {XOWEB_M_PUT, "/api/setup", XOWEB_ROUTE_PORTAL_SETUP},
+};
+
 static const route_row_t k_admin[] = {
     {XOWEB_M_GET, "/", XOWEB_ROUTE_ADMIN_PAGE},
     {XOWEB_M_GET, "/admin", XOWEB_ROUTE_ADMIN_PAGE},
@@ -87,6 +93,11 @@ xoweb_route_t xoweb_route_userap(xoweb_method_t m, const char *uri)
     return lookup(k_userap, sizeof k_userap / sizeof k_userap[0], m, uri);
 }
 
+xoweb_route_t xoweb_route_portal(xoweb_method_t m, const char *uri)
+{
+    return lookup(k_portal, sizeof k_portal / sizeof k_portal[0], m, uri);
+}
+
 bool xoweb_route_on_userap(xoweb_route_t r)
 {
     for (size_t i = 0U; i < sizeof k_userap / sizeof k_userap[0]; i++) {
@@ -105,7 +116,7 @@ bool xoweb_route_needs_token(xoweb_route_t r)
 bool xoweb_route_has_body(xoweb_route_t r)
 {
     return r == XOWEB_ROUTE_CONFIG_PUT || r == XOWEB_ROUTE_ADMIN_CONFIG_PUT || r == XOWEB_ROUTE_USER_PUT ||
-           r == XOWEB_ROUTE_WIFI_PUT;
+           r == XOWEB_ROUTE_WIFI_PUT || r == XOWEB_ROUTE_PORTAL_SETUP;
 }
 
 static char lower(char c)
@@ -138,7 +149,7 @@ xoweb_body_err_t xoweb_check_body(xoweb_route_t r, size_t content_len, const cha
     size_t cap = XOWEB_BODY_MAX;
     if (r == XOWEB_ROUTE_USER_PUT) {
         cap = XOWEB_USER_BODY_MAX;
-    } else if (r == XOWEB_ROUTE_WIFI_PUT) {
+    } else if (r == XOWEB_ROUTE_WIFI_PUT || r == XOWEB_ROUTE_PORTAL_SETUP) {
         cap = XOWEB_WIFI_PUT_MAX;
     }
     if (content_len > cap) {
@@ -190,12 +201,18 @@ bool xoweb_request_on_sta(uint32_t local_ip, uint32_t sta_ip)
     return sta_ip != 0U && local_ip == sta_ip;
 }
 
-xoweb_table_t xoweb_pick_table(bool on_sta, bool from_ap, bool userap_up)
+xoweb_table_t xoweb_pick_table(bool on_sta, bool from_ap, bool userap_up, bool portal_up)
 {
     if (on_sta) {
         return XOWEB_TABLE_STA;
     }
-    return (from_ap && userap_up) ? XOWEB_TABLE_USERAP : XOWEB_TABLE_NONE;
+    if (!from_ap) {
+        return XOWEB_TABLE_NONE;
+    }
+    if (portal_up) {
+        return XOWEB_TABLE_PORTAL;
+    }
+    return userap_up ? XOWEB_TABLE_USERAP : XOWEB_TABLE_NONE;
 }
 
 bool xoweb_query_id(const char *uri, char *id, size_t cap)

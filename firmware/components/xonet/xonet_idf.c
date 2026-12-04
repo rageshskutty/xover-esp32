@@ -39,6 +39,7 @@ static atomic_bool s_connected = false;
 static atomic_uint s_last_reason;   /* last disconnect reason; 0 = none since the last join or reload */
 static atomic_uint s_ap_clients;    /* stations on the soft-AP: while > 0 the station does not scan */
 static atomic_uint s_retry_s;       /* next retry delay in seconds */
+static atomic_bool s_setup = false; /* the setup network is up: the station neither joins nor retries (ADR 0034) */
 
 static void retry_reset(void)
 {
@@ -59,7 +60,7 @@ static void retry_arm(int64_t us)
 static void reconnect_cb(void *arg)
 {
     (void)arg;
-    if (atomic_load(&s_ap_clients) > 0U) {
+    if (atomic_load(&s_ap_clients) > 0U || atomic_load(&s_setup)) {
         retry_arm(RECONNECT_US);
         return;
     }
@@ -70,7 +71,11 @@ static void net_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        (void)esp_wifi_connect();
+        if (s_have_sta && !atomic_load(&s_setup)) {
+            (void)esp_wifi_connect();
+        } else if (s_have_sta) {
+            retry_arm(RECONNECT_US); /* joins once the setup network has closed */
+        }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         atomic_store(&s_connected, false);
         const wifi_event_sta_disconnected_t *ev = (const wifi_event_sta_disconnected_t *)data;
@@ -176,15 +181,17 @@ esp_err_t xonet_start(void)
     return rc;
 }
 
-/* Shared by the admin AP and the user AP: mode, config, start. Takes the finished AP config. */
-static esp_err_t ap_apply(wifi_config_t *cfg)
+/* Shared by the admin AP, the user AP and the setup network: mode, config, start. Takes the finished AP
+ * config. setup: APSTA even without credentials (the scan needs the station), station joins held. */
+static esp_err_t ap_apply(wifi_config_t *cfg, bool setup)
 {
     esp_err_t rc = xonet_start();
     if (rc != ESP_OK) {
         return rc;
     }
     s_ap_on = true; /* xonet_ap_stop tolerates a partial start */
-    rc = esp_wifi_set_mode(s_have_sta ? WIFI_MODE_APSTA : WIFI_MODE_AP);
+    atomic_store(&s_setup, setup);
+    rc = esp_wifi_set_mode((s_have_sta || setup) ? WIFI_MODE_APSTA : WIFI_MODE_AP);
     if (rc == ESP_OK) {
         rc = esp_wifi_set_config(WIFI_IF_AP, cfg);
     }
@@ -220,7 +227,7 @@ esp_err_t xonet_ap_start(const char *ssid, uint8_t channel)
     cfg.ap.authmode = WIFI_AUTH_OPEN; /* maintainer decision 2026-12-03, ADR 0022 */
     cfg.ap.ssid_hidden = 1U;
     cfg.ap.max_connection = (uint8_t)AP_MAX_STATIONS;
-    return ap_apply(&cfg);
+    return ap_apply(&cfg, false);
 }
 
 esp_err_t xonet_ap_start_wpa2(const char *ssid, const char *pass, uint8_t channel, uint8_t max_stations)
@@ -242,9 +249,26 @@ esp_err_t xonet_ap_start_wpa2(const char *ssid, const char *pass, uint8_t channe
     cfg.ap.authmode = WIFI_AUTH_WPA2_PSK;
     cfg.ap.ssid_hidden = 0U;
     cfg.ap.max_connection = max_stations;
-    const esp_err_t rc = ap_apply(&cfg);
+    const esp_err_t rc = ap_apply(&cfg, false);
     (void)memset(&cfg, 0, sizeof(cfg));
     return rc;
+}
+
+esp_err_t xonet_ap_start_setup(const char *ssid, uint8_t channel, uint8_t max_stations)
+{
+    if (ssid == NULL || max_stations == 0U) {
+        return ESP_ERR_INVALID_ARG;
+    }
+    wifi_config_t cfg;
+    (void)memset(&cfg, 0, sizeof(cfg));
+    if (!ap_fill_ssid(&cfg, ssid)) {
+        return ESP_ERR_INVALID_SIZE;
+    }
+    cfg.ap.channel = channel;
+    cfg.ap.authmode = WIFI_AUTH_OPEN; /* ADR 0034: open, visible, short-lived */
+    cfg.ap.ssid_hidden = 0U;
+    cfg.ap.max_connection = max_stations;
+    return ap_apply(&cfg, true);
 }
 
 esp_err_t xonet_ap_stop(void)
@@ -254,6 +278,7 @@ esp_err_t xonet_ap_stop(void)
     }
     s_ap_on = false;
     atomic_store(&s_ap_clients, 0U);
+    atomic_store(&s_setup, false);
     if (s_have_sta) {
         return esp_wifi_set_mode(WIFI_MODE_STA);
     }

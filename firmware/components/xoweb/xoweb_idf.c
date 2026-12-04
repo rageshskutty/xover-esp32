@@ -261,8 +261,11 @@ static esp_err_t do_route(httpd_req_t *req, xoweb_route_t route)
 static esp_err_t handler(httpd_req_t *req)
 {
     const bool on_sta = request_on_sta(req);
-    const xoweb_table_t table =
-        xoweb_pick_table(on_sta, !on_sta && adminwin_idf_request_from_ap(req), xouserap_is_up());
+    const xoweb_table_t table = xoweb_pick_table(on_sta, !on_sta && adminwin_idf_request_from_ap(req),
+                                                 xouserap_is_up(), xouserap_portal_up());
+    if (table == XOWEB_TABLE_PORTAL) {
+        return xoweb_portal_route(req); /* setup network clients: setup page, scan list and save only */
+    }
     if (table == XOWEB_TABLE_USERAP) {
         return xoweb_user_ap_route(req); /* user AP clients: index, status and /api/user only */
     }
