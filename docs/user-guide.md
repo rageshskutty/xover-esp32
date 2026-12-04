@@ -137,6 +137,14 @@ still empty.
    device then runs its normal boot-like path with the new protection record.
    Outputs stay muted until a valid configuration is active (section 2).
 
+**Configuration template.** The admin page also offers "Download documented template (.jsonc)":
+a complete example (2-way stereo plus a sub) where every key has a comment with its meaning,
+type, unit, allowed range or values and array limits, plus the rules the schema alone does not show.
+Its protection numbers are examples only, not limits for your drivers. The device accepts strict JSON
+only, so delete every line that starts with `//` before uploading, or press "Download as plain JSON",
+which does that for you. The same file is in the repository as `web/config-template.jsonc`, and
+without comments as `configs/example_template.json`.
+
 If the upload is rejected, the page shows the error code (section 7). A failed
 attempt counts toward the 5-attempt limit, and rate limiting allows one
 attempt per second. If the window has closed, hold the admin button for 5

@@ -1,0 +1,500 @@
+// xover-esp32 configuration template (config JSON v1), generated from configs/schema.json
+// by tools/gen_config_template.py. Do not edit by hand: change the schema or the generator.
+//
+// HOW TO USE
+// 1. Save a copy, edit the values, keep the keys you need.
+// 2. Delete every line that starts with // (the device accepts strict JSON only). The admin
+// page's 'Download as plain JSON' button does this for you.
+// 3. Upload: station page (port 80, upload token) for everything except protection; the admin
+// page (port 8080, admin window open, upload token) when protection changes.
+//
+// PROTECTION IS HUMAN-ONLY. Every protection number below is an EXAMPLE VALUE ONLY, NOT A
+// RECOMMENDED LIMIT. Protection values are set by the maintainer from the driver and amplifier
+// data (docs/bringup-log.md).
+//
+// Schema lines read: type; unit; range [min, max] (')' = max excluded); enum values; array item
+// limits. 'required' keys must be present; unknown keys are rejected.
+//
+// RULES BEYOND THE SCHEMA (checked by the firmware and tools/check.py)
+// - Output ids and slots are unique; at most 6 outputs on slots 0..5.
+// - Every channel used in pre or in an output mix is declared in inputs; pre channels and the
+// channels within one output mix are unique.
+// - At most 96 filters in total over pre, output filters and protection weighting.
+// - gain_db of a filter is 0 unless the type is peq, lshelf or hshelf.
+// - Protection records cover the configured outputs exactly, one per output id.
+// - With two thermal stages, rms_tau_ms strictly increases.
+// - Weighting group delay at 20 Hz is at most 10 ms.
+// - The peak static gain of each output chain stays within its peak_gain_cap_db (default 18 dB)
+// and within peak_gain_limit_db when set.
+// - A link names known outputs, and an output appears in at most one link group.
+//
+// RECIPES
+// - Butterworth 2nd order: one lp2 or hp2 with q 0.7071.
+// - Linkwitz-Riley 4th order: two identical lp2 (or hp2) with q 0.7071.
+// - Mono sub from stereo: in = L weight 0.5 and R weight 0.5.
+// - Time alignment: delay_samples = distance difference in cm x 48000 / 34300.
+// - More examples: configs/example_2way_sub.json (2.1), configs/example_lr4_lowpass.json,
+// configs/example_lr_difference.json (L-R), configs/examples/stereo_all_dacs.json.
+{
+  // v (required): Configuration format version.
+  // Schema: constant 1.
+  "v": 1,
+  // fs (required): Sample rate. Only 48 kHz is supported in v1.
+  // Schema: constant 48000.
+  "fs": 48000,
+  // inputs (required): Input channels this configuration uses. Every channel named in 'pre' or
+  // in an output's 'in' list must be declared here.
+  // Schema: array; 1..6 items; no duplicates; items one of "L", "R", "C", "LFE", "SL", "SR".
+  "inputs": ["L", "R"],
+  // pre (optional): Optional filter chains applied to an input channel before it is mixed into
+  // the outputs (for example a room-mode cut shared by all outputs). At most one entry per
+  // channel.
+  // Schema: array; 0..6 items; items are pre objects.
+  "pre": [
+    {
+      // channel (required): Input channel this chain filters. Must be declared in 'inputs'.
+      // Schema: one of "L", "R", "C", "LFE", "SL", "SR".
+      "channel": "L",
+      // filters (required): Filters run in order.
+      // Schema: array; 0..16 items; items are filter objects.
+      "filters": [
+        {
+          // type (required): Filter shape. lp1/hp1: 1st-order low/high pass. lp2/hp2: 2nd-order
+          // low/high pass (q 0.7071 = Butterworth; two identical lp2/hp2 at q 0.7071 =
+          // Linkwitz-Riley 4th order). peq: peaking EQ. lshelf/hshelf: low/high shelf. ap1/ap2:
+          // 1st/2nd-order all pass (phase only). notch: band reject.
+          // Schema: one of "lp1", "hp1", "lp2", "hp2", "peq", "lshelf", "hshelf", "ap1", "ap2",
+          // "notch".
+          "type": "peq",
+          // f_hz (required): Corner, centre or shelf frequency.
+          // Schema: number; unit Hz; range [20, 21600).
+          "f_hz": 63,
+          // q (required): Quality factor (bandwidth). Ignored by lp1, hp1 and ap1, but still
+          // required and range-checked.
+          // Schema: number; range [0.1, 20].
+          "q": 4,
+          // gain_db (required): Gain at f_hz. Must be exactly 0 unless type is peq, lshelf or
+          // hshelf.
+          // Schema: number; unit dB; range [-24, 12].
+          "gain_db": -3
+        }
+      ]
+    },
+    {
+      "channel": "R",
+      "filters": [
+        {
+          "type": "peq",
+          "f_hz": 63,
+          "q": 4,
+          "gain_db": -3
+        }
+      ]
+    }
+  ],
+  // outputs (required): The DAC outputs. Each output mixes inputs, runs its filter chain, gain,
+  // polarity and delay, then the mandatory protection stage. The firmware accepts at most 6
+  // outputs on slots 0..5.
+  // Schema: array; 1..8 items; items are output objects.
+  "outputs": [
+    {
+      // id (required): Unique output name. Protection records and links refer to it.
+      // Schema: string; length 1..31; pattern ^[A-Za-z0-9_-]+$.
+      "id": "left_woofer",
+      // slot (required): DAC output slot, unique per output. The schema allows 0..31; the
+      // firmware accepts 0..5 (slot to DAC mapping: configs/examples/stereo_all_dacs.json).
+      // Schema: integer; range [0, 31].
+      "slot": 0,
+      // in (required): Input mix: the sum of weight x channel.
+      // Schema: array; 1..8 items; items are mix objects.
+      "in": [
+        {
+          // channel (required): Input channel to mix in. Must be declared in 'inputs'; a
+          // channel may appear only once per output.
+          // Schema: one of "L", "R", "C", "LFE", "SL", "SR".
+          "channel": "L",
+          // weight (required): Linear mix weight (1 = unity, 0.5 = -6 dB, negative inverts).
+          // Zero is not allowed: leave the channel out instead.
+          // Schema: number; range [-4, 4]; not 0.
+          "weight": 1
+        }
+      ],
+      // filters (required): Output filter chain, run in order after the mix.
+      // Schema: array; 0..16 items; items are filter objects.
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "peq",
+          "f_hz": 350,
+          "q": 2,
+          "gain_db": -2
+        }
+      ],
+      // gain_db (required): Static output gain after the filters.
+      // Schema: number; unit dB; range [-60, 12].
+      "gain_db": 0,
+      // polarity (required): 1 = normal, -1 = inverted.
+      // Schema: one of -1, 1.
+      "polarity": 1,
+      // delay_samples (required): Output delay in samples at 48 kHz (48 samples = 1 ms, about
+      // 34 cm).
+      // Schema: integer; unit samples; range [0, 960].
+      "delay_samples": 0
+    },
+    {
+      "id": "right_woofer",
+      "slot": 1,
+      "in": [
+        {
+          "channel": "R",
+          "weight": 1
+        }
+      ],
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "peq",
+          "f_hz": 350,
+          "q": 2,
+          "gain_db": -2
+        }
+      ],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "left_tweeter",
+      "slot": 2,
+      "in": [
+        {
+          "channel": "L",
+          "weight": 1
+        }
+      ],
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hshelf",
+          "f_hz": 8000,
+          "q": 0.7071,
+          "gain_db": 1.5
+        }
+      ],
+      "gain_db": -4,
+      "polarity": -1,
+      "delay_samples": 0
+    },
+    {
+      "id": "right_tweeter",
+      "slot": 3,
+      "in": [
+        {
+          "channel": "R",
+          "weight": 1
+        }
+      ],
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hshelf",
+          "f_hz": 8000,
+          "q": 0.7071,
+          "gain_db": 1.5
+        }
+      ],
+      "gain_db": -4,
+      "polarity": -1,
+      "delay_samples": 0
+    },
+    {
+      "id": "subwoofer",
+      "slot": 4,
+      "in": [
+        {
+          "channel": "L",
+          "weight": 0.5
+        },
+        {
+          "channel": "R",
+          "weight": 0.5
+        }
+      ],
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 20,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "notch",
+          "f_hz": 45,
+          "q": 8,
+          "gain_db": 0
+        }
+      ],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 24
+    }
+  ],
+  // protection (optional): Protection records, one per output. The limiter always runs after
+  // the output chain and nothing in this file can bypass, reorder or disable it. LOCKED:
+  // outside an admin window an upload must carry a protection block numerically identical to
+  // the committed one, or it is rejected with E_PROTECT_LOCKED. Change it only through the
+  // admin page (port 8080).
+  // Schema: object.
+  "protection": {
+    // outputs (required): One record per configured output, covering the outputs exactly.
+    // Schema: array; 1..8 items; items are protectedOutput objects.
+    "outputs": [
+      {
+        // id (required): Output id this record protects.
+        // Schema: string; length 1..31; pattern ^[A-Za-z0-9_-]+$.
+        // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
+        // maintainer from the driver and amplifier data (docs/bringup-log.md).
+        "id": "left_woofer",
+        // weighting (required): Peak detector weighting.
+        // Schema: object.
+        // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
+        // maintainer from the driver and amplifier data (docs/bringup-log.md).
+        "weighting": {
+          // filters (required): Detector weighting filters for the peak detector only (the
+          // audio is not filtered). Empty means flat. Group delay at 20 Hz must stay at or
+          // below 10 ms.
+          // Schema: array; 0..4 items; items are filter objects.
+          "filters": []
+        },
+        // peak_threshold_dbfs (required): Peak limiter threshold.
+        // Schema: number; unit dBFS; range [-120, 0].
+        // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
+        // maintainer from the driver and amplifier data (docs/bringup-log.md).
+        "peak_threshold_dbfs": -6,
+        // release_ms (required): Limiter release time.
+        // Schema: number; unit ms; range [20, 5000].
+        // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
+        // maintainer from the driver and amplifier data (docs/bringup-log.md).
+        "release_ms": 150,
+        // ceiling_dbfs (required): Hard output ceiling after the limiter.
+        // Schema: number; unit dBFS; range [-120, 0].
+        // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
+        // maintainer from the driver and amplifier data (docs/bringup-log.md).
+        "ceiling_dbfs": -1,
+        // hold_ms (required): Limiter hold time before release starts.
+        // Schema: number; unit ms; range [0, 100].
+        // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
+        // maintainer from the driver and amplifier data (docs/bringup-log.md).
+        "hold_ms": 20,
+        // thermal (required): Thermal (RMS) detector stages. With two stages rms_tau_ms must
+        // increase from the first to the second.
+        // Schema: array; 1..2 items; items are thermalStage objects.
+        // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
+        // maintainer from the driver and amplifier data (docs/bringup-log.md).
+        "thermal": [
+          {
+            // rms_threshold_dbfs (required): RMS threshold. RMS of normalised samples: a full-
+            // scale sine reads -3.01 dBFS.
+            // Schema: number; unit dBFS; range [-120, 0].
+            // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
+            // maintainer from the driver and amplifier data (docs/bringup-log.md).
+            "rms_threshold_dbfs": -12,
+            // rms_tau_ms (required): RMS averaging time constant.
+            // Schema: number; unit ms; range [100, 60000].
+            // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
+            // maintainer from the driver and amplifier data (docs/bringup-log.md).
+            "rms_tau_ms": 250
+          },
+          {
+            "rms_threshold_dbfs": -18,
+            "rms_tau_ms": 5000
+          }
+        ]
+      },
+      {
+        "id": "right_woofer",
+        "weighting": {
+          "filters": []
+        },
+        "peak_threshold_dbfs": -6,
+        "release_ms": 150,
+        "ceiling_dbfs": -1,
+        "hold_ms": 20,
+        "thermal": [
+          {
+            "rms_threshold_dbfs": -12,
+            "rms_tau_ms": 250
+          },
+          {
+            "rms_threshold_dbfs": -18,
+            "rms_tau_ms": 5000
+          }
+        ]
+      },
+      {
+        "id": "left_tweeter",
+        "weighting": {
+          "filters": [
+            {
+              "type": "hp2",
+              "f_hz": 1000,
+              "q": 0.7071,
+              "gain_db": 0
+            }
+          ]
+        },
+        "peak_threshold_dbfs": -6,
+        "release_ms": 150,
+        "ceiling_dbfs": -1,
+        "hold_ms": 20,
+        "thermal": [
+          {
+            "rms_threshold_dbfs": -12,
+            "rms_tau_ms": 250
+          }
+        ]
+      },
+      {
+        "id": "right_tweeter",
+        "weighting": {
+          "filters": [
+            {
+              "type": "hp2",
+              "f_hz": 1000,
+              "q": 0.7071,
+              "gain_db": 0
+            }
+          ]
+        },
+        "peak_threshold_dbfs": -6,
+        "release_ms": 150,
+        "ceiling_dbfs": -1,
+        "hold_ms": 20,
+        "thermal": [
+          {
+            "rms_threshold_dbfs": -12,
+            "rms_tau_ms": 250
+          }
+        ]
+      },
+      {
+        "id": "subwoofer",
+        "weighting": {
+          "filters": []
+        },
+        "peak_threshold_dbfs": -6,
+        "release_ms": 150,
+        "ceiling_dbfs": -1,
+        // peak_gain_cap_db (optional): Optional maximum static chain gain for this output.
+        // Omitted means the default.
+        // Schema: number; unit dB; range (-inf, 18]; default 18.
+        // EXAMPLE VALUE ONLY, NOT A RECOMMENDED LIMIT. Protection values are set by the
+        // maintainer from the driver and amplifier data (docs/bringup-log.md).
+        "peak_gain_cap_db": 12,
+        "hold_ms": 20,
+        "thermal": [
+          {
+            "rms_threshold_dbfs": -12,
+            "rms_tau_ms": 250
+          },
+          {
+            "rms_threshold_dbfs": -18,
+            "rms_tau_ms": 5000
+          }
+        ]
+      }
+    ]
+  },
+  // peak_gain_limit_db (optional): Optional global cap on the peak static gain of every output
+  // chain (mix weights, filters, gain_db). It may not exceed any output's peak_gain_cap_db.
+  // Schema: number; unit dB; range (-inf, 18].
+  "peak_gain_limit_db": 6,
+  // links (optional): Optional groups of output ids that share gain reduction: when one member
+  // limits, all members get the largest reduction of the group (keeps a stereo image stable).
+  // An output may appear in at most one group.
+  // Schema: array; 0..4 items; items are arrays of 2..8 id values.
+  "links": [
+    ["left_woofer", "right_woofer"],
+    ["left_tweeter", "right_tweeter"]
+  ]
+}

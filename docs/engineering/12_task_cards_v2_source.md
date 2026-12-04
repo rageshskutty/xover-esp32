@@ -77,6 +77,31 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
 - **Rules:** S2, S5, S7 (ramps on host volume and on the source switch), R1-R4 (core 0 only),
   X4 (licence, pin, ADR), X5 (no network traffic), C5 (ADR 0031, api.md).
 
+## V2-11 Documented configuration template on the admin page
+- **Maintainer, 2026-12-04:** "in the admin page there shall be a fully documented template json
+  ready to download with all the configuration parameters and example configurations as required;
+  this should help create a new file from the template and also reveal all the parameters and its
+  range of values or array of values etc".
+- **Opus. Branch `task/V2-11-config-template`. ADR 0032.**
+- **Format (ADR 0032):** `web/config-template.jsonc`, JSON with whole-line `//` comments only;
+  deleting the comment lines gives strict JSON. Strict copy: `configs/example_template.json`.
+- **Create / change:**
+  - `tools/gen_config_template.py`: generates both files from `configs/schema.json` (type, unit,
+    range, enum, array limits, default) plus one line of prose per key; `--check` mode;
+  - `tools/check.py` step "config template" (stale file, key without prose, prose without key,
+    example not using every key);
+  - `GET /admin/template.jsonc` on the admin server (flash constant, attachment), link and
+    "Download as plain JSON" on `web/admin.html`;
+  - docs/api.md (route), docs/user-guide.md (admin section).
+- **Tests:** `tools/test_gen_config_template.py` (in CI: committed files current; stripped template
+  passes schema and semantics; every key documented and used; ranges and enums come from the
+  schema; a new key without prose, a removed key and a changed range are caught; every protection
+  key is marked as an example); `test_xocfg_validate` (template accepted in admin mode, then
+  protection-locked in network mode, S6); `test_dspchain_cfg` parses and builds it with the other
+  examples. Target build with `-Werror`. The download on the board is UNVERIFIED unless run.
+- **Rules:** S1 and S4 (protection values are examples, marked; the lock is unchanged), S6, C2 (no
+  DSP code), C5 (ADR 0032, api.md), C7, X3 (no new network input).
+
 ## V2-10b USB config drive
 - **Maintainer, 2026-12-04:** "can we copy the json to the file system using usb if i connect it
   to laptop and configure esp32"; to follow V2-10a.

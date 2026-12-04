@@ -719,6 +719,14 @@
       "model": "opus"
     },
     {
+      "id": "V2-11",
+      "title": "Documented configuration template on the admin page (ADR 0032)",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
       "id": "V2-07",
       "title": "USER-EQ user volume and seven-band EQ (waits for the listener EQ requirements, docs/requirements.md)",
       "state": "blocked",

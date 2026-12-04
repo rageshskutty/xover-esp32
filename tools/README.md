@@ -12,6 +12,10 @@ Planned: create a tested template/converter for exporting biquad coefficients in
   (ADR 0014 section 4). Reports the conservative per-output magnitude bound and the detector
   weighting response; no limits, no pass/fail. Vectors: `protection_oracle_vectors.json`; tests:
   `python tools/test_protection_oracle.py` (runs in CI). Needs numpy and scipy.
+- `gen_config_template.py`: generates `web/config-template.jsonc` (documented template served on the
+  admin page) and `configs/example_template.json` from `configs/schema.json` (V2-11, ADR 0032). Run it
+  after a schema change; `--check` (and `tools/check.py`) fails when they are stale. Tests:
+  `python tools/test_gen_config_template.py` (runs in CI).
 - `gen_mp3_vectors.py`: regenerates the MP3 golden vectors in `host/tests/golden/` (libmp3lame
   encode, ffmpeg decode). Needs ffmpeg with libmp3lame and numpy. See `host/tests/golden/README.md`.
 - `biquad-bench/`: ESP-IDF project (results: `docs/bench/biquad-throughput.md`) that benchmarks biquad throughput on the ESP32-S3 (6- and
