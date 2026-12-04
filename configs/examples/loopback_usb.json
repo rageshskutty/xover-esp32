@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "fs": 48000,
+  "inputs": ["L", "R"],
+  "pre": [],
+  "outputs": [
+    {
+      "id": "pass_l",
+      "slot": 0,
+      "in": [{"channel": "L", "weight": 1}],
+      "filters": [],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "pass_r",
+      "slot": 1,
+      "in": [{"channel": "R", "weight": 1}],
+      "filters": [],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 0
+    }
+  ],
+  "protection": {
+    "outputs": [
+      {"id": "pass_l", "weighting": {"filters": []}, "peak_threshold_dbfs": -6, "release_ms": 150, "ceiling_dbfs": -1, "thermal": [{"rms_threshold_dbfs": -12, "rms_tau_ms": 250}], "hold_ms": 20},
+      {"id": "pass_r", "weighting": {"filters": []}, "peak_threshold_dbfs": -6, "release_ms": 150, "ceiling_dbfs": -1, "thermal": [{"rms_threshold_dbfs": -12, "rms_tau_ms": 250}], "hold_ms": 20}
+    ]
+  },
+  "links": []
+}

@@ -50,6 +50,18 @@ menu "xover-esp32 Configuration"
                 The tone is -30 dBFS (AGENTS S3) and the DAC mute pin stays low for
                 the whole run (AGENTS S2). Bring-up only.
 
+        config XOVER_BRINGUP_MODE_LOOPBACK_USB
+            bool "LOOPBACK-USB: USB speaker through the DSP task and internal loopback, DAC mute held low"
+            help
+                V2-10c self-test (ADR 0024 amendment). The board enumerates as the USB
+                speaker; what the computer plays goes through the real path (USB pull,
+                DSP task on core 1, engine and protection, TDM pack, I2S) and is read
+                back through the internal loopback on core 0. CRC32 of the USB stream
+                and of the read-back are logged per playback, so tools/hil_loopback.py
+                --mode usb can prove the path bit-exact. The stream is scaled by -30.1 dB
+                (shift right by 5) before the DSP (AGENTS S3) and the DAC mute pin
+                stays low for the whole run (AGENTS S2). Console on UART0. Bring-up only.
+
         config XOVER_BRINGUP_MODE_TONE
             bool "TONE: six sines at <= -30 dBFS on both lanes, speakers and amps disconnected (AGENTS S3)"
             help
@@ -157,7 +169,7 @@ menu "xover-esp32 Configuration"
 
     config XOVER_USB_AUDIO
         bool "USB speaker input (UAC1, 48 kHz stereo 24-bit)"
-        depends on XOVER_BRINGUP_MODE_NONE
+        depends on XOVER_BRINGUP_MODE_NONE || XOVER_BRINGUP_MODE_LOOPBACK_USB
         default y
         help
             V2-10a (ADR 0031): the board enumerates as a USB speaker on the native USB port and

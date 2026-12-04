@@ -47,6 +47,9 @@ jobs:
           if grep -q 'XOVER_BRINGUP_MODE_LOOPBACK_DSP' firmware/main/Kconfig.projbuild; then
             all="$all,\"loopback-dsp\""
           fi
+          if grep -q 'XOVER_BRINGUP_MODE_LOOPBACK_USB' firmware/main/Kconfig.projbuild; then
+            all="$all,\"loopback-usb\""
+          fi
           if [ "$EVENT" = workflow_dispatch ] || [ "$REF" = refs/heads/main ]; then
             host=true; target=true; modes="[$all]"
           else
@@ -183,6 +186,7 @@ jobs:
             passthru) overrides="CONFIG_XOVER_BRINGUP_MODE_PASSTHRU=y" ;;
             loopback) overrides="CONFIG_XOVER_BRINGUP_MODE_LOOPBACK=y" ;;
             loopback-dsp) overrides="CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP=y" ;;
+            loopback-usb) overrides="CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_USB=y" ;;
             *) echo "unknown mode $MODE"; exit 1 ;;
           esac
           mkdir -p "build/$MODE"

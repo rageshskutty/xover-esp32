@@ -20,6 +20,9 @@
 #if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
 #include "bringup_loopback_dsp.h"
 #endif
+#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_USB)
+#include "bringup_loopback_usb.h"
+#endif
 #if defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
 #include "bringup_tone2.h"
 #endif
@@ -191,6 +194,11 @@ void app_main(void)
     /* LOOPBACK-DSP mode (V1-31): never returns, mute stays low */
     ESP_LOGI(TAG, "bringup mode: LOOPBACK-DSP (outputs muted, DSP chain through internal loopback)");
     bringup_loopback_dsp_run();
+
+#elif defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_USB)
+    /* LOOPBACK-USB mode (V2-10c): never returns, mute stays low */
+    ESP_LOGI(TAG, "bringup mode: LOOPBACK-USB (outputs muted, USB speaker through internal loopback)");
+    bringup_loopback_usb_run();
 
 #elif defined(CONFIG_XOVER_BRINGUP_MODE_TONE)
     /* TONE mode (V1-27): never returns, mute stays low unless XOVER_BRINGUP_TONE_UNMUTE (AGENTS S3) */

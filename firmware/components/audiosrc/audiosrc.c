@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -12,7 +13,15 @@
 #include "esp_err.h"
 #include "esp_log.h"
 
-#if !defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
+/* LOOPBACK-DSP (V1-31) and LOOPBACK-USB (V2-10c): lane 1 RX reads lane 1 TX, so the producer is
+ * paced by the ring level (the DSP task drains it at the TDM clock) instead of the PCM1808 reads. */
+#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP) || defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_USB)
+#define AUDIOSRC_RING_PACED 1
+#else
+#define AUDIOSRC_RING_PACED 0
+#endif
+
+#if !AUDIOSRC_RING_PACED
 #include "pcm1808_convert.h"
 #include "tdmout.h"
 #endif
@@ -44,7 +53,7 @@ _Static_assert(AUDIOSRC_RING_CAPACITY >= AUDIOSRC_RING_MIN_CAPACITY, "audiosrc r
 #define AUDIOSRC_PRODUCER_CORE 0 /* non-DSP core */
 
 /* Fixed buffers, no allocation in the data path. */
-#if !defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
+#if !AUDIOSRC_RING_PACED
 static int32_t s_rx_slots[AUDIOSRC_RX_CHUNK_SLOTS];
 #endif
 static audiosrc_frame_t s_frame_scratch[AUDIOSRC_RX_CHUNK_FRAMES];
@@ -65,8 +74,9 @@ static void audiosrc_drain_exit_sem(void)
 
 /* ---- Producer ----------------------------------------------------- */
 
-#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
+#if AUDIOSRC_RING_PACED
 
+#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
 /* V1-31: the producer plays a tone instead of reading the PCM1808 (lane 1 RX reads lane 1 TX in
  * this mode, so the RX producer would feed the output back into the input). */
 static atomic_uint_fast32_t s_tone_freq_hz;
@@ -82,21 +92,39 @@ int audiosrc_tone_set(uint32_t freq_hz, float level_dbfs)
     return 0;
 }
 
+/* One block of the paced producer: the tone (LOOPBACK-DSP) or the pull function (LOOPBACK-USB,
+ * zeros while none is set). Returns false if nothing could be produced. */
+static bool audiosrc_paced_fill(size_t n, uint32_t pos)
+{
+#if defined(CONFIG_XOVER_BRINGUP_MODE_LOOPBACK_DSP)
+    const uint32_t freq = (uint32_t)atomic_load_explicit(&s_tone_freq_hz, memory_order_relaxed);
+    const float level = atomic_load_explicit(&s_tone_level_dbfs, memory_order_relaxed);
+    return audiosrc_tone_fill(s_frame_scratch, n, freq, level, pos) == 0;
+#else
+    (void)pos;
+    const audiosrc_pull_fn pull = atomic_load_explicit(&s_pull, memory_order_acquire);
+    if (pull != NULL) {
+        (void)pull(s_frame_scratch, n);
+    } else {
+        (void)memset(s_frame_scratch, 0, n * sizeof(s_frame_scratch[0]));
+    }
+    return true;
+#endif
+}
+
 static void audiosrc_producer_task(void *arg)
 {
     (void)arg;
     uint32_t pos = 0U;
 
     while (atomic_load_explicit(&s_producer_running, memory_order_acquire)) {
-        const uint32_t freq = (uint32_t)atomic_load_explicit(&s_tone_freq_hz, memory_order_relaxed);
-        const float level = atomic_load_explicit(&s_tone_level_dbfs, memory_order_relaxed);
         size_t queued = audiosrc_ring_count(&s_ring);
         while (queued < AUDIOSRC_TONE_FILL) {
             size_t n = AUDIOSRC_TONE_FILL - queued;
             if (n > AUDIOSRC_RX_CHUNK_FRAMES) {
                 n = AUDIOSRC_RX_CHUNK_FRAMES;
             }
-            if (audiosrc_tone_fill(s_frame_scratch, n, freq, level, pos) != 0) {
+            if (!audiosrc_paced_fill(n, pos)) {
                 break;
             }
             const size_t written = audiosrc_ring_write(&s_ring, s_frame_scratch, n);
