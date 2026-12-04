@@ -6,23 +6,26 @@
 
 #define XOWEB_BODY_MAX 32768U
 #define XOWEB_USER_BODY_MAX 256U /* PUT /api/user (ADR 0028 decision 4, X3) */
+#define XOWEB_WIFI_PUT_MAX 512U  /* PUT /api/wifi (ADR 0033, X3); equals XOWEB_WIFI_BODY_MAX */
 
 typedef enum { XOWEB_M_GET = 0, XOWEB_M_PUT, XOWEB_M_POST, XOWEB_M_OTHER } xoweb_method_t;
 typedef enum { XOWEB_ROUTE_UNKNOWN = 0, XOWEB_ROUTE_INDEX, XOWEB_ROUTE_STATUS, XOWEB_ROUTE_CONFIG_GET,
                XOWEB_ROUTE_CONFIG_PUT, XOWEB_ROUTE_CONFIG_COMMIT, XOWEB_ROUTE_RESPONSE,
                XOWEB_ROUTE_ADMIN_PAGE, XOWEB_ROUTE_ADMIN_CONFIG_PUT, XOWEB_ROUTE_USER_GET,
-               XOWEB_ROUTE_USER_PUT, XOWEB_ROUTE_MANIFEST, XOWEB_ROUTE_ICON } xoweb_route_t;
+               XOWEB_ROUTE_USER_PUT, XOWEB_ROUTE_MANIFEST, XOWEB_ROUTE_ICON,
+               XOWEB_ROUTE_WIFI_GET, XOWEB_ROUTE_WIFI_PUT } xoweb_route_t;
 typedef enum { XOWEB_BODY_OK = 0, XOWEB_BODY_E_TOO_LARGE, XOWEB_BODY_E_MEDIA, XOWEB_BODY_E_EMPTY } xoweb_body_err_t;
 
 /* Path compare ignores everything from the first '?'. NULL uri -> UNKNOWN. */
 xoweb_route_t xoweb_route(xoweb_method_t m, const char *uri, bool admin_server);
-/* User AP server table (V2-06): index, status, /api/user and the home-screen app files (V2-09b: manifest,
- * icon) only. Admin and config routes are never in it. */
+/* User AP server table (V2-06): index, status, /api/user, the home-screen app files (V2-09b: manifest,
+ * icon) and the Wi-Fi setup routes (V2-12: GET/PUT /api/wifi, user AP only). Admin and config routes are
+ * never in it. */
 xoweb_route_t xoweb_route_userap(xoweb_method_t m, const char *uri);
-bool xoweb_route_on_userap(xoweb_route_t r); /* INDEX, STATUS, USER_GET, USER_PUT, MANIFEST, ICON */
+bool xoweb_route_on_userap(xoweb_route_t r); /* INDEX, STATUS, USER_GET, USER_PUT, MANIFEST, ICON, WIFI_GET, WIFI_PUT */
 bool xoweb_route_needs_token(xoweb_route_t r); /* CONFIG_PUT, CONFIG_COMMIT, ADMIN_CONFIG_PUT; the user routes need none */
-bool xoweb_route_has_body(xoweb_route_t r);    /* CONFIG_PUT, ADMIN_CONFIG_PUT, USER_PUT */
-/* Body routes: content_len 0 -> E_EMPTY, > 32768 (USER_PUT: > 256) -> E_TOO_LARGE, content_type not
+bool xoweb_route_has_body(xoweb_route_t r);    /* CONFIG_PUT, ADMIN_CONFIG_PUT, USER_PUT, WIFI_PUT */
+/* Body routes: content_len 0 -> E_EMPTY, > 32768 (USER_PUT: > 256, WIFI_PUT: > 512) -> E_TOO_LARGE, content_type not
  * "application/json" (case-insensitive, optional ";..." suffix, NULL counts as wrong) -> E_MEDIA.
  * Non-body routes: content_len > 0 -> E_TOO_LARGE, type ignored. */
 xoweb_body_err_t xoweb_check_body(xoweb_route_t r, size_t content_len, const char *content_type);

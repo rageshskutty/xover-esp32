@@ -2,17 +2,24 @@
  * /api/user routes (ADR 0028 decision 4, V2-06). One server on port 80 serves both interfaces: station
  * clients get the station table, user AP clients only the user AP table (index, status, /api/user); no
  * token, the network is the access control. Runtime UNVERIFIED.
+ * /api/wifi (V2-12, ADR 0033): station Wi-Fi setup, user AP only, gated by the device setup code.
  */
 #include "xoweb_user_priv.h"
 
 #include <stdbool.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "esp_http_server.h"
+#include "esp_log.h"
 
 #include "xoapp.h"
+#include "xonet.h"
+#include "xoprov.h"
+#include "xosec_nvs.h"
 #include "xoweb_req.h"
+#include "xoweb_wifi.h"
 
 #define HDR_TYPE_MAX      48U
 #define ERR_BODY_MAX      64U
@@ -21,6 +28,18 @@
 #define USER_BODY_CAP    (XOWEB_USER_BODY_MAX + 1U)
 #define RECV_MAX_TIMEOUTS 3U
 #define OK_BODY           "{\"ok\":true}"
+#define WIFI_BODY_CAP     (XOWEB_WIFI_PUT_MAX + 1U)
+#define WIFI_GET_MAX      96U
+#define IP_OCTET_MASK     0xFFU
+#define IP_SHIFT_1        8U
+#define IP_SHIFT_2        16U
+#define IP_SHIFT_3        24U
+
+_Static_assert(XOWEB_WIFI_PUT_MAX == XOWEB_WIFI_BODY_MAX, "route cap and parser cap must agree");
+_Static_assert(XOWEB_WIFI_CODE_LEN + 1U == XOPROV_POP_CAP, "setup code is the BLE proof of possession");
+
+static const char *TAG = "xoweb";
+static uint32_t s_wifi_fails; /* wrong setup codes since boot; only the httpd task touches it */
 
 extern const char index_html_start[] asm("_binary_index_html_start");
 extern const char manifest_json_start[] asm("_binary_manifest_json_start");
@@ -132,6 +151,71 @@ static esp_err_t user_put(httpd_req_t *req)
     return (rc == XO_OK) ? send_json(req, OK_BODY, strlen(OK_BODY)) : send_err(req, xo_err_str(rc));
 }
 
+static esp_err_t wifi_get(httpd_req_t *req)
+{
+    const uint32_t ip = xonet_sta_connected() ? xonet_sta_ip() : 0U; /* lwIP order: first octet in the low byte */
+    char body[WIFI_GET_MAX];
+    const int n = snprintf(body, sizeof body,
+                           "{\"configured\":%s,\"connected\":%s,\"reason\":%u,\"ip\":\"%u.%u.%u.%u\"}",
+                           xonet_sta_configured() ? "true" : "false", (ip != 0U) ? "true" : "false",
+                           (unsigned)xonet_sta_last_reason(),
+                           (unsigned)(ip & IP_OCTET_MASK), (unsigned)((ip >> IP_SHIFT_1) & IP_OCTET_MASK),
+                           (unsigned)((ip >> IP_SHIFT_2) & IP_OCTET_MASK), (unsigned)((ip >> IP_SHIFT_3) & IP_OCTET_MASK));
+    if (n <= 0 || (size_t)n >= sizeof body) {
+        return send_err(req, "E_IO");
+    }
+    return send_json(req, body, (size_t)n);
+}
+
+/* Order: body bounds, lockout, schema, setup code, store, join. Nothing is stored unless every check passed. */
+static esp_err_t wifi_put(httpd_req_t *req)
+{
+    char type[HDR_TYPE_MAX];
+    const char *ct = NULL;
+    if (httpd_req_get_hdr_value_str(req, "Content-Type", type, sizeof type) != ESP_ERR_NOT_FOUND) {
+        ct = type;
+    }
+    const xoweb_body_err_t be = xoweb_check_body(XOWEB_ROUTE_WIFI_PUT, req->content_len, ct);
+    if (be != XOWEB_BODY_OK) {
+        return send_err(req, body_err_name(be));
+    }
+    if (xoweb_wifi_locked(s_wifi_fails)) {
+        return send_err(req, "E_BUSY");
+    }
+    char body[WIFI_BODY_CAP];
+    if (!recv_body(req, body)) {
+        return ESP_FAIL;
+    }
+    xoweb_wifi_req_t w;
+    const xoweb_wifi_err_t pe = xoweb_wifi_parse(body, &w);
+    (void)memset(body, 0, sizeof body);
+    if (pe != XOWEB_WIFI_OK) {
+        return send_err(req, "E_SCHEMA");
+    }
+    char pop[XOPROV_POP_CAP];
+    const char *err = NULL;
+    if (xoprov_pop_get(pop) != ESP_OK) {
+        err = "E_IO";
+    } else if (!xoweb_wifi_code_eq(w.code, pop)) {
+        s_wifi_fails++;
+        ESP_LOGW(TAG, "wifi setup: wrong setup code (%u of %u)", (unsigned)s_wifi_fails, (unsigned)XOWEB_WIFI_FAIL_MAX);
+        err = "E_AUTH";
+    } else if (xosec_nvs_wifi_set(w.ssid, w.pass) != ESP_OK) {
+        err = "E_IO";
+    }
+    (void)memset(pop, 0, sizeof pop);
+    xoweb_wifi_req_wipe(&w);
+    if (err != NULL) {
+        return send_err(req, err);
+    }
+    ESP_LOGI(TAG, "wifi setup: station network stored from the user AP page");
+    const esp_err_t rc = send_json(req, OK_BODY, strlen(OK_BODY));
+    if (xonet_sta_reload() != ESP_OK) {
+        ESP_LOGE(TAG, "wifi setup: station reload failed, the stored network applies after reboot");
+    }
+    return rc;
+}
+
 esp_err_t xoweb_user_route(httpd_req_t *req, xoweb_route_t route)
 {
     return (route == XOWEB_ROUTE_USER_GET) ? user_get(req) : user_put(req);
@@ -173,6 +257,10 @@ esp_err_t xoweb_user_ap_route(httpd_req_t *req)
         const size_t n = xoapp_status_json(body, sizeof body);
         return (n == 0U) ? send_err(req, "E_IO") : send_json(req, body, n);
     }
+    case XOWEB_ROUTE_WIFI_GET:
+        return wifi_get(req);
+    case XOWEB_ROUTE_WIFI_PUT:
+        return wifi_put(req);
     default:
         return xoweb_user_route(req, route);
     }

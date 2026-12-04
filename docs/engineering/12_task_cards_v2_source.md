@@ -116,6 +116,25 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
 - **Rules:** S1 and S4 (protection values are examples, marked; the lock is unchanged), S6, C2 (no
   DSP code), C5 (ADR 0032, api.md), C7, X3 (no new network input).
 
+## V2-12 Home Wi-Fi setup from the user AP page
+- **Maintainer, 2026-12-04:** asked how to give the device the home Wi-Fi from Apple, Android,
+  Windows, Mac and Linux alike, then "Yes, add it" to a Wi-Fi form on the user AP page.
+- **Opus. Branch `task/V2-12-wifi-web`. ADR 0033.**
+- **Create / change:**
+  - `xoweb_wifi.c/.h` (pure): body check, constant-time setup code compare, 5-try lockout;
+  - `GET`/`PUT /api/wifi` on the user AP table only (`xoweb_req.c`), handlers in `xoweb_user_idf.c`
+    (setup code = `xoprov_pop_get`, store with `xosec_nvs_wifi_set`, join with `xonet_sta_reload`);
+  - `xonet`: `xonet_sta_configured`, `xonet_sta_reload`, and the disconnect reason in the log;
+  - `web/index.html`: Home Wi-Fi card, shown only when `GET /api/wifi` answers;
+  - docs/api.md, docs/user-guide.md (6.0).
+- **Tests:** `test_xoweb_wifi` (valid bodies; every length bound; unknown, missing, duplicate and
+  wrong-type keys; ` `; output wiped on reject; code compare; lockout, S6);
+  `test_route_userap` (routes on the user AP table only, never on the station or admin table, no
+  token, 512-byte cap). Target build with `-Werror`. On the board UNVERIFIED unless run.
+- **Rules:** S2 and S4 untouched (no audio, output or protection path), S6 (xoweb is a CODEOWNERS
+  path: rejected bodies and wrong codes store nothing), X2 (no secret logged or returned, buffers
+  wiped), X3 (512-byte body, strict keys; the 64-character password is the ADR 0033 deviation), C5.
+
 ## V2-10b USB config drive
 - **Maintainer, 2026-12-04:** "can we copy the json to the file system using usb if i connect it
   to laptop and configure esp32"; to follow V2-10a.

@@ -58,10 +58,11 @@ static int test_admin_routes_never_on_user_ap(void)
 static int test_allowed_on_user_ap_predicate(void)
 {
     /* every route id: only index, status and the two user routes may be served on the user AP */
-    for (int r = (int)XOWEB_ROUTE_UNKNOWN; r <= (int)XOWEB_ROUTE_ICON; r++) {
+    for (int r = (int)XOWEB_ROUTE_UNKNOWN; r <= (int)XOWEB_ROUTE_WIFI_PUT; r++) {
         const xoweb_route_t id = (xoweb_route_t)r;
         const bool want = id == XOWEB_ROUTE_INDEX || id == XOWEB_ROUTE_STATUS || id == XOWEB_ROUTE_USER_GET ||
-                          id == XOWEB_ROUTE_USER_PUT || id == XOWEB_ROUTE_MANIFEST || id == XOWEB_ROUTE_ICON;
+                          id == XOWEB_ROUTE_USER_PUT || id == XOWEB_ROUTE_MANIFEST || id == XOWEB_ROUTE_ICON ||
+                          id == XOWEB_ROUTE_WIFI_GET || id == XOWEB_ROUTE_WIFI_PUT;
         CHECK(xoweb_route_on_userap(id) == want);
     }
     CHECK(!xoweb_route_on_userap(XOWEB_ROUTE_ADMIN_PAGE));
@@ -107,6 +108,27 @@ static int test_user_put_body_bounds(void)
     return 0;
 }
 
+/* V2-12 (ADR 0033): Wi-Fi setup is on the user AP table only. The station and admin tables never serve it,
+ * it needs no upload token (the setup code is checked instead) and its body is capped at 512 bytes. */
+static int test_wifi_routes(void)
+{
+    CHECK(xoweb_route_userap(XOWEB_M_GET, "/api/wifi") == XOWEB_ROUTE_WIFI_GET);
+    CHECK(xoweb_route_userap(XOWEB_M_PUT, "/api/wifi") == XOWEB_ROUTE_WIFI_PUT);
+    CHECK(xoweb_route_userap(XOWEB_M_POST, "/api/wifi") == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route_userap(XOWEB_M_PUT, "/api/wifi/") == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route(XOWEB_M_GET, "/api/wifi", false) == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route(XOWEB_M_PUT, "/api/wifi", false) == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route(XOWEB_M_PUT, "/api/wifi", true) == XOWEB_ROUTE_UNKNOWN);
+    CHECK(!xoweb_route_needs_token(XOWEB_ROUTE_WIFI_PUT));
+    CHECK(xoweb_route_has_body(XOWEB_ROUTE_WIFI_PUT) && !xoweb_route_has_body(XOWEB_ROUTE_WIFI_GET));
+    CHECK(xoweb_check_body(XOWEB_ROUTE_WIFI_PUT, 512U, "application/json") == XOWEB_BODY_OK);
+    CHECK(xoweb_check_body(XOWEB_ROUTE_WIFI_PUT, 513U, "application/json") == XOWEB_BODY_E_TOO_LARGE);
+    CHECK(xoweb_check_body(XOWEB_ROUTE_WIFI_PUT, 0U, "application/json") == XOWEB_BODY_E_EMPTY);
+    CHECK(xoweb_check_body(XOWEB_ROUTE_WIFI_PUT, 10U, "text/plain") == XOWEB_BODY_E_MEDIA);
+    CHECK(xoweb_check_body(XOWEB_ROUTE_WIFI_GET, 1U, NULL) == XOWEB_BODY_E_TOO_LARGE);
+    return 0;
+}
+
 /* One server on port 80 (ADR 0028 amendment): the station table only for the station interface, the
  * user AP table only for clients of the soft-AP while the user AP is up. While the admin window owns
  * the soft-AP (user AP down), its clients get nothing on port 80. */
@@ -125,7 +147,7 @@ int main(void)
 {
     if (test_user_routes_on_both_servers() || test_no_token_for_user_routes() ||
         test_admin_routes_never_on_user_ap() || test_allowed_on_user_ap_predicate() ||
-        test_user_put_body_bounds() || test_port80_table_choice() || test_app_assets()) {
+        test_user_put_body_bounds() || test_port80_table_choice() || test_app_assets() || test_wifi_routes()) {
         return 1;
     }
     printf("PASS: test_route_userap\n");

@@ -96,6 +96,8 @@ td{padding:8px 0;border-top:1px solid var(--line);font-size:.95rem}
 td.k{color:var(--mut);width:55%}
 tr:first-child td{border-top:0}
 textarea{width:100%;height:200px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px;font:13px/1.4 ui-monospace,monospace}
+.inp.plain{-webkit-text-security:none}
+.inp+.inp{margin-top:8px}
 .inp{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:12px;min-height:48px;font-family:ui-monospace,monospace;-webkit-text-security:disc}
 .btn{border:0;border-radius:12px;padding:12px 18px;min-height:48px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer;margin:8px 8px 0 0}
 .btn.sec{background:var(--line);color:var(--fg)}
@@ -153,6 +155,14 @@ textarea{width:100%;height:200px;border:1px solid var(--line);border-radius:12px
     <div class="card tap" id="open-device" role="button" tabindex="0">
       <div><h2>Device</h2><div class="big" id="devsum">&ndash;</div><div class="mut" id="devsub">Status and details</div></div><span class="chev">&#8250;</span>
     </div>
+    <div class="card wide" id="c-wifi" style="display:none"><h2>Home Wi-Fi</h2>
+      <div class="mut" id="wifistate">&ndash;</div>
+      <input class="inp plain" id="wssid" type="text" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Network name" aria-label="Home network name">
+      <input class="inp" id="wpass" type="password" maxlength="64" autocomplete="off" placeholder="Network password (empty for an open network)" aria-label="Home network password">
+      <input class="inp plain" id="wcode" type="text" maxlength="10" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Setup code (10 characters)" aria-label="Device setup code">
+      <button class="btn" id="wsave">Join this network</button>
+      <p class="note">The setup code is printed by the console command prov pop. The board joins your network and keeps this one; afterwards open http://xover.local/ from your home Wi-Fi. Only 2.4 GHz networks work.</p>
+      <div class="msg" id="wmsg"></div></div>
   </div>
 </section>
 
@@ -497,6 +507,37 @@ $("download").onclick = async () => {
 };
 if (onUserAp) { $("advap").style.display = "block"; $("advtok").style.display = "none"; $("advcfg").style.display = "none"; }
 
+/* ---------- home Wi-Fi setup (V2-12, user AP only) ---------- */
+const WIFI_ERR = { E_AUTH: "Wrong setup code.", E_BUSY: "Too many wrong codes. Restart the device to try again.",
+  E_SCHEMA: "Check the name (1 to 32 characters), password (empty or 8 to 64) and code (10 characters).", E_IO: "The device could not store the network." };
+/* ESP-IDF wifi_err_reason_t values of a failed join */
+function wifiWhy(r) {
+  if ([201, 210, 211, 212].includes(r)) { return "Saved network not found. Check the name, and that it is a 2.4 GHz network."; }
+  if ([2, 15, 202, 204].includes(r)) { return "The saved network refused the password."; }
+  return r ? "Could not join the saved network (reason " + r + ")." : "Joining the saved network...";
+}
+function wsay(msg, ok) { const m = $("wmsg"); m.textContent = msg; m.className = "msg " + (ok ? "o" : "e"); }
+async function loadWifi() {
+  try {
+    const r = await fetch("/api/wifi", { cache: "no-store" });
+    if (!r.ok) { $("c-wifi").style.display = "none"; return; }
+    const w = await r.json();
+    $("c-wifi").style.display = "block";
+    $("wifistate").textContent = w.connected ? "Connected to your home Wi-Fi as " + w.ip + ". Open http://xover.local/ from there."
+      : (!w.configured ? "No home network saved." : wifiWhy(w.reason));
+  } catch (e) { $("c-wifi").style.display = "none"; }
+}
+$("wsave").onclick = async () => {
+  const body = JSON.stringify({ ssid: $("wssid").value, pass: $("wpass").value, code: $("wcode").value.trim().toUpperCase() });
+  $("wsave").disabled = true; wsay("Saving...", true);
+  try {
+    const r = await fetch("/api/wifi", { method: "PUT", headers: { "Content-Type": "application/json" }, body });
+    if (r.ok) { $("wpass").value = ""; wsay("Saved. The board is joining the network; this can take 20 seconds.", true); setTimeout(loadWifi, 8000); setTimeout(loadWifi, 20000); }
+    else { const c = await errCode(r); wsay(WIFI_ERR[c] || explain(c)); }
+  } catch (e) { wsay("No answer from the device. If the phone left this network, rejoin it and check this card again."); }
+  $("wsave").disabled = false;
+};
+
 /* ---------- start ---------- */
 applyTheme();
 drawVol();
@@ -505,6 +546,7 @@ syncDemo();
 poll();
 loadUser();
 setInterval(poll, 2000);
+loadWifi();
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); loadUser(); } });
 </script>
 </body>
