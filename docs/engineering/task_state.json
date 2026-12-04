@@ -695,6 +695,14 @@
       "model": "sonnet"
     },
     {
+      "id": "V2-08e",
+      "title": "mDNS name xover.local for the user page (ADR 0030)",
+      "state": "merged",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
+    },
+    {
       "id": "V2-07",
       "title": "USER-EQ user volume and seven-band EQ (waits for the listener EQ requirements, docs/requirements.md)",
       "state": "blocked",

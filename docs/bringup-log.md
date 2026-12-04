@@ -130,6 +130,15 @@ Agent capture, branch `task/V2-07v-volume`, no DACs attached.
 | product boot restores the volume | `xoapp: volume: -20 dB` (first-boot default), web server and user AP up, internal heap free 24007 B, largest block 15872 B. Not HW-VERIFIED (product firmware) | `product-boot-20261204-vol.txt` |
 | `PUT /api/user {"vol_db":N}` and the knob on a phone | UNVERIFIED: the laptop cannot join the user AP (see V2-09b); host-tested in `test_xouser` and against a mock device | - |
 
+## V2-08e mDNS name on the board (agent run, 2026-12-04)
+
+Agent capture, branch `task/V2-08e-mdns`, no DACs attached.
+
+| check | result | evidence |
+|---|---|---|
+| responder starts after the web server | `xoweb: main server listening on port 80`, `mdns_mem: mDNS task will be created from SPIRAM`, `xoweb: mdns: http://xover.local/`; user AP up afterwards with internal heap free 21003 B, largest block 12800 B (was 24007 / 15872 B before mDNS). Not HW-VERIFIED (product firmware) | `product-boot-20261204-mdns.txt` |
+| `http://xover.local/` from a client | UNVERIFIED: the station was not on the home network during the run (no ARP entry on the laptop) and the laptop cannot join the user AP (see V2-09b); Q32 asks for a phone check | - |
+
 ## T40 lane-offset diagnostic (procedure by the agent; result row for the human)
 
 Procedure: build mode `laneoffset` (`CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y`),

@@ -162,8 +162,10 @@ device activates only the committed configuration, after validation.
 The device offers a Wi-Fi network `xover-XXXX` (XXXX from the board address),
 protected with WPA2. A random passphrase is made at first boot; read it with
 `userap show` on the console, or set your own with `userap set <pass>`. Join the
-network and open `http://192.168.4.1/` to pick the source; on your home
-network use the device address.
+network and open `http://xover.local/` (or `http://192.168.4.1/`) to pick the
+source. On your home network `http://xover.local/` works too; if your phone does
+not find that name (some older Android phones, guest networks), use the device
+address from your router's list of connected devices.
 
 To use the page like an app, add it to the home screen once while on that
 network: on iPhone, Safari > Share > **Add to Home Screen**; on Android, Chrome >

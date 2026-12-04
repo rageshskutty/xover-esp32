@@ -13,6 +13,7 @@
 #include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
+#include "mdns.h"
 
 #include "adminwin_idf.h"
 #include "xoapp.h"
@@ -25,6 +26,9 @@
 #define TAG "xoweb"
 
 #define SRV_PORT           80U
+/* V2-08e (ADR 0030): the device answers as xover.local and advertises its page as _http._tcp. */
+#define MDNS_HOST          "xover"
+#define MDNS_INSTANCE      "XOVER crossover"
 #define SRV_MAX_HANDLERS   8U
 /* xoapp_apply runs xocfg_validate + xocfg_build on this stack. V1-31b measured about 21.3 KB used
  * (12 KB overflowed). V2-08d walks the protection grid in chunks: board measurement (LOOPBACK-DSP,
@@ -301,6 +305,34 @@ static esp_err_t handler(httpd_req_t *req)
     return rc;
 }
 
+/* mDNS runs on core 0 from the first successful server start; it answers on the station and the
+ * user AP interfaces. A failure only costs the name (the IP address still works), so it is logged
+ * and the server keeps running. */
+static void mdns_up(void)
+{
+    static bool s_mdns_on;
+    if (s_mdns_on) {
+        return;
+    }
+    esp_err_t e = mdns_init();
+    if (e == ESP_OK) {
+        e = mdns_hostname_set(MDNS_HOST);
+    }
+    if (e == ESP_OK) {
+        e = mdns_instance_name_set(MDNS_INSTANCE);
+    }
+    if (e == ESP_OK) {
+        e = mdns_service_add(NULL, "_http", "_tcp", (uint16_t)SRV_PORT, NULL, 0U);
+    }
+    if (e != ESP_OK) {
+        ESP_LOGW(TAG, "mdns: %s", esp_err_to_name(e));
+        mdns_free();
+        return;
+    }
+    s_mdns_on = true;
+    ESP_LOGI(TAG, "mdns: http://%s.local/", MDNS_HOST);
+}
+
 esp_err_t xoweb_start(void)
 {
     if (s_srv != NULL) {
@@ -332,5 +364,6 @@ esp_err_t xoweb_start(void)
     }
     s_srv = h;
     ESP_LOGI(TAG, "main server listening on port %u", (unsigned)SRV_PORT);
+    mdns_up();
     return ESP_OK;
 }
