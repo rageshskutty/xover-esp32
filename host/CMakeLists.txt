@@ -507,6 +507,13 @@ add_test(NAME test_admin_gate COMMAND test_admin_gate)
 add_executable(test_route_userap tests/test_route_userap.c)
 target_link_libraries(test_route_userap PRIVATE xoweb_req)
 add_test(NAME test_route_userap COMMAND test_route_userap)
+# V2-12 WIFI-WEB: PUT /api/wifi body check (ADR 0033).
+add_library(xoweb_wifi STATIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoweb/xoweb_wifi.c)
+target_include_directories(xoweb_wifi PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xoweb/include)
+target_link_libraries(xoweb_wifi PUBLIC cjson)
+add_executable(test_xoweb_wifi tests/test_xoweb_wifi.c)
+target_link_libraries(test_xoweb_wifi PRIVATE xoweb_wifi)
+add_test(NAME test_xoweb_wifi COMMAND test_xoweb_wifi)
 
 # V1-25 ADMIN-UI: web/admin.html static checks (size, no storage, no external resources).
 add_executable(test_admin_html tests/test_admin_html.c)
