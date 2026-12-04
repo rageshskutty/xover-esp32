@@ -82,7 +82,9 @@ limits. Remove the <code>//</code> comment lines before uploading, or use the pl
       return r.json().catch(function () { return {}; }).then(function (j) {
         tok.value = "";
         if (r.ok && j.ok === true) {
-          show("Saved. The admin window is now closed.", "ok");
+          var hi = Array.isArray(j.warnings) && j.warnings.indexOf("W_PEAK_GAIN_HIGH") >= 0;
+          show("Saved. The admin window is now closed." +
+               (hi ? " Warning: an output boosts more than 18 dB somewhere; check the design." : ""), "ok");
           file.value = "";
           ack.checked = false;
           refresh();

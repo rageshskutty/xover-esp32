@@ -289,6 +289,35 @@ class PeakGainCapTests(unittest.TestCase):
                      peak_gain_limit_db=15.0)
         self.assertEqual(oracle.check_peak_gain(cfg, oracle.PEAK_GAIN_GRID), "E_PROTECT")
 
+    def test_cap_above_24_rejected(self):
+        cfg = config([output("o", [("L", 1.0)])],
+                     protection=[record("o", peak_gain_cap_db=24.5)])
+        self.assertEqual(oracle.check_peak_gain(cfg, oracle.PEAK_GAIN_GRID), "E_PROTECT")
+
+    def test_limit_above_24_rejected(self):
+        cfg = config([output("o", [("L", 1.0)])],
+                     protection=[record("o", peak_gain_cap_db=24.0)], peak_gain_limit_db=24.5)
+        self.assertEqual(oracle.check_peak_gain(cfg, oracle.PEAK_GAIN_GRID), "E_PROTECT")
+
+    def test_record_cap_24_still_rejects_above_24(self):
+        # S6: two stacked 12 dB boosts + 3 dB gain = 27 dB peak fails even a 24 dB cap.
+        filters = [filt("peq", f_hz=1000.0, q=1.0, gain_db=12.0) for _ in range(2)]
+        cfg = config([output("o", [("L", 1.0)], filters=filters, gain_db=3.0)],
+                     protection=[record("o", peak_gain_cap_db=24.0)])
+        self.assertEqual(oracle.check_peak_gain(cfg, oracle.PEAK_GAIN_GRID), "E_PROTECT")
+
+    def test_lower_record_cap_without_limit_holds_each_output(self):
+        # Per-output caps work without a config limit: tweeter 6 dB, sub 24 dB.
+        boost = [filt("peq", f_hz=1000.0, q=1.0, gain_db=10.0)]
+        ok = config([output("t", [("L", 1.0)]), output("s", [("L", 1.0)], filters=boost)],
+                    protection=[record("t", peak_gain_cap_db=6.0),
+                                record("s", peak_gain_cap_db=24.0)])
+        self.assertIsNone(oracle.check_peak_gain(ok, oracle.PEAK_GAIN_GRID))
+        bad = config([output("t", [("L", 1.0)], filters=boost), output("s", [("L", 1.0)])],
+                     protection=[record("t", peak_gain_cap_db=6.0),
+                                 record("s", peak_gain_cap_db=24.0)])
+        self.assertEqual(oracle.check_peak_gain(bad, oracle.PEAK_GAIN_GRID), "E_PROTECT")
+
 
 class WeightingGroupDelayTests(unittest.TestCase):
     CASES = [
@@ -434,6 +463,16 @@ class FilterExpansionTests(unittest.TestCase):
         mild = config([output("o", [("L", 1.0)], filters=[lt(45.0, 0.9, 30.0, 0.6)])],
                       protection=[record("o")])
         self.assertIsNone(oracle.check_peak_gain(mild, oracle.PEAK_GAIN_GRID))
+
+    def test_lt_boost_accepted_with_warning_under_raised_cap(self):
+        # ADR 0017 (amended): a designer may raise one output's cap to 24 dB; above 18 dB warns.
+        cfg = config([output("o", [("L", 1.0)], filters=[lt(100.0, 0.7071, 20.0, 0.5)])],
+                     protection=[record("o", peak_gain_cap_db=24.0)])
+        self.assertIsNone(oracle.check_peak_gain(cfg, oracle.PEAK_GAIN_GRID))
+        self.assertEqual(oracle.peak_gain_warning(cfg, oracle.PEAK_GAIN_GRID), "W_PEAK_GAIN_HIGH")
+        mild = config([output("o", [("L", 1.0)], filters=[lt(45.0, 0.9, 30.0, 0.6)])],
+                      protection=[record("o")])
+        self.assertIsNone(oracle.peak_gain_warning(mild, oracle.PEAK_GAIN_GRID))
 
 
 class RetiredApiTests(unittest.TestCase):

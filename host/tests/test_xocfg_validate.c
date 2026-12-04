@@ -191,6 +191,77 @@ static int test_stacked_boosts(void)
     return 0;
 }
 
+/* ADR 0017 (amended 2026-12-04): output 0 of the example with n +12 dB boosts at 1 kHz and its
+ * protection record cap set to cap_db (cap_db < 0 leaves the default +18 dB). */
+static char *boosted_example(int n, double cap_db)
+{
+    size_t len = 0U;
+    char *raw = read_file("example_2way_sub.json", &len);
+    if (raw == NULL) {
+        return NULL;
+    }
+    cJSON *root = cJSON_ParseWithLength(raw, len);
+    free(raw);
+    if (root == NULL) {
+        return NULL;
+    }
+    cJSON *o0 = cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(root, "outputs"), 0);
+    const cJSON *id = cJSON_GetObjectItemCaseSensitive(o0, "id");
+    cJSON *filters = cJSON_CreateArray();
+    cJSON_ReplaceItemInObjectCaseSensitive(o0, "filters", filters);
+    for (int k = 0; k < n; ++k) {
+        cJSON *f = cJSON_CreateObject();
+        (void)cJSON_AddStringToObject(f, "type", "peq");
+        (void)cJSON_AddNumberToObject(f, "f_hz", 1000.0);
+        (void)cJSON_AddNumberToObject(f, "q", 1.0);
+        (void)cJSON_AddNumberToObject(f, "gain_db", 12.0);
+        cJSON_AddItemToArray(filters, f);
+    }
+    const cJSON *recs = cJSON_GetObjectItemCaseSensitive(
+        cJSON_GetObjectItemCaseSensitive(root, "protection"), "outputs");
+    const cJSON *r = NULL;
+    cJSON_ArrayForEach(r, recs) {
+        const cJSON *rid = cJSON_GetObjectItemCaseSensitive(r, "id");
+        if (cap_db >= 0.0 && cJSON_IsString(rid) && cJSON_IsString(id) &&
+            strcmp(rid->valuestring, id->valuestring) == 0) {
+            (void)cJSON_AddNumberToObject((cJSON *)r, "peak_gain_cap_db", cap_db);
+        }
+    }
+    char *body = cJSON_PrintUnformatted(root);
+    cJSON_Delete(root);
+    return body;
+}
+
+static int test_cap24_warn(void)
+{
+    char *b = boosted_example(2, -1.0); /* about +21 dB (output gain -3) against the default +18 dB cap */
+    CHECK(b != NULL);
+    CHECK(run(b, NULL, XOCFG_MODE_ADMIN) == XO_E_PROTECT);
+    free(b);
+    b = boosted_example(2, 24.0);
+    CHECK(b != NULL);
+    CHECK(run(b, NULL, XOCFG_MODE_ADMIN) == XO_OK);
+    CHECK(xocfg_peak_warn(&g_cand));
+    printf("two +12 dB boosts, cap 24: accepted, peak %.4f dB, W_PEAK_GAIN_HIGH\n", g_cand.max_db[0]);
+    free(b);
+    b = boosted_example(3, 24.0); /* S6: +36 dB still rejected under the highest cap */
+    CHECK(b != NULL);
+    CHECK(run(b, NULL, XOCFG_MODE_ADMIN) == XO_E_PROTECT);
+    CHECK(!xocfg_peak_warn(&g_cand)); /* zeroed on failure */
+    free(b);
+    b = boosted_example(2, 24.5);
+    CHECK(b != NULL);
+    CHECK(run(b, NULL, XOCFG_MODE_ADMIN) == XO_E_SCHEMA); /* schema maximum 24 */
+    free(b);
+    b = boosted_example(1, 24.0);
+    CHECK(b != NULL);
+    CHECK(run(b, NULL, XOCFG_MODE_ADMIN) == XO_OK);
+    CHECK(!xocfg_peak_warn(&g_cand));
+    free(b);
+    CHECK(!xocfg_peak_warn(NULL));
+    return 0;
+}
+
 static int test_err_str(void)
 {
     static const char *const names[] = { "OK", "E_PARAM", "E_SCHEMA", "E_RESOURCE", "E_RANGE",
@@ -206,7 +277,8 @@ static int test_err_str(void)
 int main(void)
 {
     if (test_example_2way_sub() != 0 || test_example_template() != 0 || test_unprovisioned() != 0 ||
-        test_s6_invalid_fixtures() != 0 || test_stacked_boosts() != 0 || test_err_str() != 0) {
+        test_s6_invalid_fixtures() != 0 || test_stacked_boosts() != 0 || test_cap24_warn() != 0 ||
+        test_err_str() != 0) {
         return 1;
     }
     printf("PASS: test_xocfg_validate\n");

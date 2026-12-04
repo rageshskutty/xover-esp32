@@ -37,7 +37,7 @@
 #define CFG_OGAIN_MIN_DB     (-60.0)
 #define CFG_OGAIN_MAX_DB     12.0
 #define CFG_DELAY_MAX        960.0
-#define CFG_PEAK_GAIN_MAX_DB 18.0
+#define CFG_PEAK_GAIN_MAX_DB 24.0 /* ADR 0017 (amended 2026-12-04) */
 #define CFG_DBFS_MIN         (-120.0)
 #define CFG_DBFS_MAX         0.0
 #define CFG_RELEASE_MIN_MS   20.0

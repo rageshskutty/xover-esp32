@@ -1,6 +1,6 @@
 # ADR 0017: Peak chain gain cap (bounds stacked EQ boosts)
 
-- Status: Proposed (maintainer chose the policy on 2026-11-24, see Q7; becomes Accepted when this ADR is merged and CODEOWNERS review is done)
+- Status: Accepted (2026-12-04, maintainer; amended the same day, see "Amendment 2026-12-04" below)
 - Date: 2026-11-24
 - Task: T31 follow-up (Q7, correction plan H6 open point)
 - Relates to: ADR 0014 (firmware protection contract), ADR 0016, Q2 (+12 dB per filter)
@@ -45,3 +45,31 @@ invalid fixtures, tests and shared vectors. The C protection evaluator remains
 for a later task; the vectors are ready for it. The evaluation grid is 1/96
 octave from 20 Hz to Nyquist, so a very narrow peak between grid points remains
 the already-recorded residual risk.
+
+## Amendment 2026-12-04 (maintainer)
+Asked whether +18 dB is too much, the maintainer answered: "now i think even 24db is ok with a
+warning message after all the setting is input by the speaker designer after simulation".
+
+1. The largest allowed cap is +24 dB. It applies to the record's `peak_gain_cap_db` and to the
+   config's `peak_gain_limit_db` (schema maximum 24; a larger value is `E_SCHEMA`, and the C and
+   Python checks also reject it with `E_PROTECT`).
+2. The default cap stays +18 dB. A designer raises it per output in the protection block, which
+   changes only inside an admin window (AGENTS S4). The web page still cannot raise it.
+3. A config whose static peak gain is above +18 dB on any output, but within that output's cap,
+   is accepted with warning `W_PEAK_GAIN_HIGH`: in the `PUT /api/config` and `PUT /admin/config`
+   responses, on both web pages and in the device log.
+4. Without `peak_gain_limit_db`, each output is now held to its own cap. Before, an absent limit
+   counted as +18 dB and was rejected against any record cap below 18, so a lower tweeter cap
+   needed a global limit that also held every other output. A limit that is given must still not
+   exceed any configured output's cap.
+5. Unchanged: the evaluation grid, the conservative bound, `E_PROTECT` above the cap, and S6
+   fixtures. Raising the default above +18 dB needs another maintainer decision.
+
+Recommended use: tweeter caps around +6 dB, mids around +10 dB, and +24 dB only where a
+designed boost such as a Linkwitz transform needs it (ADR 0036). The limiter thresholds still
+protect each driver whatever the static gain is.
+
+Evidence (HOST-VERIFIED): `test_dspprot_static` shows the 100 Hz -> 20 Hz transform peak of
+21.94 dB rejected at the default cap and accepted under a 24 dB cap; two +12 dB boosts plus
++3 dB (26.9996 dB) are rejected even at 24 dB. `test_xocfg_validate` shows two stacked boosts
+(20.9998 dB) accepted with the warning, three rejected, and a cap of 24.5 rejected.

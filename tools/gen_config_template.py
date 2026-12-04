@@ -101,7 +101,9 @@ DOCS = {
     "protectedOutput.release_ms": "Limiter release time.",
     "protectedOutput.ceiling_dbfs": "Hard output ceiling after the limiter.",
     "protectedOutput.peak_gain_cap_db": "Optional maximum static chain gain for this output. "
-                                        "Omitted means the default.",
+                                        "Omitted means the default; at most 24 dB. Above 18 dB the "
+                                        "config is accepted with warning W_PEAK_GAIN_HIGH. Use a "
+                                        "lower cap for tweeters.",
     "protectedOutput.hold_ms": "Limiter hold time before release starts.",
     "protectedOutput.thermal": "Thermal (RMS) detector stages. With two stages rms_tau_ms must "
                                "increase from the first to the second.",
@@ -335,7 +337,8 @@ def header(constants):
         "- With two thermal stages, rms_tau_ms strictly increases.",
         "- Weighting group delay at 20 Hz is at most %(gd)s ms.",
         "- The peak static gain of each output chain stays within its peak_gain_cap_db (default "
-        "%(cap)s dB) and within peak_gain_limit_db when set.",
+        "%(cap)s dB, at most 24 dB) and within peak_gain_limit_db when set. A peak above 18 dB "
+        "is accepted with warning W_PEAK_GAIN_HIGH.",
         "- A link names known outputs, and an output appears in at most one link group.",
         "",
         "RECIPES",

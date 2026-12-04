@@ -109,6 +109,7 @@ static _Atomic bool s_prot_loaded;
 static _Atomic bool s_cfg_valid;
 static _Atomic bool s_activating;
 static _Atomic bool s_fault;
+static _Atomic bool s_peak_warn; /* ADR 0017, see note_peak_warn */
 static _Atomic bool s_pin;
 static _Atomic bool s_pub_committed;
 static _Atomic bool s_pub_dirty;
@@ -482,6 +483,21 @@ static void end_tx(appsm_tx_t tx, appsm_outcome_t out)
     publish_state();
 }
 
+/* ADR 0017: a static peak above +18 dB is accepted but reported to the uploader and logged. */
+static void note_peak_warn(void)
+{
+    const bool warn = xocfg_peak_warn(&s_cand);
+    atomic_store(&s_peak_warn, warn);
+    if (warn) {
+        ESP_LOGW(TAG, "W_PEAK_GAIN_HIGH: an output's static peak gain is above +18 dB");
+    }
+}
+
+bool xoapp_peak_warn(void)
+{
+    return atomic_load(&s_peak_warn);
+}
+
 static xo_err_t apply_locked(const char *json, size_t len)
 {
     xo_err_t rc = begin_tx(APPSM_TX_APPLY);
@@ -492,6 +508,7 @@ static xo_err_t apply_locked(const char *json, size_t len)
     uint8_t idx = 0U;
     rc = xocfg_validate(json, len, &s_prot, XOCFG_MODE_NETWORK, &s_cand);
     if (rc == XO_OK) {
+        note_peak_warn();
         rc = ensure_protect();
     }
     if (rc == XO_OK) {
@@ -825,6 +842,7 @@ static xo_err_t admin_commit_locked(const char *json, size_t len)
     rc = xocfg_validate(json, len, atomic_load(&s_prot_loaded) ? &s_prot : NULL, XOCFG_MODE_ADMIN,
                         &s_cand);
     if (rc == XO_OK) {
+        note_peak_warn();
         rc = xocfg_build(&s_arenas, &s_cand, &idx); /* proves the document builds */
     }
     if (rc != XO_OK) {

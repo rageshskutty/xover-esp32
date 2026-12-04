@@ -35,7 +35,8 @@ static xo_err_t map_chain_cfg(dspchain_cfg_err_t e)
 }
 
 /* Step 5: output ids by slot and the optional top-level peak_gain_limit_db. */
-static xo_err_t read_ids(const char *json, size_t len, xocfg_candidate_t *out, double *limit_db)
+static xo_err_t read_ids(const char *json, size_t len, xocfg_candidate_t *out, double *limit_db,
+                         bool *limit_given)
 {
     const char *end = NULL;
     cJSON *root = cJSON_ParseWithLengthOpts(json, len, &end, 0);
@@ -62,15 +63,17 @@ static xo_err_t read_ids(const char *json, size_t len, xocfg_candidate_t *out, d
     const cJSON *lim = cJSON_GetObjectItemCaseSensitive(root, "peak_gain_limit_db");
     if (cJSON_IsNumber(lim)) {
         *limit_db = lim->valuedouble;
+        *limit_given = true;
     }
     cJSON_Delete(root);
     return rc;
 }
 
-static xo_err_t check_static(xocfg_candidate_t *out, double limit_db)
+static xo_err_t check_static(xocfg_candidate_t *out, double limit_db, bool limit_given)
 {
     dspprot_static_limits_t lim;
     lim.limit_db = limit_db;
+    lim.limit_given = limit_given;
     for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
         lim.cap_db[s] = DSPPROT_STATIC_CAP_MAX_DB;
         if ((out->slot_mask & (UINT32_C(1) << s)) == 0U) {
@@ -105,11 +108,12 @@ static xo_err_t validate_steps(const char *json, size_t len, const prot_block_t 
         return (pe == PROT_E_ABSENT) ? XO_E_UNPROVISIONED : XO_E_SCHEMA;
     }
     double limit_db = DSPPROT_STATIC_CAP_MAX_DB;
-    rc = read_ids(json, len, out, &limit_db);
+    bool limit_given = false;
+    rc = read_ids(json, len, out, &limit_db, &limit_given);
     if (rc != XO_OK) {
         return rc;
     }
-    rc = check_static(out, limit_db);
+    rc = check_static(out, limit_db, limit_given);
     if (rc != XO_OK) {
         return rc;
     }
@@ -150,4 +154,17 @@ const char *xo_err_str(xo_err_t e)
         return "E_UNKNOWN";
     }
     return names[(unsigned)e];
+}
+
+bool xocfg_peak_warn(const xocfg_candidate_t *c)
+{
+    if (c == NULL) {
+        return false;
+    }
+    for (size_t i = 0U; i < c->chain.n_outputs && i < DSPCHAIN_MAX_OUTPUTS; ++i) {
+        if (c->max_db[i] > DSPPROT_STATIC_WARN_DB) {
+            return true;
+        }
+    }
+    return false;
 }

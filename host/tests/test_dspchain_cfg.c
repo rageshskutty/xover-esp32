@@ -186,8 +186,8 @@ static void test_edges(void)
     CHECK(parse_min("0", "1", "960", "") == DSPCHAIN_CFG_OK, "delay 960");
     CHECK(parse_min("0", "1", "961", "") == DSPCHAIN_CFG_E_SCHEMA, "delay 961");
     CHECK(parse_min("0", "true", "0", "") == DSPCHAIN_CFG_E_SCHEMA, "bool is not a number");
-    CHECK(parse_min("0", "1", "0", ",\"peak_gain_limit_db\":18") == DSPCHAIN_CFG_OK, "peak limit 18");
-    CHECK(parse_min("0", "1", "0", ",\"peak_gain_limit_db\":18.5") == DSPCHAIN_CFG_E_SCHEMA, "peak limit 18.5");
+    CHECK(parse_min("0", "1", "0", ",\"peak_gain_limit_db\":24") == DSPCHAIN_CFG_OK, "peak limit 24");
+    CHECK(parse_min("0", "1", "0", ",\"peak_gain_limit_db\":24.5") == DSPCHAIN_CFG_E_SCHEMA, "peak limit 24.5");
 
     /* hardware resources: six DAC slots */
     CHECK(parse_min("5", "1", "0", "") == DSPCHAIN_CFG_OK, "slot 5");

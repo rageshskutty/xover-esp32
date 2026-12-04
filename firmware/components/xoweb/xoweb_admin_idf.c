@@ -35,6 +35,7 @@
 #define BYTE_BITS         8U
 #define BYTE_MASK         0xFFU
 #define OK_BODY           "{\"ok\":true}"
+#define OK_WARN_BODY      "{\"ok\":true,\"warnings\":[\"W_PEAK_GAIN_HIGH\"]}"
 #define AUDIT_REASON_NONE 0U
 #define AUDIT_DETAIL_NONE 0U
 #define HTTP_FORBIDDEN    403
@@ -226,7 +227,7 @@ static esp_err_t config_put(httpd_req_t *req)
             out = send_xo_err(req, xo_err_str(rc));
         } else {
             (void)httpd_resp_set_type(req, "application/json");
-            out = httpd_resp_send(req, OK_BODY, HTTPD_RESP_USE_STRLEN);
+            out = httpd_resp_send(req, xoapp_peak_warn() ? OK_WARN_BODY : OK_BODY, HTTPD_RESP_USE_STRLEN);
         }
     }
     xoweb_buf_give();
