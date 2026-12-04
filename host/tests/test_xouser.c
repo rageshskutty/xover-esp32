@@ -35,9 +35,9 @@ static int test_parse_unknown_and_range(void)
     char text[80];
     CHECK(parse("{\"foo\":1}", &r) == XOUSER_E_RANGE);
     CHECK(parse("{\"src\":\"aux\",\"foo\":1}", &r) == XOUSER_E_RANGE);
-    /* eq arrives with V2-07; until then it is an unknown key (nothing changes). */
-    CHECK(parse("{\"eq\":{\"rumble\":0}}", &r) == XOUSER_E_RANGE);
-    CHECK(parse("{\"vol_db\":-20,\"eq\":{}}", &r) == XOUSER_E_RANGE);
+    /* eq (V2-07d): an unknown key inside it is out of range too, and the whole body is rejected */
+    CHECK(parse("{\"eq\":{\"treble\":0}}", &r) == XOUSER_E_RANGE);
+    CHECK(parse("{\"vol_db\":-20,\"eq\":{\"rumble\":3}}", &r) == XOUSER_E_RANGE);
     /* vol_db (V2-07v): an integer in [XOUSER_VOL_MIN_DB, XOUSER_VOL_MAX_DB]; never above 0 dB */
     CHECK(parse("{\"vol_db\":1}", &r) == XOUSER_E_RANGE);
     CHECK(parse("{\"vol_db\":0.5}", &r) == XOUSER_E_RANGE);
@@ -115,16 +115,51 @@ static int test_get_json(void)
     size_t n = 0U;
     const xosrc_entry_t *d = xosrc_default_table(&n);
     CHECK(xosrc_init(&s, d, n, &h) == XOSRC_OK && xosrc_restore(&s) == XOSRC_OK);
-    CHECK(xouser_get_json(&s, -20, out, sizeof out) == strlen("{\"src\":\"aux\",\"list\":[\"aux\"],\"vol_db\":-20}"));
+    CHECK(xouser_get_json(&s, -20, NULL, out, sizeof out) == strlen("{\"src\":\"aux\",\"list\":[\"aux\"],\"vol_db\":-20}"));
     CHECK(strcmp(out, "{\"src\":\"aux\",\"list\":[\"aux\"],\"vol_db\":-20}") == 0);
     CHECK(xosrc_init(&s, TBL, 3U, &h) == XOSRC_OK && xosrc_restore(&s) == XOSRC_OK);
     CHECK(xosrc_select(&s, 2U) == XOSRC_OK);
-    CHECK(xouser_get_json(&s, 0, out, sizeof out) > 0U);
+    CHECK(xouser_get_json(&s, 0, NULL, out, sizeof out) > 0U);
     CHECK(strcmp(out, "{\"src\":\"usb\",\"list\":[\"aux\",\"usb\"],\"vol_db\":0}") == 0);   /* unavailable wifi skipped */
-    CHECK(xouser_get_json(&s, -60, out, 10U) == 0U);
-    CHECK(xouser_get_json(&s, 1, out, sizeof out) == 0U);                     /* above 0 dB */
-    CHECK(xouser_get_json(&s, -61, out, sizeof out) == 0U);                                /* too small */
-    CHECK(xouser_get_json(NULL, -20, out, sizeof out) == 0U);
+    CHECK(xouser_get_json(&s, -60, NULL, out, 10U) == 0U);
+    CHECK(xouser_get_json(&s, 1, NULL, out, sizeof out) == 0U);                     /* above 0 dB */
+    CHECK(xouser_get_json(&s, -61, NULL, out, sizeof out) == 0U);                                /* too small */
+    CHECK(xouser_get_json(NULL, -20, NULL, out, sizeof out) == 0U);
+    /* V2-07d: with the EQ, the GET body is still one object and parses */
+    char big[XOUSER_BODY_MAX];
+    xoeq_t eq;
+    xoeq_default(&eq);
+    const size_t m = xouser_get_json(&s, -20, &eq, big, sizeof big);
+    CHECK(m > 0U && big[m - 1U] == '}' && strstr(big, ",\"eq\":{\"on\":true,\"style\":\"flat\"") != NULL);
+    CHECK(strncmp(big, "{\"src\":\"usb\",\"list\":[\"aux\",\"usb\"],\"vol_db\":-20,\"eq\":", 49U) == 0);
+    xouser_req_t r;
+    CHECK(xouser_parse(big, m, &r) == XOUSER_E_RANGE);          /* `list` is not a PUT key */
+    CHECK(xouser_get_json(&s, -20, &eq, big, m) == 0U);          /* no room for the NUL */
+    eq.s.step[0] = 9;
+    CHECK(xouser_get_json(&s, -20, &eq, big, sizeof big) == 0U); /* invalid EQ */
+    return 0;
+}
+
+static int test_parse_eq(void)
+{
+    xouser_req_t r;
+    const char *ok = "{\"vol_db\":-30,\"eq\":{\"style\":\"warm\",\"air\":1}}";
+    CHECK(xouser_parse(ok, strlen(ok), &r) == XOUSER_OK);
+    CHECK(r.has_vol && r.has_eq && r.eq.has_style && r.eq.style == XOEQ_WARM && r.eq.has_step[USEREQ_AIR] &&
+          r.eq.step[USEREQ_AIR] == 1 && !r.eq.has_sub);
+    const char *range = "{\"eq\":{\"air\":5}}";
+    CHECK(xouser_parse(range, strlen(range), &r) == XOUSER_E_RANGE);
+    const char *schema = "{\"eq\":[1]}";
+    CHECK(xouser_parse(schema, strlen(schema), &r) == XOUSER_E_SCHEMA);
+    const char *dup = "{\"eq\":{},\"eq\":{}}";
+    CHECK(xouser_parse(dup, strlen(dup), &r) == XOUSER_E_SCHEMA);
+    /* a whole EQ with all three bands fits the body limit */
+    const char *full = "{\"src\":\"aux\",\"vol_db\":-60,\"eq\":{\"on\":false,\"style\":\"custom\",\"rumble\":-2,"
+                       "\"punch\":-2,\"body\":-2,\"boxiness\":-2,\"mids\":-2,\"presence\":-2,\"sibilance\":-2,"
+                       "\"air\":-2,\"sub\":-3,\"peq\":[{\"on\":false,\"f\":19999,\"q\":3.99,\"g\":-5.5},"
+                       "{\"on\":false,\"f\":19999,\"q\":3.99,\"g\":-5.5},{\"on\":false,\"f\":19999,\"q\":3.99,\"g\":-5.5}]}}";
+    CHECK(strlen(full) <= XOUSER_BODY_MAX);
+    CHECK(xouser_parse(full, strlen(full), &r) == XOUSER_OK && r.has_src && r.eq.has_peq);
     return 0;
 }
 
@@ -157,7 +192,7 @@ static int test_rate_limit(void)
 int main(void)
 {
     if (test_parse_ok() || test_parse_unknown_and_range() || test_parse_schema() || test_parse_x3_bounds() ||
-        test_get_json() || test_rate_limit()) {
+        test_get_json() || test_parse_eq() || test_rate_limit()) {
         return 1;
     }
     printf("PASS: test_xouser\n");

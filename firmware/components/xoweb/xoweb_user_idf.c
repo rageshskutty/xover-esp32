@@ -28,7 +28,7 @@
 #define HDR_TYPE_MAX      48U
 #define ERR_BODY_MAX      64U
 #define STATUS_BODY_MAX   320U
-#define GET_BODY_MAX      160U
+#define GET_BODY_MAX      640U   /* source list, volume and the EQ (ADR 0038) */
 #define USER_BODY_CAP    (XOWEB_USER_BODY_MAX + 1U)
 #define RECV_MAX_TIMEOUTS 3U
 #define OK_BODY           "{\"ok\":true}"
