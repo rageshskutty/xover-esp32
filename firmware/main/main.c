@@ -211,7 +211,7 @@ void app_main(void)
     bringup_passthru_run();
 
 #else
-    /* 5. NONE mode (default): product boot path, never returns (V1-21) */
+    /* 5. NONE mode (default): product boot path (V1-21); returns once the app task runs, which frees the main task */
     ESP_LOGI(TAG, "bringup mode: NONE (product application)");
     xoapp_run();
 #endif

@@ -105,9 +105,7 @@ portal_act_t portal_trig_tick(portal_trig_t *t, bool configured, bool connected,
     const bool automatic = t->armed && !connected &&
                            (!configured || elapsed(now_ms, t->down_ms, PORTAL_UNREACH_MS));
     if (t->request || automatic) {
-        if (automatic) {
-            t->armed = false;
-        }
+        t->armed = false; /* any open uses up this outage's automatic open (a manual one too) */
         t->request = false;
         t->open = true;
         t->saved = false;

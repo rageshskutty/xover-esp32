@@ -12,6 +12,7 @@
 
 #include <stdatomic.h>
 
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_mac.h"
@@ -39,7 +40,7 @@
 #define MAC_BYTES        6U
 #define USER_MAX_STATIONS 4U
 #define LOCK_WAIT_MS     2000U
-#define SETUP_STACK      4096U
+#define SETUP_STACK      3072U    /* fits the freed main-task block; high-water mark logged on exit */
 #define SETUP_PRIO       3U       /* below the httpd task (5), above idle */
 #define SETUP_CORE       0
 #define SETUP_TICK_MS    200U     /* trigger tick and DNS receive timeout */
@@ -58,12 +59,15 @@ static bool s_started;
 static atomic_bool s_up;   /* read by the port 80 handler (xoweb) */
 static atomic_bool s_portal_up;     /* the setup network is up (port 80 and DNS serve its clients) */
 static atomic_bool s_portal_req;    /* button or console asked for it */
+static atomic_bool s_task_alive;    /* the setup task runs and owns s_trig; else the watch timer owns it */
+static portal_trig_t s_trig;
+static esp_timer_handle_t s_watch;
 static atomic_bool s_portal_saved;  /* the page stored a network */
 static unsigned s_scan_tries;       /* scans left for the current setup network (setup task only) */
-static portal_ap_t s_scan[PORTAL_SCAN_MAX];
+static EXT_RAM_BSS_ATTR portal_ap_t s_scan[PORTAL_SCAN_MAX];
 static size_t s_scan_n;             /* s_scan and s_scan_n are guarded by s_mx */
-static wifi_ap_record_t s_records[SCAN_RECORDS];  /* setup task only */
-static portal_ap_t s_found[SCAN_RECORDS];         /* setup task only */
+static EXT_RAM_BSS_ATTR wifi_ap_record_t s_records[SCAN_RECORDS];  /* setup task only */
+static EXT_RAM_BSS_ATTR portal_ap_t s_found[SCAN_RECORDS];         /* setup task only */
 
 bool xouserap_is_up(void)
 {
@@ -274,8 +278,8 @@ static void portal_scan(void)
 /* Answers one DNS query from a setup client with the setup address. */
 static void dns_serve(int sock)
 {
-    static uint8_t q[PORTAL_DNS_MAX];
-    static uint8_t a[PORTAL_DNS_MAX];
+    static EXT_RAM_BSS_ATTR uint8_t q[PORTAL_DNS_MAX];
+    static EXT_RAM_BSS_ATTR uint8_t a[PORTAL_DNS_MAX];
     struct sockaddr_in from;
     socklen_t flen = sizeof from;
     const int n = recvfrom(sock, q, sizeof q, 0, (struct sockaddr *)&from, &flen);
@@ -340,29 +344,65 @@ static void portal_tick(portal_trig_t *t)
     }
 }
 
+/* Lives only while the setup network is wanted, so its stack costs no internal RAM at other times
+ * (board finding 2026-12-04: a resident task left the admin window task without memory). Opens the
+ * network, serves DNS and ticks the triggers until the network is closed and the join is done. */
 static void setup_task(void *arg)
 {
     (void)arg;
-    static portal_trig_t trig;
-    portal_trig_init(&trig);
+    event(USERAP_EV_PORTAL_OPEN);
+    if (!atomic_load(&s_portal_up)) {
+        portal_trig_failed(&s_trig);
+    }
     int sock = -1;
-    for (;;) {
-        const bool up = atomic_load(&s_portal_up);
-        if (up && sock < 0) {
+    bool dns_logged = false;
+    while (atomic_load(&s_portal_up) || s_trig.open) {
+        if (atomic_load(&s_portal_up) && sock < 0) {
             sock = dns_open();
-            if (sock < 0) {
+            if (sock < 0 && !dns_logged) {
                 ESP_LOGE(TAG, "setup DNS socket failed");
+                dns_logged = true;
             }
-        } else if (!up && sock >= 0) {
-            (void)close(sock);
-            sock = -1;
         }
         if (sock >= 0) {
             dns_serve(sock); /* waits up to SETUP_TICK_MS */
         } else {
             vTaskDelay(pdMS_TO_TICKS(SETUP_TICK_MS));
         }
-        portal_tick(&trig);
+        portal_tick(&s_trig);
+    }
+    if (sock >= 0) {
+        (void)close(sock);
+    }
+    ESP_LOGI(TAG, "setup task done: %u stack bytes never used", (unsigned)uxTaskGetStackHighWaterMark(NULL));
+    atomic_store(&s_task_alive, false); /* s_trig goes back to the watch timer */
+    vTaskDelete(NULL);
+}
+
+/* esp_timer callback, every SETUP_TICK_MS while no setup task runs: only the pure trigger tick. Opening
+ * needs the soft-AP calls and a bigger stack, so an open starts the setup task, which does it. */
+static void watch_cb(void *arg)
+{
+    (void)arg;
+    if (atomic_load(&s_task_alive)) {
+        return;
+    }
+    if (atomic_exchange(&s_portal_req, false)) {
+        portal_trig_request(&s_trig);
+    }
+    (void)atomic_exchange(&s_portal_saved, false); /* no page is served while the network is down */
+    const portal_act_t act = portal_trig_tick(&s_trig, xonet_sta_configured(), xonet_sta_connected(),
+                                              adminwin_idf_window_open(), now_ms());
+    /* PORTAL_ACT_CLOSE here only follows an admin window that already stopped the network: nothing to do */
+    if (act != PORTAL_ACT_OPEN) {
+        return;
+    }
+    atomic_store(&s_task_alive, true);
+    if (xTaskCreatePinnedToCore(setup_task, "xo_setup", SETUP_STACK, NULL, SETUP_PRIO, NULL, SETUP_CORE) != pdPASS) {
+        atomic_store(&s_task_alive, false);
+        portal_trig_failed(&s_trig);
+        ESP_LOGE(TAG, "setup network not opened: no memory for its task (largest internal block %u)",
+                 (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
     }
 }
 
@@ -439,8 +479,11 @@ esp_err_t xouserap_start(void)
     s_started = true;
     userap_hand_init(&s_hand, enabled);
     event(USERAP_EV_WINDOW_CLOSED);   /* no window at boot: starts the AP if enabled */
-    if (xTaskCreatePinnedToCore(setup_task, "xo_setup", SETUP_STACK, NULL, SETUP_PRIO, NULL, SETUP_CORE) != pdPASS) {
-        ESP_LOGE(TAG, "setup task not started: no setup network");
+    portal_trig_init(&s_trig);
+    const esp_timer_create_args_t watch = {.callback = watch_cb, .name = "xo_setup_watch"};
+    if (esp_timer_create(&watch, &s_watch) != ESP_OK ||
+        esp_timer_start_periodic(s_watch, (uint64_t)SETUP_TICK_MS * (uint64_t)US_PER_MS) != ESP_OK) {
+        ESP_LOGE(TAG, "setup watch timer not started: no setup network");
     }
     return ESP_OK;
 }

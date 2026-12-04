@@ -1197,7 +1197,6 @@ void xoapp_run(void)
                                 APP_TASK_CORE) != pdPASS) {
         ESP_LOGE(TAG, "app task create failed, outputs stay muted");
     }
-    for (;;) {
-        vTaskDelay(portMAX_DELAY);
-    }
+    /* Returns: app_main then returns and ESP-IDF deletes the main task, which gives its stack back to
+     * internal RAM (the setup network task needs it, ADR 0034; board finding 2026-12-04). */
 }

@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "esp_attr.h"
 #include "esp_http_server.h"
 #include "esp_log.h"
 
@@ -259,7 +260,7 @@ static esp_err_t setup_put(httpd_req_t *req)
 
 static esp_err_t portal_scan(httpd_req_t *req)
 {
-    static char json[PORTAL_SCAN_JSON]; /* one httpd task: a static buffer keeps the stack small */
+    static EXT_RAM_BSS_ATTR char json[PORTAL_SCAN_JSON]; /* one httpd task: a static buffer keeps the stack small */
     const size_t n = xouserap_portal_scan_json(json, sizeof json);
     return (n == 0U) ? send_err(req, "E_BUSY") : send_json(req, json, n);
 }
