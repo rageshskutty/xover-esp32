@@ -166,7 +166,7 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
   (S4) as a network upload. Card to be detailed before it opens.
 
 ## V2-07 USER-EQ: user volume and seven-band EQ
-- **Decisions 2026-12-04 (questions.md):** Q26 range -6/+3 dB in five steps; Q28 plain fixed filters first; Q29 Sub level Off..+3 dB; Q30 styles as previewed, Night manual and without a volume change (schedule is V2-19); Q31 loudness is V2-18. Still waiting for Q27 (which controls, and whether to add an advanced parametric panel).
+- **Decisions 2026-12-04 (questions.md):** Q26 range -6/+3 dB in five steps; Q28 plain fixed filters first; Q29 Sub level Off..+3 dB; Q30 styles as previewed, Night manual and without a volume change (schedule is V2-19); Q31 loudness is V2-18. Q27 (2026-12-05): the nine named controls plus an "Advanced" panel with three parametric bands (20 Hz to 20 kHz, Q 0.5 to 4, -6 to +3 dB in 0.5 dB steps, off by default), in the same user layer and compensation. The Create and Tests lists below predate these decisions and are revised when the card opens.
 - **Deferred (maintainer, 2026-12-03):** not started. It waits until the listener EQ draft in docs/requirements.md is agreed (EQ button opening its own page, bands named in words, small range). The card is revised to match before it opens.
 - **Sonnet, depends on V2-06. Branch `task/V2-07-user-eq`. Est. 250 LOC.**
 - **Read only:** ADR 0028 decision 5; `dspchain` (pre stage, `dspchain_design_filter`); `dspengine` (swap and ramps); ADR 0026 (prime).
