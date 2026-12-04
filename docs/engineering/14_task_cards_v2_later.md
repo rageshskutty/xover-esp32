@@ -188,4 +188,7 @@ bass harmonics stay in the backlog without a card.
   every join failed with "m f auth" / "m f assoc rsp" (Wi-Fi management frame allocation).
 - Wi-Fi static TX buffers 8 -> 6, static RX 6 -> 4, block-ack window 6 -> 4 (sdkconfig.defaults).
   Measured: 8003 bytes free, largest block 7680, with the setup network up.
-
+- V2-28b: the main web server started only with the station connected or the user AP up, so
+  with the user AP off by default (V2-27) the `xover-connect` page had no server, and once the setup
+  network is up the largest internal block (7680 bytes) is too small for its 10 KB stack. It now
+  starts at boot whatever the network state.

@@ -1181,8 +1181,10 @@ static void app_task(void *arg)
         vol_save_if_due();
         (void)xSemaphoreGive(s_tx);
         web_tick++;
-        /* Port 80 serves both the station and the user AP (ADR 0028 decision 4, amended). */
-        if (!web_up && web_tick >= WEB_RETRY_TICKS && (xonet_sta_connected() || xouserap_is_up())) {
+        /* Port 80 serves the station, the user AP (ADR 0028 decision 4, amended) and the setup network
+         * (ADR 0034). V2-28: started at boot whatever the network state. The user AP is off by default,
+         * and once the setup network is up no internal block is left for the server's 10 KB stack. */
+        if (!web_up && web_tick >= WEB_RETRY_TICKS) {
             web_tick = 0U;
             const esp_err_t web_rc = xoweb_start();
             web_up = (web_rc == ESP_OK);
