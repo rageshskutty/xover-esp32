@@ -1,6 +1,12 @@
 # xousb (V2-10a, ADR 0031): USB speaker on the ESP32-S3 OTG port, TinyUSB UAC1 with feedback.
+# Bring-up builds (CONFIG_XOVER_USB_AUDIO off) keep only the pure helpers.
+set(xousb_srcs "usbpcm.c")
+if(CONFIG_XOVER_USB_AUDIO)
+    list(APPEND xousb_srcs "xousb_idf.c" "xousb_desc.c")
+endif()
+
 idf_component_register(
-    SRCS "usbpcm.c" "xousb_idf.c" "xousb_desc.c"
+    SRCS ${xousb_srcs}
     INCLUDE_DIRS "include"
     PRIV_INCLUDE_DIRS "tusb"
     REQUIRES audiosrc
