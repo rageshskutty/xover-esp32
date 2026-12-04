@@ -7,9 +7,9 @@ bench test passes. This note does not change `firmware/main/board_config.h`,
 
 > **Update 2026-12-01:** ADR 0018 is Accepted, decision D-LANE1 = L1-B. The shield
 > has two I2S masters. Lane 0 (I2S0, GPIO4 to 7) feeds DAC0 and DAC1. Lane 1
-> (I2S1, GPIO13, 11, 12, 15) feeds DAC2. The PCM1808 ADC is a slave of lane 1 at
+> (I2S1, GPIO1, 2, 42, 41 since ADR 0035) feeds DAC2. The PCM1808 ADC is a slave of lane 1 at
 > 64 BCK: its SCKI, BCK and LRCK come from MCLK1, BCLK1 and WS1, and only its data
-> goes to the ESP32, on `GPIO16`. GPIO17 and GPIO18 are released. The earlier
+> goes to the ESP32, on `GPIO40`. GPIO17 now carries MUTE (ADR 0035); GPIO18 is free. The earlier
 > one-bus drawing (ADR 0015 Option A, shared BCLK and WS), `shield-wiring.svg`,
 > is kept only as a historical record and is marked HISTORICAL in the drawing
 > itself; do not wire from it. The current drawing is `shield-wiring-two-master.svg`.
@@ -30,14 +30,14 @@ series resistor where shown, to every pad listed for that row.
 | BCLK0 (lane 0) | GPIO5 | R2, 33 ohm at ESP32 | BCK | BCK | | |
 | WS0 (lane 0) | GPIO6 | R3, 33 ohm at ESP32 | WSEL | WSEL | | |
 | DOUT0 (lane 0) | GPIO7 | R4, 33 ohm at ESP32 | DIN | DIN | | |
-| MCLK1 (lane 1) | GPIO13 | R10, 33 ohm at ESP32 | | | MCK | SCKI |
-| BCLK1 (lane 1) | GPIO11 | R11, 33 ohm at ESP32 | | | BCK | BCK |
-| WS1 (lane 1) | GPIO12 | R12, 33 ohm at ESP32 | | | WSEL | LRCK |
-| DOUT2 (lane 1) | GPIO15 | R5, 33 ohm at ESP32 | | | DIN | |
-| ADC_DOUT (into ESP32) | GPIO16 | R6, 33 ohm at ADC | | | | DOUT |
-| SDA | GPIO8 | none | SDA | SDA | SDA | |
-| SCL | GPIO9 | none | SCL | SCL | SCL | |
-| MUTE | GPIO10 | R9, 470 ohm to GND | MUTE | MUTE | MUTE | |
+| MCLK1 (lane 1) | GPIO1 | R10, 33 ohm at ESP32 | | | MCK | SCKI |
+| BCLK1 (lane 1) | GPIO2 | R11, 33 ohm at ESP32 | | | BCK | BCK |
+| WS1 (lane 1) | GPIO42 | R12, 33 ohm at ESP32 | | | WSEL | LRCK |
+| DOUT2 (lane 1) | GPIO41 | R5, 33 ohm at ESP32 | | | DIN | |
+| ADC_DOUT (into ESP32) | GPIO40 | R6, 33 ohm at ADC | | | | DOUT |
+| SDA | GPIO15 | none | SDA | SDA | SDA | |
+| SCL | GPIO16 | none | SCL | SCL | SCL | |
+| MUTE | GPIO17 | R9, 470 ohm to GND | MUTE | MUTE | MUTE | |
 | 3V3 | 3V3 | | VIN, MOD2 | VIN, MOD2, A1 | VIN, MOD2, A2 | VDD |
 | 5V | 5Vin | | | | | VCC |
 | GND | GND | | GND | GND | GND | GND, MD1, MD0, FMT |
@@ -64,7 +64,7 @@ PCM1808 module for resistors of its own before fitting R6.
   Adafruit pinouts page before soldering.
 - PCM1808: the ADC is a slave of lane 1 (ADR 0018, L1-B). The ESP32 drives its
   SCKI, BCK and LRCK from MCLK1, BCLK1 and WS1, at 64 BCK per frame, so only
-  its data (GPIO16) is an ESP32 input. MD1 low, MD0 low and FMT low select
+  its data (GPIO40) is an ESP32 input. MD1 low, MD0 low and FMT low select
   slave mode with I2S format (ADR 0018, citing TI SLES177B; not re-read for
   this note). Many breakouts tie these pins high, so check the real breakout
   and set the straps permanently; they must be set before power-on. Module pad
@@ -75,15 +75,16 @@ PCM1808 module for resistors of its own before fitting R6.
   they load BCLK1, WS1 and MCLK1 (ADR 0018); each DAC bus branch about 10 cm or
   less, bundled with a ground wire; R1 to R5 and R10 to R12 at the ESP32 header
   pins.
-- On the left header, GPIO4, 5, 6, 7, 15 and 16 are adjacent, and GPIO11, 12 and
-  13 follow GPIO10, so solder them to adjacent holes in those two groups.
+- ADR 0035 split: on the left header GPIO4, 5, 6, 7, 15, 16 and 17 (lane 0, SDA, SCL,
+  MUTE) are adjacent; on the right header GPIO1, 2, 42, 41 and 40 (lane 1, ADC data)
+  are adjacent. Solder each group to adjacent holes.
 - Not on the shield: the admin LED (GPIO21, right header) and the BOOT button,
   which is on the dev board.
 
 ## 4. Checks before power-up
 
 1. ESP32 unplugged: no short between 3V3, 5V and GND.
-2. Continuity row by row, especially GPIO11, 12, 13, 15 and 16.
+2. Continuity row by row, especially GPIO1, 2, 40, 41 and 42.
 3. Powered, firmware idle: 3V3 at each DAC VIN, 5 V at the ADC VCC.
 4. MUTE idles at about 0.4 V with R9 fitted.
 
@@ -91,8 +92,8 @@ PCM1808 module for resistors of its own before fitting R6.
 
 - UNVERIFIED (ADR 0018): IDF full duplex on I2S1 at 64 BCK, the PCM1808 slave sync
   rule, and the shared BCLK1 and WS1 loading with the ADC.
-- GPIO15 (DOUT2), GPIO11, 12, 13 and GPIO16 were approved by the maintainer on
-  2026-12-01 (ADR 0018). GATE-DOUT2 is closed.
+- The lane 1 and ADC pins were approved by the maintainer on 2026-12-01 (ADR 0018)
+  and moved to the right header on 2026-12-04 (ADR 0035: GPIO1, 2, 42, 41, 40). GATE-DOUT2 is closed.
 - Clock rates on the shield (`hw-pinmap.md` section 4, ADR 0018): MCLK0 and
   MCLK1 18.432 MHz, BCLK0 6.144 MHz, BCLK1 3.072 MHz, WS0 and WS1 48 kHz.
   UNVERIFIED.

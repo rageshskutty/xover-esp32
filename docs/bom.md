@@ -14,7 +14,7 @@ must not be wired until their own gate.
 | A1 | ESP32-S3 dev board | Hubtronics-style, two USB-C (CH343P UART + native USB), module **ESP32-S3-WROOM-1-N16R8** (16 MB flash, 8 MB octal PSRAM). Read the module's metal-can marking; N8R2 or N16R2 variants break the PSRAM and flash assumptions | 1 | 2 | |
 | A2 | Adafruit PCM5122 I2S DAC breakout (ADA6421) | Check whether header pins are supplied or loose; check the "CLK Dir Sel" back jumper is open | 3 | 3 | |
 | A3 | Resistor 33 ohm, 1 %, 0.25 W | Series damping at the ESP32 end of MCLK, BCLK, WS, DOUT on both I2S lanes (ADR 0018; R1 to R5 and R10 to R12 in `hardware/shield-wiring.md`), plus the optional R6 at the PCM1808 data output | 8 | 10 | |
-| A4 | Resistor 470 ohm, 1 %, 0.25 W | GPIO10 mute pull-down; admin LED series resistor | 2 | 10 | |
+| A4 | Resistor 470 ohm, 1 %, 0.25 W | GPIO17 mute pull-down; admin LED series resistor | 2 | 10 | |
 | A5 | LED, 3 or 5 mm, any colour | Admin LED on GPIO21 | 1 | 3 | |
 | A6 | Perfboard (about 7 x 9 cm) | For a soldered bus. Breadboard is acceptable only for the I2C scan, not for the 18.432 MHz MCLK (ADR 0018, `hw-pinmap.md` section 4) | 1 | 1 | |
 | A7 | Female header strips, 2.54 mm | Socket the ESP32 board so it can be removed; also useful for the three DAC boards | 1 set | 1 set | |

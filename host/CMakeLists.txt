@@ -202,6 +202,12 @@ target_include_directories(test_pcm5122_regs PRIVATE
 target_link_libraries(test_pcm5122_regs PRIVATE pcm5122_regs)
 add_test(NAME test_pcm5122_regs COMMAND test_pcm5122_regs)
 
+add_executable(test_board_pins tests/test_board_pins.c)
+target_include_directories(test_board_pins PRIVATE
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/main
+)
+add_test(NAME test_board_pins COMMAND test_board_pins)
+
 add_library(pcm5122_ctl STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/pcm5122/pcm5122_ctl.c
 )

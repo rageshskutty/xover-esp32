@@ -37,13 +37,15 @@ SOURCES = [
 # Board geometry (hole coordinates; x to the right, y down, on the TOP side,
 # USB-C edge at the bottom). Hole (0,0) is the top-left hole.
 # ---------------------------------------------------------------------------
-W, H = 56, 34
+W, H = 64, 40
 PITCH_MM = 2.54
 
 # ESP32-S3 dev board, face up, USB-C ports toward the bottom edge.
 # Header label order from [PM] section 1 / [HA] section 1 (left then right header,
 # read from the 3V3 end). The row spacing in holes is NOT in the repo: TO CONFIRM.
-ESP_A_X, ESP_B_X, ESP_Y0 = 36, 46, 11
+# ADR 0035: the ESP32 sits in the middle. Its left header (lane 0, I2C, MUTE) faces DAC0 and
+# DAC1, its right header (lane 1, ADC data) faces DAC2 and the PCM1808.
+ESP_A_X, ESP_B_X, ESP_Y0 = 27, 37, 17
 ROW_A = ["3V3", "3V3", "RST", "4", "5", "6", "7", "15", "16", "17", "18", "8", "3",
          "46", "9", "10", "11", "12", "13", "14", "5Vin", "GND"]
 ROW_B = ["GND", "TX", "RX", "1", "2", "42", "41", "40", "39", "38", "37", "36", "35",
@@ -75,7 +77,7 @@ CFG = ["MOD1", "MOD2", "A1", "A2", "SDA", "SCL", "ATT0", "AGN", "FMT", "FILT", "
 DACS = [  # name, I2C address [BC], config-row column, JP3 column, straps to 3V3 [PM 3]
     ("DAC0", "0x4C", 1, 8, ["MOD2"], "lane 0, slots 0-1"),
     ("DAC1", "0x4D", 12, 19, ["MOD2", "A1"], "lane 0, slots 2-3"),
-    ("DAC2", "0x4E", 23, 30, ["MOD2", "A2"], "lane 1, plain I2S"),
+    ("DAC2", "0x4E", 44, 51, ["MOD2", "A2"], "lane 1, plain I2S"),
 ]
 
 
@@ -93,38 +95,49 @@ def cfg(d, name):
 # PCM1808 ADC module: footprint and pin order are NOT in the repo (TO CONFIRM).
 # The zone is reserved; wires end at labelled tie points on its top edge, and are
 # moved to the real module pads by function once the module is in hand.
-ADC_ZONE = (2, 17, 20, 31)  # x0, y0, x1, y1 (holes)
-ADC_TIE = {"VDD": (5, 17), "GND": (7, 17), "VCC": (9, 17), "SCKI": (11, 17),
-           "BCK": (13, 17), "LRCK": (15, 17), "DOUT": (17, 17)}
+ADC_ZONE = (46, 24, 63, 37)  # x0, y0, x1, y1 (holes), right of the ESP32 (ADR 0035)
+ADC_TIE = {"VDD": (48, 24), "GND": (50, 24), "VCC": (52, 24), "SCKI": (54, 24),
+           "BCK": (56, 24), "LRCK": (58, 24), "DOUT": (60, 24)}
 
 TRUNK_3V3_Y, TRUNK_GND_Y = 12, 13
-STAR = (35, 32)  # bridged to ESP32 row A pin 22 (GND)
+TRUNK_X1 = 53  # trunks run above the ESP32 from column 1 to DAC2
+STAR = (26, 38)  # bridged to ESP32 row A pin 22 (GND)
+STAR_TAP = (25, 38)  # bridged to the star; R9 returns here
+GND_DROP_X = 24  # GND trunk down to the star
 
 # Resistors on the top side, lying flat, 4-hole span. (ref, value, net, a, b, note)
 RES = []
-for ref, net, gp in (("R1", "MCLK0", 4), ("R2", "BCLK0", 5), ("R3", "WS0", 6), ("R4", "DOUT0", 7),
-                     ("R5", "DOUT2", 15), ("R11", "BCLK1", 11), ("R12", "WS1", 12), ("R10", "MCLK1", 13)):
+# Left header resistors point left (columns 26 to 22), right header ones point right (38 to 42).
+for ref, net, gp in (("R1", "MCLK0", 4), ("R2", "BCLK0", 5), ("R3", "WS0", 6), ("R4", "DOUT0", 7)):
     y = gpio_a(gp)[1]
-    RES.append((ref, "33 ohm", net, (35, y), (31, y), "series, at the ESP32 end [PM 6] [SW 2]"))
-_y10 = gpio_a(10)[1]
-RES.append(("R9", "470 ohm", "MUTE", (35, _y10), (31, _y10), "MUTE pull-down to GND, exactly one [PM 6.1]"))
+    RES.append((ref, "33 ohm", net, (ESP_A_X - 1, y), (ESP_A_X - 5, y), "series, at the ESP32 end [PM 6] [SW 2]"))
+for ref, net, gp in (("R10", "MCLK1", 1), ("R11", "BCLK1", 2), ("R12", "WS1", 42), ("R5", "DOUT2", 41)):
+    y = gpio_b(gp)[1]
+    RES.append((ref, "33 ohm", net, (ESP_B_X + 1, y), (ESP_B_X + 5, y), "series, at the ESP32 end [PM 6] [SW 2]"))
+_y17 = gpio_a(17)[1]
+RES.append(("R9", "470 ohm", "MUTE", (ESP_A_X - 1, _y17), (ESP_A_X - 5, _y17),
+            "MUTE pull-down to GND, exactly one [PM 6.1]"))
 _y21 = gpio_b(21)[1]
-RES.append(("R13", "470 ohm", "LED", (47, _y21), (51, _y21), "admin LED series resistor [PM 6] (ref new here)"))
-LED = ("D1", (52, _y21), (53, _y21))  # anode, cathode
+RES.append(("R13", "470 ohm", "LED", (ESP_B_X + 1, _y21), (ESP_B_X + 5, _y21),
+            "admin LED series resistor [PM 6] (ref new here)"))
+LED = ("D1", (ESP_B_X + 6, _y21), (ESP_B_X + 7, _y21))  # anode, cathode
+
+
+def _out(r):
+    """+1 for a resistor that points right of the ESP32, -1 for one that points left."""
+    return 1 if r[4][0] > r[3][0] else -1
+
 
 # Solder bridges on the bottom side between adjacent pads.
 BRIDGES = []
 for r in RES:
-    if r[0] not in ("R13",):
-        BRIDGES.append(((r[3][0] + 1, r[3][1]), r[3]))       # ESP32 pin -> resistor lead
+    BRIDGES.append(((r[3][0] - _out(r), r[3][1]), r[3]))     # ESP32 pin -> resistor lead
 for r in RES:
     if r[2] in ("BCLK1", "WS1", "MCLK1"):
-        BRIDGES.append((r[4], (r[4][0] - 1, r[4][1])))      # second wire point for the ADC branch
-BRIDGES.append((gpio_b(21), (47, _y21)))
-BRIDGES.append(((51, _y21), LED[1]))
-BRIDGES.append((pa(2), (35, TRUNK_3V3_Y)))
+        BRIDGES.append((r[4], (r[4][0] + _out(r), r[4][1])))  # second wire point for the ADC branch
+BRIDGES.append((RES[-1][4], LED[1]))
 BRIDGES.append((pa(22), STAR))
-BRIDGES.append((STAR, (34, 32)))
+BRIDGES.append((STAR, STAR_TAP))
 
 # ---------------------------------------------------------------------------
 # Nets and wires. Colour = suggested insulated-wire colour.
@@ -144,6 +157,10 @@ NET_COLOUR = {
     "LINE": ("(not wired; DAC jack)", (0.35, 0.35, 0.35)),
 }
 LANE1 = {"MCLK1", "BCLK1", "WS1", "DOUT2", "ADC_DOUT"}
+
+
+def hole(q):
+    return "(%d,%d)" % q
 
 
 def esp_txt(pin):
@@ -166,12 +183,13 @@ def wire(net, a, b, ft, tt, src, kind="air", pts=None):
 
 
 # Power trunks and star ground.
-wire("3V3", None, None, "ESP32 3V3 (row A pin 2) via bridge at (35,12)", "3V3 trunk end (1,12)",
-     "PM 3, SW 1", "trunk", [(35, TRUNK_3V3_Y), (1, TRUNK_3V3_Y)])
-wire("GND", None, None, "GND trunk at (33,13)", "GND trunk end (1,13)", "PM 3 (star ground)", "trunk",
-     [(33, TRUNK_GND_Y), (1, TRUNK_GND_Y)])
-wire("GND", None, None, "GND trunk (33,13)", "star (35,32) = ESP32 GND row A pin 22", "PM 3, PM 5",
-     "trunk", [(33, TRUNK_GND_Y), (33, 32), STAR])
+wire("3V3", None, None, "3V3 trunk end (1,12)", "3V3 trunk end (%d,12)" % TRUNK_X1,
+     "PM 3, SW 1", "trunk", [(1, TRUNK_3V3_Y), (TRUNK_X1, TRUNK_3V3_Y)])
+wire("3V3", pa(2), (ESP_A_X, TRUNK_3V3_Y), esp_txt(pa(2)), "3V3 trunk", "PM 3, SW 1")
+wire("GND", None, None, "GND trunk end (1,13)", "GND trunk end (%d,13)" % TRUNK_X1, "PM 3 (star ground)", "trunk",
+     [(1, TRUNK_GND_Y), (TRUNK_X1, TRUNK_GND_Y)])
+wire("GND", None, None, "GND trunk (%d,13)" % GND_DROP_X, "star %s = ESP32 GND row A pin 22" % hole(STAR),
+     "PM 3, PM 5", "trunk", [(GND_DROP_X, TRUNK_GND_Y), (GND_DROP_X, STAR[1]), STAR])
 for d, (nm, addr, cx, jx, straps, lane) in enumerate(DACS):
     wire("3V3", jp3(d, "VIN"), (jx, TRUNK_3V3_Y), "%s VIN (JP3 pad 1)" % nm, "3V3 trunk", "PM 3")
     wire("GND", jp3(d, "GND"), (jx + 1, TRUNK_GND_Y), "%s GND power side (JP3 pad 2)" % nm, "GND trunk",
@@ -186,27 +204,29 @@ for net, pad, ref in (("MCLK0", "MCK", "R1"), ("BCLK0", "BCK", "R2"), ("WS0", "W
     wire(net, jp3(1, pad), jp3(0, pad), "DAC1 %s" % pad, "DAC0 %s" % pad, "BC, PM 3, SW 1")
 # Lane 1: ESP32 -> R -> DAC2, and the bridged neighbour hole -> PCM1808.
 r5 = [x for x in RES if x[0] == "R5"][0]
-wire("DOUT2", r5[4], jp3(2, "DIN"), "R5 far end (GPIO15)", "DAC2 DIN", "BC, PM 3, SW 1")
+wire("DOUT2", r5[4], jp3(2, "DIN"), "R5 far end (GPIO41)", "DAC2 DIN", "BC, PM 3, SW 1")
 for net, pad, ref, adc in (("MCLK1", "MCK", "R10", "SCKI"), ("BCLK1", "BCK", "R11", "BCK"), ("WS1", "WSEL", "R12", "LRCK")):
     r = [x for x in RES if x[0] == ref][0]
     wire(net, r[4], jp3(2, pad), "%s far end" % ref, "DAC2 %s" % pad, "BC, PM 3, SW 1")
-    wire(net, (r[4][0] - 1, r[4][1]), ADC_TIE[adc], "%s far end, bridged hole (%d,%d)" % (ref, r[4][0] - 1, r[4][1]),
-         "PCM1808 %s" % adc, "BC, SW 1")
-wire("ADC_DOUT", gpio_a(16), ADC_TIE["DOUT"], esp_txt(gpio_a(16)), "PCM1808 DOUT (R6 33 ohm optional, at the ADC)",
+    q = (r[4][0] + _out(r), r[4][1])
+    wire(net, q, ADC_TIE[adc], "%s far end, bridged hole %s" % (ref, hole(q)), "PCM1808 %s" % adc, "BC, SW 1")
+wire("ADC_DOUT", gpio_b(40), ADC_TIE["DOUT"], esp_txt(gpio_b(40)), "PCM1808 DOUT (R6 33 ohm optional, at the ADC)",
      "BC, SW 1-2")
-# I2C and MUTE: ESP32 -> DAC2 -> DAC1 -> DAC0.
-for net, pin in (("SDA", 8), ("SCL", 9)):
-    wire(net, gpio_a(pin), cfg(2, net), esp_txt(gpio_a(pin)), "DAC2 %s" % net, "BC, PM 3")
-    wire(net, cfg(2, net), cfg(1, net), "DAC2 %s" % net, "DAC1 %s" % net, "BC, PM 3")
+# I2C and MUTE (ADR 0035): ESP32 left header -> DAC1 -> DAC0, and DAC1 -> DAC2 across the top.
+for net, pin in (("SDA", 15), ("SCL", 16)):
+    wire(net, gpio_a(pin), cfg(1, net), esp_txt(gpio_a(pin)), "DAC1 %s" % net, "BC, PM 3")
     wire(net, cfg(1, net), cfg(0, net), "DAC1 %s" % net, "DAC0 %s" % net, "BC, PM 3")
-wire("MUTE", gpio_a(10), jp3(2, "MUTE"), esp_txt(gpio_a(10)), "DAC2 MUTE (JP3 pad 7)", "BC, PM 6.1")
-wire("MUTE", jp3(2, "MUTE"), jp3(1, "MUTE"), "DAC2 MUTE", "DAC1 MUTE", "PM 6.1")
+    wire(net, cfg(1, net), cfg(2, net), "DAC1 %s" % net, "DAC2 %s" % net, "BC, PM 3")
+wire("MUTE", gpio_a(17), jp3(1, "MUTE"), esp_txt(gpio_a(17)), "DAC1 MUTE (JP3 pad 7)", "BC, PM 6.1")
 wire("MUTE", jp3(1, "MUTE"), jp3(0, "MUTE"), "DAC1 MUTE", "DAC0 MUTE", "PM 6.1")
+wire("MUTE", jp3(1, "MUTE"), jp3(2, "MUTE"), "DAC1 MUTE", "DAC2 MUTE", "PM 6.1")
 r9 = [x for x in RES if x[0] == "R9"][0]
-wire("GND", r9[4], (34, 32), "R9 far end", "star (34,32), bridged to (35,32)", "PM 6.1")
+wire("GND", r9[4], STAR_TAP, "R9 far end", "star tap %s, bridged to %s" % (hole(STAR_TAP), hole(STAR)), "PM 6.1")
 # ADC power.
-wire("3V3", (5, TRUNK_3V3_Y), ADC_TIE["VDD"], "3V3 trunk", "PCM1808 VDD (3.3 V digital)", "SW 1, SW 3")
-wire("GND", (7, TRUNK_GND_Y), ADC_TIE["GND"], "GND trunk", "PCM1808 GND (+ MD0, MD1, FMT tied to GND)", "SW 1, SW 3")
+wire("3V3", (ADC_TIE["VDD"][0], TRUNK_3V3_Y), ADC_TIE["VDD"], "3V3 trunk", "PCM1808 VDD (3.3 V digital)",
+     "SW 1, SW 3")
+wire("GND", (ADC_TIE["GND"][0], TRUNK_GND_Y), ADC_TIE["GND"], "GND trunk", "PCM1808 GND (+ MD0, MD1, FMT tied to GND)",
+     "SW 1, SW 3")
 wire("5V", gpio_a("5Vin"), ADC_TIE["VCC"], esp_txt(gpio_a("5Vin")), "PCM1808 VCC (5 V analog)", "SW 1, SW 3")
 # Admin LED return.
 wire("LED", LED[2], pb(21), "D1 cathode", esp_txt(pb(21)), "PM 6")
@@ -483,7 +503,7 @@ def draw_board(cv, ox, oy, p, view, region=None, title=None, nets=None):
             cv.text((xs[0] + xs[1]) / 2, Y(ya) - 0.5 * p + fs * 2.4, sub, fs * 0.85, color, "middle")
 
     # ESP32 dev board outline: body extends past the header ends (TO CONFIRM: real size)
-    box(ESP_A_X - 1, 6, ESP_B_X + 1, H - 1, "ESP32-S3-WROOM-1-N16R8 dev board", (0.1, 0.35, 0.6),
+    box(ESP_A_X - 1, ESP_Y0 - 3, ESP_B_X + 1, H - 1, "ESP32-S3-WROOM-1-N16R8 dev board", (0.1, 0.35, 0.6),
         "face up; antenna end up; header spacing drawn as 10 holes (TO CONFIRM)", d=[4, 2])
     cv.text((X(ESP_A_X) + X(ESP_B_X)) / 2, Y(H - 1) + 0.35 * p, "USB-C ports overhang this edge (TO CONFIRM end)",
             fs * 0.85, (0.1, 0.35, 0.6), "middle")
@@ -492,11 +512,11 @@ def draw_board(cv, ox, oy, p, view, region=None, title=None, nets=None):
     ax0, ay0, ax1, ay1 = ADC_ZONE
     box(ax0, ay0 + 0.6, ax1, ay1, "PCM1808 ADC zone", CONF,
         "footprint and pin order TO CONFIRM", d=[4, 2])
-    cv.text(X(ax0), Y(27), "<- AUX line in (analog)", fs * 0.9, CONF,
-            "start" if not bottom else "end")
-    cv.text(X(ax0 + 1), Y(29), "MD0, MD1, FMT -> GND on the module [SW 3]",
+    cv.text(X(ax1), Y(ay0 + 4), "AUX line in (analog) ->", fs * 0.9, CONF,
+            "end" if not bottom else "start")
+    cv.text(X(ax0 + 1), Y(ay0 + 6), "MD0, MD1, FMT -> GND on the module [SW 3]",
             fs * 0.8, CONF, "start" if not bottom else "end")
-    cv.text(X(ax0 + 1), Y(30), "set before power-on; check module pull-ups",
+    cv.text(X(ax0 + 1), Y(ay0 + 7), "set before power-on; check module pull-ups",
             fs * 0.8, CONF, "start" if not bottom else "end")
 
     # Header strips (female sockets)
@@ -650,16 +670,16 @@ def draw_schematic(cv):
     P_ = 15.0
     cv.text(MARG, MARG + 4, "Circuit diagram of the dotted board (net-label style)", 13, (0.1, 0.2, 0.45), bold=True)
     cv.text(MARG, MARG + 17, "Pins that carry the SAME coloured label are wired together, so no connection line crosses another. "
-            "Resistors sit where they are drawn: R1-R5 and R10-R12 at the ESP32 pin (column 35 on the board).", 7.5, DARK)
+            "Resistors sit where they are drawn: R1-R5 and R10-R12 at the ESP32 pin (columns 22-26 and 38-42).", 7.5, DARK)
     cv.text(MARG, MARG + 27, "Sources: firmware/main/board_config.h, docs/hw-pinmap.md sections 3 and 6, "
             "docs/hardware/shield-wiring.md section 1. Status: PROPOSED, UNVERIFIED.", 7.5, DARK)
     r = {x[2]: (x[0], x[1].replace(" ohm", "R")) for x in RES}
     esp_left = [("3V3 (A2)", "3V3", None), ("5Vin (A21)", "5V", None), ("GND (A22, star)", "GND", None)]
     esp_right = [("IO4 (A4)", "MCLK0", r["MCLK0"]), ("IO5 (A5)", "BCLK0", r["BCLK0"]), ("IO6 (A6)", "WS0", r["WS0"]),
-                 ("IO7 (A7)", "DOUT0", r["DOUT0"]), ("IO15 (A8)", "DOUT2", r["DOUT2"]),
-                 ("IO13 (A19)", "MCLK1", r["MCLK1"]), ("IO11 (A17)", "BCLK1", r["BCLK1"]), ("IO12 (A18)", "WS1", r["WS1"]),
-                 ("IO16 (A9)", "ADC_DOUT", None), ("IO8 (A12)", "SDA", None), ("IO9 (A15)", "SCL", None),
-                 ("IO10 (A16)", "MUTE", None), ("IO21 (B18)", "LED_A", None)]
+                 ("IO7 (A7)", "DOUT0", r["DOUT0"]), ("IO15 (A8)", "SDA", None), ("IO16 (A9)", "SCL", None),
+                 ("IO17 (A10)", "MUTE", None),
+                 ("IO1 (B4)", "MCLK1", r["MCLK1"]), ("IO2 (B5)", "BCLK1", r["BCLK1"]), ("IO42 (B6)", "WS1", r["WS1"]),
+                 ("IO41 (B7)", "DOUT2", r["DOUT2"]), ("IO40 (B8)", "ADC_DOUT", None), ("IO21 (B18)", "LED_A", None)]
     Y0 = 100
     module_box(cv, 80, Y0, 130, "ESP32-S3 dev board", "A = left header, B = right header (pin number)",
                esp_left, esp_right, P_)
@@ -722,11 +742,11 @@ def draw_schematic(cv):
     nx, ny = 80, 515
     cv.text(nx, ny - 12, "Net index", 9, (0.1, 0.2, 0.45), bold=True)
     idx = [("MCLK0 BCLK0 WS0 DOUT0", "IO4-7 -> R1-R4 -> DAC0 + DAC1 (lane 0, TDM)"),
-           ("MCLK1 BCLK1 WS1", "IO13, 11, 12 -> R10-R12 -> DAC2 + PCM1808 (lane 1)"),
-           ("DOUT2", "IO15 -> R5 -> DAC2 DIN only"),
-           ("ADC_DOUT", "PCM1808 DOUT -> (R6) -> IO16"),
-           ("SDA SCL", "IO8, IO9 -> all three DACs; pull-ups are on the DAC boards"),
-           ("MUTE", "IO10 -> all three DAC MUTE pads; R9 to GND"),
+           ("MCLK1 BCLK1 WS1", "IO1, 2, 42 -> R10-R12 -> DAC2 + PCM1808 (lane 1)"),
+           ("DOUT2", "IO41 -> R5 -> DAC2 DIN only"),
+           ("ADC_DOUT", "PCM1808 DOUT -> (R6) -> IO40"),
+           ("SDA SCL", "IO15, IO16 -> all three DACs; pull-ups are on the DAC boards"),
+           ("MUTE", "IO17 -> all three DAC MUTE pads; R9 to GND"),
            ("3V3 / 5V / GND", "ESP32 3V3 pin, 5Vin pin, GND star (left header pin 22)")]
     for i, (a_, b_) in enumerate(idx):
         cv.text(nx, ny + i * 10, a_, 6.8, (0, 0, 0), bold=True)
@@ -736,10 +756,6 @@ def draw_schematic(cv):
 # ---------------------------------------------------------------------------
 # Tables shared by README.md and the PDF
 # ---------------------------------------------------------------------------
-def hole(q):
-    return "(%d,%d)" % q
-
-
 def wiring_rows():
     rows = []
     for n, (net, kind, pts, ft, tt, src) in enumerate(WIRES, 1):
@@ -763,7 +779,7 @@ def placement_rows():
         rows.append(["%s config row" % nm, "11", "%s to %s" % (hole(cfg(d, "DEEM")), hole(cfg(d, "MOD1"))),
                      "order and spacing TO CONFIRM; straps %s to 3V3" % ", ".join(straps), "AD 2.2, PM 3"])
     rows.append(["PCM1808 ADC module", "TO CONFIRM", "zone (%d,%d)-(%d,%d)" % ADC_ZONE,
-                 "analog input toward the left edge; tie points on the zone top edge", "SW 1, SW 3"])
+                 "analog input toward the right edge; tie points on the zone top edge", "SW 1, SW 3"])
     return rows
 
 
@@ -792,7 +808,7 @@ def mute_volts(n):
 
 
 SAFETY = [
-    "Outputs stay muted: R9 (470 ohm MUTE pull-down) is fitted BEFORE any DAC is plugged in; the firmware keeps GPIO10 low until a valid protection block and config are committed (AGENTS S2, S7).",
+    "Outputs stay muted: R9 (470 ohm MUTE pull-down) is fitted BEFORE any DAC is plugged in; the firmware keeps GPIO17 low until a valid protection block and config are committed (AGENTS S2, S7).",
     "Test signals are capped at -30 dBFS (Kconfig XOVER_BRINGUP_MAX_DBFS, AGENTS S3).",
     "Line level only: DAC outputs go to a scope or a line-in capture device (load 1 kohm or more, [AD] 6). No headphones, no amplifiers, no speakers until a human records HW-VERIFIED protection limits in docs/bringup-log.md.",
     "Plug and unplug modules only with USB unplugged (power off).",
@@ -801,12 +817,12 @@ SAFETY = [
 
 STEPS_BUILD = [
     ("B0", "Check parts", "ESP32 module reads N16R8 [PB P0.2]; all three DACs have the rear CLK Dir Sel jumper open [PB P0.4]. Resolve the TO CONFIRM items on the last page with the boards in hand (header spacing, USB end, pad order, ADC pinout) and correct the hole numbers before soldering."),
-    ("B1", "Mark the board", "Use a board of at least 56 x 34 holes. Component side up, USB edge toward you: hole (0,0) is top-left. Mark columns 0, 10, 20, 30, 40, 50 and rows 0, 10, 20, 30 with a pen."),
-    ("B2", "ESP32 sockets", "Push two 22-pin female headers onto the dev-board pins. Set the assembly on the board so the 3V3 pin of the left header lands on (36,11) and the left header runs down column 36 to (36,32). Solder the 4 end pins, pull the dev board off, then solder the rest. This sets the true row spacing automatically."),
-    ("B3", "DAC sockets (x3)", "Male headers on each DAC first if missing [BOM A8]. Push a 10-pin female header on JP3 and an 11-pin on the config row. DAC face up, JP3 pad 1 (VIN) at the bottom: DAC0 VIN at (8,10), DAC1 at (19,10), DAC2 at (30,10); the config row falls left of JP3. Solder ends, remove the DAC, finish. Label the sockets DAC0/1/2 on the board."),
-    ("B4", "ADC socket", "Place the PCM1808 module in its zone with its analog input toward the left edge; solder female headers the same way. Write its real pad order down, then move the PCM1808 wires (VDD, GND, VCC, SCKI, BCK, LRCK, DOUT) from the tie points to the matching pads."),
+    ("B1", "Mark the board", "Use a board of at least 64 x 40 holes. Component side up, USB edge toward you: hole (0,0) is top-left. Mark columns 0, 10, 20, 30, 40, 50, 60 and rows 0, 10, 20, 30 with a pen."),
+    ("B2", "ESP32 sockets", "Push two 22-pin female headers onto the dev-board pins. Set the assembly on the board so the 3V3 pin of the left header lands on (27,17) and the left header runs down column 27 to (27,38). Solder the 4 end pins, pull the dev board off, then solder the rest. This sets the true row spacing automatically."),
+    ("B3", "DAC sockets (x3)", "Male headers on each DAC first if missing [BOM A8]. Push a 10-pin female header on JP3 and an 11-pin on the config row. DAC face up, JP3 pad 1 (VIN) at the bottom: DAC0 VIN at (8,10), DAC1 at (19,10), DAC2 at (51,10); the config row falls left of JP3. DAC0 and DAC1 sit left of the ESP32, DAC2 right of it (ADR 0035). Solder ends, remove the DAC, finish. Label the sockets DAC0/1/2 on the board."),
+    ("B4", "ADC socket", "Place the PCM1808 module in its zone right of the ESP32 with its analog input toward the right edge; solder female headers the same way. Write its real pad order down, then move the PCM1808 wires (VDD, GND, VCC, SCKI, BCK, LRCK, DOUT) from the tie points to the matching pads."),
     ("B5", "Resistors and LED", "Top side, flat: R1-R5, R10-R12 (33 ohm), R9 and R13 (470 ohm), D1 (long lead = anode toward R13). Then the solder bridges on the bottom (parts table)."),
-    ("B6", "Power trunks", "Wire 1 (3V3 trunk, row 12), 2 (GND trunk, row 13), 3 (GND trunk to star). The two trunks are on neighbouring rows: use INSULATED wire and strip a short window only where a tap wire is soldered on (holes listed in the wiring table). Fit the optional 10 uF + 100 nF across the trunks near column 33 if you use them. Run test T1 now."),
+    ("B6", "Power trunks", "Wire 1 (3V3 trunk, row 12), 2 (ESP32 3V3 to the trunk), 3 (GND trunk, row 13), 4 (GND trunk to star). Both trunks pass above the ESP32 to DAC2. The two trunks are on neighbouring rows: use INSULATED wire and strip a short window only where a tap wire is soldered on (holes listed in the wiring table). Fit the optional 10 uF + 100 nF across the trunks near column 27 if you use them. Run test T1 now."),
     ("B7", "Power taps and straps", "Wires for each DAC VIN and GND and the strap wires (MOD2 on all three, A1 on DAC1, A2 on DAC2). Run T2 now."),
     ("B8", "Signals", "Lane 0 (MCLK0, BCLK0, WS0, DOUT0), lane 1 (DOUT2, MCLK1, BCLK1, WS1), I2C (SDA, SCL), MUTE, ADC. Keep each wire short, lay a ground wire beside each clock bundle [PM 6], route all wires on the solder side. Run T3."),
 ]
@@ -814,18 +830,18 @@ STEPS_BUILD = [
 STEPS_TEST = [
     ("T1", "No modules, no power", "Ohmmeter: 3V3 trunk to GND trunk, 5Vin pin to GND, 3V3 to 5Vin: all open (no short). Each DAC VIN socket to the ESP32 3V3 socket pin: about 0 ohm. Each DAC GND (JP3 pad 2) socket to the ESP32 GND socket pin 22: about 0 ohm."),
     ("T2", "Straps", "MOD2 socket of every DAC to 3V3: 0 ohm. DAC1 A1 and DAC2 A2 to 3V3: 0 ohm. DAC0 A1/A2, DAC1 A2, DAC2 A1 and every MOD1: open (not connected) [PM 3]."),
-    ("T3", "Every signal", "For each wire in the table: ESP32 socket pin to each far pad. Through a 33 ohm resistor expect about 33 ohm; direct wires about 0 ohm. Lane 0 pins must NOT reach DAC2, lane 1 pins must NOT reach DAC0/DAC1 [PM 3]. MUTE socket to GND: about 470 ohm (R9). Check neighbouring socket pins for shorts, especially GPIO8 with 3 and 46 [PM 2]."),
+    ("T3", "Every signal", "For each wire in the table: ESP32 socket pin to each far pad. Through a 33 ohm resistor expect about 33 ohm; direct wires about 0 ohm. Lane 0 pins must NOT reach DAC2, lane 1 pins must NOT reach DAC0/DAC1 [PM 3]. MUTE socket to GND: about 470 ohm (R9). Check neighbouring socket pins for shorts, especially GPIO17 with 18 and GPIO40 with 39 [PM 2]."),
     ("T4", "ESP32 alone, powered", "Plug only the ESP32. USB on the UART (CH343) port. Measure 3V3 at each DAC VIN socket: 3.2 to 3.4 V [PB P5.2]. 5 V at the ADC VCC tie point. Flash per docs/prebringup.md phase 2. MUTE socket: about 0 V (no DAC pull-ups yet). Nothing gets hot."),
     ("T5", "Add DAC0", "Power off, plug DAC0, power on. I2C scan finds 0x4C only. MUTE idle about %.2f V (calculated from [PM 6.1], one 10 kohm pull-up against 470 ohm; measure, do not assume)." % mute_volts(1)),
     ("T6", "Add DAC1", "Power off, plug DAC1. Scan finds 0x4C and 0x4D. MUTE idle about %.2f V (calculated)." % mute_volts(2)),
     ("T7", "Add DAC2", "Power off, plug DAC2. Scan finds 0x4C, 0x4D, 0x4E and nothing else [PB P5.6]. MUTE idle about %.2f V (calculated, [PM 6.1] says about 0.41 V)." % mute_volts(3)),
     ("T8", "Add the ADC", "Power off. MD0, MD1, FMT set to GND on the module before power-on [SW 3]. Plug the ADC, power on: VDD 3.3 V, VCC 5 V on the module."),
-    ("T9", "Clocks (scope)", "MCLK 18.432 MHz on GPIO4 and GPIO13; BCK 6.144 MHz on GPIO5, 3.072 MHz on GPIO11; WS 48 kHz on GPIO6 and GPIO12 [PM 7]. Measure at the DAC pads too."),
+    ("T9", "Clocks (scope)", "MCLK 18.432 MHz on GPIO4 and GPIO1; BCK 6.144 MHz on GPIO5, 3.072 MHz on GPIO2; WS 48 kHz on GPIO6 and GPIO42 [PM 7]. Measure at the DAC pads too."),
     ("T10", "Tones", "Only now: six tones at no more than -30 dBFS, outputs into a scope or line-in capture only, amplifiers and speakers disconnected [PB phase 6, AGENTS S3]. The human who measures records the results in docs/bringup-log.md."),
 ]
 
 BOM_ROWS = [
-    ["Perfboard, 2.54 mm, single-sided dots", "1", ">= 56 x 34 holes (a 9 x 15 cm board is enough); [BOM A6] suggested 7 x 9 cm, which is too small for sockets", "BOM A6"],
+    ["Perfboard, 2.54 mm, single-sided dots", "1", ">= 64 x 40 holes (a 12 x 18 cm board is enough); [BOM A6] suggested 7 x 9 cm, which is too small for sockets", "BOM A6"],
     ["Female header 1 x 22", "2", "ESP32 sockets (or cut from 1 x 40 strips)", "BOM A7"],
     ["Female header 1 x 10", "3", "DAC JP3 sockets (pad count from [AD] 2.1: TO CONFIRM on the board)", "BOM A7"],
     ["Female header 1 x 11", "3", "DAC config-row sockets (pad count from [AD] 2.2: TO CONFIRM)", "BOM A7"],
@@ -842,14 +858,14 @@ BOM_ROWS = [
 BOM_HDR = ["Item", "Qty", "Use / spec", "Source"]
 
 CONFIRM = [
-    ["C1", "Dev-board header row spacing (holes) and outline size", "not in the repo; drawn as 10 holes (row B at column 46). Socket trick B2 sets it; then shift row B and LED parts if needed", "Q25a"],
-    ["C2", "Which end of the dev board the USB-C ports are on", "drawing assumes the 3V3 end (header list start, [PM 1]) is away from USB, so the ports overhang the bottom edge. If USB is at the 3V3 end, keep the sockets exactly as drawn: the ports then point to the top edge over rows 0-5, columns 33-55, which are kept empty for that reason", "Q25a"],
+    ["C1", "Dev-board header row spacing (holes) and outline size", "not in the repo; drawn as 10 holes (row B at column 37). Socket trick B2 sets it; then shift row B, the lane 1 resistors and the LED parts if needed", "Q25a"],
+    ["C2", "Which end of the dev board the USB-C ports are on", "drawing assumes the 3V3 end (header list start, [PM 1]) is away from USB, so the ports overhang the bottom edge. If USB is at the 3V3 end, keep the sockets exactly as drawn: the ports then point up toward the trunks over rows 14-16, columns 26-38; check they clear the trunk wires", "Q25a"],
     ["C3", "DAC JP3 physical order", "taken from the [AD] 2.1 table order, consistent with JP3 pad 7 = MUTE in the Adafruit netlist; check the silk", "Q25b"],
     ["C4", "DAC config-row order, pad count and spacing to JP3", "taken from the [AD] 2.2 table order; not a cited physical order. Wire by silk label", "Q25b"],
     ["C5", "DAC outline size", "not in the repo; DACs drawn 11 holes apart. Check the three fit side by side", "Q25b"],
     ["C6", "PCM1808 module: pinout, size, analog-input side, on-board MD0/MD1/FMT ties and resistors", "not in the repo ([SW 3]: pad names differ by module). Zone reserved, wires end at tie points", "Q25c"],
     ["C7", "R13 reference designator", "the LED resistor has no ref in [SW 2]; R13 is new here", "Q25d"],
-    ["C8", "GPIO10 high drive into R9", "about 7 mA by [PM 6.1]; already an open check there (P5.8)", "PM 6.1"],
+    ["C8", "GPIO17 high drive into R9", "about 7 mA by [PM 6.1]; already an open check there (P5.8)", "PM 6.1"],
 ]
 CONFIRM_HDR = ["Id", "Item", "What the layout does meanwhile", "Ref"]
 
@@ -972,15 +988,17 @@ def build_pdf(path):
     f.bullets(SAFETY, 9.5, (0.6, 0.0, 0.0))
     f.h2("Placement idea")
     f.bullets([
-        "ESP32 on the right, face up, USB-C ports overhanging the bottom edge so both stay reachable (if the ports turn out to be at the 3V3 end they point into the empty top-right area instead, TO CONFIRM C2).",
-        "Its left header (row A) carries every audio and I2C pin (GPIO4-16, 8-13) [HA 3], so it faces the DACs; the 33 ohm "
-        "resistors sit right beside those pins (columns 31-35) so the clocks leave the ESP32 through them [PM 6].",
+        "ESP32 in the middle, face up, USB-C ports overhanging the bottom edge so both stay reachable (TO CONFIRM C2).",
+        "Header split (ADR 0035): the left header (row A) carries lane 0, SDA, SCL and MUTE (GPIO4-7, 15-17) toward DAC0 and DAC1; "
+        "the right header (row B) carries lane 1 and the ADC data (GPIO1, 2, 42, 41, 40) toward DAC2 and the ADC. The 33 ohm "
+        "resistors sit right beside those pins (columns 22-26 and 38-42) so the clocks leave the ESP32 through them [PM 6].",
         "Three DACs in a row along the top, rotated so JP3 pad 1 (VIN) is at the bottom and Lout/AGND/Rout plus the jacks are "
         "at the top edge: all analog outputs on one edge.",
-        "Lane 0 (DAC0, DAC1) wires leave R1-R4; lane 1 (DAC2, ADC) leaves R5, R10-R12; DAC2 sits nearest the ESP32.",
-        "3V3 trunk (row 12) and GND trunk (row 13) under the DACs; one GND star at ESP32 GND (left header pin 22). Power comes only "
+        "Lane 0 (DAC0, DAC1) wires leave R1-R4 to the left; lane 1 (DAC2, ADC) leaves R5, R10-R12 to the right. I2C and MUTE "
+        "go to DAC1, then on to DAC0 and across the top to DAC2.",
+        "3V3 trunk (row 12) and GND trunk (row 13) under the DACs and above the ESP32; one GND star at ESP32 GND (left header pin 22). Power comes only "
         "from the ESP32 USB: 3V3 from its regulator, 5V from its 5Vin pin for the ADC analog side [PM 5, SW 1].",
-        "PCM1808 ADC zone bottom-left, analog input at the left edge, clock and data tie points on its top edge.",
+        "PCM1808 ADC zone bottom-right, analog input at the right edge, clock and data tie points on its top edge.",
         "Coordinates: (x,y) = (column, row) on the component side, (0,0) top-left, USB edge at the bottom.",
     ])
     f.h2("Sources")
@@ -992,10 +1010,10 @@ def build_pdf(path):
     board_page(f, "placement", "1. Placement, component side (sockets, pin 1, parts)")
     board_page(f, "wiring", "2. Wiring, component side view (wires are on the solder side; numbers = wiring table)")
     board_page(f, "bottom", "3. Solder side, MIRRORED left-right (board flipped over, USB edge still toward you)")
-    board_page(f, "wiring", "4. Detail: ESP32, resistors, DAC2, ADC tie points (component side)", (20, 3, 55, 33))
-    board_page(f, "bottom", "5. Detail: solder side of the ESP32 and resistor area (mirrored)", (20, 3, 55, 33))
-    board_page(f, "wiring", "6. Detail: DAC sockets, straps and trunks (component side)", (0, 0, 33, 19))
-    board_page(f, "bottom", "7. Detail: solder side of the DAC area (mirrored)", (0, 0, 33, 19))
+    board_page(f, "wiring", "4. Detail: ESP32 right header, lane 1, DAC2, ADC (component side)", (30, 0, 63, 39))
+    board_page(f, "bottom", "5. Detail: solder side of the ESP32 right header, DAC2 and ADC (mirrored)", (30, 0, 63, 39))
+    board_page(f, "wiring", "6. Detail: DAC0, DAC1, lane 0, I2C, MUTE and trunks (component side)", (0, 0, 33, 39))
+    board_page(f, "bottom", "7. Detail: solder side of DAC0, DAC1 and the ESP32 left header (mirrored)", (0, 0, 33, 39))
     for k, (gid, gdesc, gnets) in enumerate(WIRE_GROUPS):
         board_page(f, "bottom", "%d. Solder side, one group at a time (%d of 4): %s (mirrored)" % (8 + k, k + 1, gdesc),
                    None, gnets)
@@ -1009,8 +1027,8 @@ def build_pdf(path):
     f.h1("Wiring table")
     f.para("One row per wire, in build order. Holes are component-side coordinates. ~cm = route length along the grid "
            "(Manhattan, 2.54 mm per hole); a direct wire is shorter. Rules: clock and data wires 10 cm or less, a ground wire "
-           "beside each clock bundle, ADC DOUT 10 cm or less [SW 3, HA 5]. Daisy chains (DAC2 -> DAC1 -> DAC0) are two wires in "
-           "one pad.", 8.5)
+           "beside each clock bundle, ADC DOUT 10 cm or less [SW 3, HA 5]. Daisy chains (lane 0: DAC1 -> DAC0; I2C and MUTE: DAC1 -> DAC0 and DAC1 -> DAC2) are "
+           "two or three wires in one pad.", 8.5)
     f.table(WIRING_HDR, wiring_rows(), [0.5, 1.2, 4, 1, 3.6, 1, 1.8, 0.6, 1.5], 6.8)
     f.h2("Power and decoupling")
     f.bullets([

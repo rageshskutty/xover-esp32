@@ -21,8 +21,8 @@ the breakout supplied on 2026-11-25 (PHOTO-OBSERVED).
 | Lane 0 frame | one frame for all three DACs | TDM, 4 slots x 32 bit = 128 BCK, BCK 6.144 MHz |
 | Lane 1 frame | none | plain I2S, 2 slots x 32 bit = 64 BCK, BCK 3.072 MHz |
 | MCLK (MCK pad) | 256 x fS | 384 x fS = 18.432 MHz on each lane |
-| Clocks of DAC2 | shared with DAC0 and DAC1 | its own lane 1 pins (GPIO13, 11, 12) |
-| DIN of DAC2 | shared data line | its own data line, DOUT2 (GPIO15) |
+| Clocks of DAC2 | shared with DAC0 and DAC1 | its own lane 1 pins (GPIO1, 2, 42; ADR 0035) |
+| DIN of DAC2 | shared data line | its own data line, DOUT2 (GPIO41) |
 | DAC offsets (Reg 0x29) | three TDM offsets | DAC0 = 0, DAC1 = 64; DAC2 plain I2S, no offset |
 | Jumper between lanes | none | none; no pad is shared between the lanes |
 
@@ -48,11 +48,11 @@ Pins approved by the maintainer on 2026-12-01 (ADR 0018) and set in
 | Lane 1 DOUT2 | 15 | not connected | not connected | DIN | 33 ohm series |
 | I2C SDA | 8 | SDA | SDA | SDA | no external pull-up |
 | I2C SCL | 9 | SCL | SCL | SCL | no external pull-up |
-| DAC mute | 10 | MUTE | MUTE | MUTE | One shared 470 ohm pull-down from GPIO10/MUTE net to GND; per-board 10 kΩ pull-ups and active-low truth table in hw-pinmap.md section 6.1 |
+| DAC mute | 17 | MUTE | MUTE | MUTE | One shared 470 ohm pull-down from GPIO17/MUTE net to GND; per-board 10 kΩ pull-ups and active-low truth table in hw-pinmap.md section 6.1 |
 | 3V3 | | VIN | VIN | VIN | |
 | GND | | GND | GND | GND | star ground; both GND pads |
 
-The PCM1808 aux ADC (data on GPIO16) is in `shield-wiring.md`.
+The PCM1808 aux ADC (data on GPIO40) is in `shield-wiring.md`.
 
 Straps, CLK Dir jumper and addresses are unchanged from `hw-pinmap.md`
 section 3 (MOD1 open, MOD2 to 3V3, A1/A2 as 0x4C / 0x4D / 0x4E, "CLK Dir Sel"
@@ -92,7 +92,7 @@ jumper is open on the three boards actually bought.
 |---|---|---|---|---:|---|
 | 0 | GPIO7 | DAC0 | 0, 1 | 0 | AFMT 01 (TDM), ALEN 11 (32 bit) |
 | 0 | GPIO7 | DAC1 | 2, 3 | 64 | same |
-| 1 | GPIO15 | DAC2 | I2S left, right | not used | AFMT 00 (I2S), ALEN 11 (32 bit): Reg 0x28 = 0x03, Reg 0x29 = 0 (SLAS763C Table 83/84, V1-18b) |
+| 1 | GPIO41 | DAC2 | I2S left, right | not used | AFMT 00 (I2S), ALEN 11 (32 bit): Reg 0x28 = 0x03, Reg 0x29 = 0 (SLAS763C Table 83/84, V1-18b) |
 
 Output assignment (low/high/sub) is still the earlier placeholder and is not
 decided here.
