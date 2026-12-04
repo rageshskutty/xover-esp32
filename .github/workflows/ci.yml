@@ -111,6 +111,8 @@ jobs:
         run: python tools/test_scipy_compare.py --library host/build/libdspblocks_eval.so
       - name: Test independent protection oracle
         run: python tools/test_protection_oracle.py
+      - name: Test protection designer tool
+        run: python tools/test_protection_designer.py
       - name: Test protection DSP reference model
         run: python tools/test_protection_dsp_ref.py
       - name: Test configuration template generator

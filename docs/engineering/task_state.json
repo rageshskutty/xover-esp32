@@ -829,6 +829,70 @@
       "inferred": false,
       "tests": [],
       "model": "sonnet"
+    },
+    {
+      "id": "PLAN-V2-SOUND",
+      "title": "ADR 0037 and cards V2-20 to V2-24; low-volume detail in V2-18",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-20",
+      "title": "SUB-EXT dynamic sub extension",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-21",
+      "title": "DYN-EQ cut-only dynamic EQ",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-22",
+      "title": "NIGHT-LEVEL night and level compressor",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-23",
+      "title": "XO-ADJ listener-adjustable sub crossover",
+      "state": "blocked",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-24",
+      "title": "TUNE-GUIDE speaker and room tuning guide",
+      "state": "open",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
+    },
+    {
+      "id": "V2-25",
+      "title": "PROT-DESIGN protection record from simulation data (PC tool)",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
+      "id": "V2-26",
+      "title": "DESIGN-RECORD sound design notes and open inputs",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
     }
   ],
   "deferred_tests": [],
@@ -843,7 +907,7 @@
     },
     {
       "id": "GATE-ADR",
-      "reason": "ADR 0018 was accepted by the maintainer on 2026-12-01 (D-LANE1 = L1-B, skew budget 100 us). ADR 0015, 0016 and 0017 are still Proposed; maintainer accept or reject. Blocks the Step 4 unblock. ADR 0019 (dspchain runtime contract) is Proposed; maintainer answers its questions Q1 to Q5 before CHAIN-RT starts."
+      "reason": "ADR 0018 was accepted by the maintainer on 2026-12-01 (D-LANE1 = L1-B, skew budget 100 us). ADR 0015, 0016 and 0017 are still Proposed; maintainer accept or reject. Blocks the Step 4 unblock. ADR 0019 (dspchain runtime contract) was accepted by the maintainer on 2026-12-05 (Q1 to Q5)."
     }
   ]
 }
