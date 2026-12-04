@@ -327,6 +327,16 @@ if(NOT MSVC)
 endif()
 add_test(NAME test_dspengine COMMAND test_dspengine)
 
+# V2-10a USB speaker sample helpers (pure C, ADR 0031).
+add_library(xousb_pure STATIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xousb/usbpcm.c)
+target_include_directories(xousb_pure PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xousb/include)
+if(NOT MSVC)
+    target_link_libraries(xousb_pure PUBLIC m)
+endif()
+add_executable(test_usbpcm tests/test_usbpcm.c)
+target_link_libraries(test_usbpcm PRIVATE xousb_pure)
+add_test(NAME test_usbpcm COMMAND test_usbpcm)
+
 add_executable(test_dspengine_volume tests/test_dspengine_volume.c)
 target_link_libraries(test_dspengine_volume PRIVATE dspchain)
 if(NOT MSVC)
