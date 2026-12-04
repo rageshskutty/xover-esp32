@@ -15,10 +15,18 @@ start order is accepted for now).
     version (X4, no GPL/AGPL vendored); WAVDEC stays parked, the WAV path is not needed here;
   - a 44.1 to 48 kHz resampler on core 0 before the SPSC ring (R2, R4), with a host golden test
     (C2), because the DSP runs at 48 kHz only;
-  - receiver stacks and the Q37 choices (official Spotify SDK or an open-source receiver,
-    AirPlay 1 only or 1 then 2), memory and PSRAM budget (human-only fact, Q37), core and task
+  - receivers per Q37 (answered 2026-12-04): Spotify's official embedded SDK if the project can get
+    access (find the programme's terms, certification steps and licence from Spotify's own pages;
+    a proprietary binary needs an ADR and a docs/licenses.md entry, X4); AirPlay 1 first, then
+    AirPlay 2 with only the features needed for quality audio; memory budget against the 8 MB
+    PSRAM the maintainer stated; core and task
     placement, Wi-Fi jitter buffering, and the source-table entry (ADR 0028);
-  - outbound traffic and mDNS adverts to list in docs/api.md before any code (X5).
+  - outbound traffic and mDNS adverts to list in docs/api.md before any code (X5);
+  - "safe" outbound traffic (maintainer's condition, Q37): TLS with certificate checks; only the
+    listed endpoints; no new inbound port beyond Connect and AirPlay discovery on the local
+    network; credentials never logged or committed (X2), stored in NVS; streaming off by default
+    until the user turns it on; decoded audio always goes through the protection stage (S5);
+  - if Spotify does not give access to its SDK, stop and report the alternatives (do not pick one).
 - **Then:** split into implementation cards (resampler, Vorbis, ALAC, Spotify receiver, AirPlay
   receiver), each with host tests and its own PR.
 - **Rules:** X1, X4, X5, R2, R4, C2, C5, V1, V2.
