@@ -824,11 +824,19 @@
     },
     {
       "id": "V2-07d",
-      "title": "USER-EQ-APP EQ fields in /api/user, NVS and the EQ page (after V2-07c)",
-      "state": "blocked",
+      "title": "USER-EQ-APP EQ settings in /api/user, NVS and sub outputs (ADR 0038)",
+      "state": "review",
+      "inferred": false,
+      "tests": ["test_xoeq"],
+      "model": "opus"
+    },
+    {
+      "id": "V2-07e",
+      "title": "USER-EQ-PAGE the EQ page: style chips, nine controls, Advanced panel",
+      "state": "open",
       "inferred": false,
       "tests": [],
-      "model": "sonnet"
+      "model": "opus"
     },
     {
       "id": "PLAN-V2-SOUND",

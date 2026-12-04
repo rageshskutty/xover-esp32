@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define XOWEB_BODY_MAX 32768U
-#define XOWEB_USER_BODY_MAX 256U /* PUT /api/user (ADR 0028 decision 4, X3) */
+#define XOWEB_USER_BODY_MAX 640U /* PUT /api/user (ADR 0028 decision 4, X3); a full EQ fits (ADR 0038) */
 #define XOWEB_WIFI_PUT_MAX 512U  /* PUT /api/wifi (ADR 0033, X3); equals XOWEB_WIFI_BODY_MAX */
 
 typedef enum { XOWEB_M_GET = 0, XOWEB_M_PUT, XOWEB_M_POST, XOWEB_M_OTHER } xoweb_method_t;

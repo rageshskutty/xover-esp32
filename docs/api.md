@@ -408,11 +408,22 @@ application never calls `dspengine_clear_fault`.
 `xouser.h`, pure C: `xouser_parse(body, len, &req)` reads the `PUT /api/user` body. `src` and `vol_db`
 (V2-07v: `has_vol`, `vol_db`) are known; any subset (including `{}`) is accepted. Malformed JSON, a wrong
 type (a `vol_db` that is not a number), a duplicate key, depth over 8, over 64 members or a length outside
-1..256: `XOUSER_E_SCHEMA`. An unknown key (`eq` is rejected until V2-07), a `src` over 32 characters, or a
+1..640 (`XOUSER_BODY_MAX`, V2-07d): `XOUSER_E_SCHEMA`. An unknown key, a `src` over 32 characters, or a
 `vol_db` that is not a whole number in `XOUSER_VOL_MIN_DB`..`XOUSER_VOL_MAX_DB` (-60..0): `XOUSER_E_RANGE`.
-`xouser_get_json(s, vol_db, out, cap)` builds `{"src":"aux","list":["aux"],"vol_db":-20}` (0 if `vol_db` is
-out of range). `XOUSER_VOL_DEFAULT_DB` (-20) is the volume before any is stored. `xorate_t`/`xorate_allow`: at most 4 calls in any 1000 ms, denied calls use no slot.
-`xoapp.h`: `xoapp_user_apply(json, len)` (rate limit, parse, then `xoapp_src_apply`, then the volume; `XO_E_BUSY` over 4 per
+`eq` (V2-07d, ADR 0038; `has_eq`, `eq` as an `xoeq_patch_t`) follows `xoeq_parse`.
+`xouser_get_json(s, vol_db, eq, out, cap)` builds `{"src":"aux","list":["aux"],"vol_db":-20,"eq":{...}}`
+(no `eq` when `eq` is NULL; 0 if `vol_db` is out of range or `eq` is not valid). `XOUSER_VOL_DEFAULT_DB` (-20) is the volume before any is stored. `xorate_t`/`xorate_allow`: at most 4 calls in any 1000 ms, denied calls use no slot.
+`xoeq.h` (V2-07d, ADR 0038), pure C: `xoeq_t` (a `usereq_settings_t` and an `xoeq_style_t`: flat, warm,
+voice, bright, bass, night, custom), `xoeq_default`, `xoeq_style_name`, `xoeq_char_name`, `xoeq_style_steps`,
+`xoeq_parse(obj, &patch)` (the `eq` object: `on`, `style`, the eight character names as whole steps -2..2,
+`sub` -3..2, `peq` as exactly three `{on, f, q, g}` with `f` whole Hz 20..20000, `q` 0.5..4 in 0.01 steps,
+`g` -6..3 in 0.5 dB steps; `XOEQ_E_SCHEMA` for types, duplicates and a malformed `peq`, `XOEQ_E_RANGE` for
+unknown keys and values), `xoeq_apply(cur, &patch, &out)` (a preset style sets its steps, explicit steps
+apply on top, `custom` when they differ from the preset), `xoeq_json` (the `"eq":{...}` text, at most
+`XOEQ_JSON_MAX` 480 bytes, no float formatting), `xoeq_sub_mask(cfg)` (slots with a LP1/LP2 at or below
+200 Hz), `xoeq_valid`, `xoeq_pack`/`xoeq_unpack` (31-byte NVS record `xover_app`/`eq` with version and
+checksum).
+`xoapp.h`: `xoapp_user_apply(json, len)` (rate limit, parse, then `xoapp_src_apply`, then the EQ, then the volume; `XO_E_BUSY` over 4 per
 second or while a transaction runs, `XO_E_SCHEMA`, `XO_E_RANGE`; nothing changes on error) and
 `xoapp_user_json(out, cap)` (0 on error).
 
@@ -568,8 +579,8 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 | PUT | `/api/config` | yes | config document | `{"ok":true}`, or `{"ok":true,"warnings":["W_PEAK_GAIN_HIGH"]}` when an output's static peak gain is above +18 dB (ADR 0017) |
 | POST | `/api/config/commit` | yes | empty | `{"ok":true,"seq":N}` |
 | GET | `/api/response?id=<out id>` | no | - | `{"f_hz":[...],"db":[...]}` |
-| GET | `/api/user` | no | - | `{"src":"aux","list":["aux"],"vol_db":-20}` (`eq` with V2-07) |
-| PUT | `/api/user` | no | any of `{"src":"aux","vol_db":-20}` (whole dB, -60..0), at most 256 bytes | `{"ok":true}`; `E_RANGE`, `E_SCHEMA`, `E_BUSY` (over 4 per second or busy) |
+| GET | `/api/user` | no | - | `{"src":"aux","list":["aux"],"vol_db":-20,"eq":{"on":true,"style":"flat","rumble":0,...,"air":0,"sub":0,"peq":[{"on":false,"f":1000,"q":1.00,"g":0},...]}}` (ADR 0038) |
+| PUT | `/api/user` | no | any of `{"src":"aux","vol_db":-20,"eq":{...}}` (whole dB, -60..0; `eq` any subset of its keys, ADR 0038), at most 640 bytes | `{"ok":true}`; `E_RANGE`, `E_SCHEMA`, `E_BUSY` (over 4 per second or busy) |
 | GET | `/api/wifi` (user AP only) | no | - | `{"configured":true,"connected":false,"reason":201,"ip":"0.0.0.0"}` (`reason`: ESP-IDF reason of the last failed join, 0 if none), V2-12, ADR 0033 |
 | PUT | `/api/wifi` (user AP only) | setup code | `{"ssid":"...","pass":"...","code":"..."}`, at most 512 bytes | `{"ok":true}` (stored, joining); `E_SCHEMA`, `E_AUTH` (wrong code), `E_BUSY` (5 wrong codes, until reboot), `E_IO` |
 | GET | `/admin` or `/` (8080) | no | - | `admin.html` |

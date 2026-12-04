@@ -8,8 +8,9 @@
 #define RATE_WINDOW_MS 1000U
 #define SRC_KEY        "src"
 #define VOL_KEY        "vol_db"
+#define EQ_KEY         "eq"
 #define LIST_MAX_IDS   16U
-#define VOL_TEXT_MAX   24U   /* "],\"vol_db\":-60}" plus NUL */
+#define VOL_TEXT_MAX   24U   /* "],\"vol_db\":-60" plus NUL */
 
 static size_t max_depth(const char *s, size_t len)
 {
@@ -58,6 +59,22 @@ static xouser_err_t parse_vol(const cJSON *it, xouser_req_t *req)
     return XOUSER_OK;
 }
 
+static xouser_err_t parse_eq(const cJSON *it, xouser_req_t *req)
+{
+    if (req->has_eq) {
+        return XOUSER_E_SCHEMA;               /* duplicate key */
+    }
+    const xoeq_err_t e = xoeq_parse(it, &req->eq);
+    if (e == XOEQ_E_RANGE) {
+        return XOUSER_E_RANGE;
+    }
+    if (e != XOEQ_OK) {
+        return XOUSER_E_SCHEMA;
+    }
+    req->has_eq = true;
+    return XOUSER_OK;
+}
+
 xouser_err_t xouser_parse(const char *body, size_t len, xouser_req_t *out)
 {
     if (body == NULL || out == NULL) {
@@ -80,8 +97,10 @@ xouser_err_t xouser_parse(const char *body, size_t len, xouser_req_t *out)
             rc = XOUSER_E_SCHEMA;
         } else if (it->string != NULL && strcmp(it->string, VOL_KEY) == 0) {
             rc = parse_vol(it, &req);
+        } else if (it->string != NULL && strcmp(it->string, EQ_KEY) == 0) {
+            rc = parse_eq(it, &req);
         } else if (it->string == NULL || strcmp(it->string, SRC_KEY) != 0) {
-            rc = XOUSER_E_RANGE;               /* unknown key: V2-07 adds eq */
+            rc = XOUSER_E_RANGE;               /* unknown key */
         } else if (req.has_src || !cJSON_IsString(it) || it->valuestring == NULL) {
             rc = XOUSER_E_SCHEMA;
         } else if (strlen(it->valuestring) > XOSRC_NAME_MAX) {
@@ -138,7 +157,7 @@ static bool put(char *out, size_t cap, size_t *n, const char *text)
     return true;
 }
 
-size_t xouser_get_json(const xosrc_t *s, int32_t vol_db, char *out, size_t cap)
+size_t xouser_get_json(const xosrc_t *s, int32_t vol_db, const xoeq_t *eq, char *out, size_t cap)
 {
     uint8_t cur = 0U;
     uint8_t ids[LIST_MAX_IDS];
@@ -157,8 +176,17 @@ size_t xouser_get_json(const xosrc_t *s, int32_t vol_db, char *out, size_t cap)
              put(out, cap, &n, "\"");
     }
     char vol[VOL_TEXT_MAX];
-    (void)snprintf(vol, sizeof vol, "],\"vol_db\":%d}", (int)vol_db);
+    (void)snprintf(vol, sizeof vol, "],\"vol_db\":%d", (int)vol_db);
     ok = ok && put(out, cap, &n, vol);
+    if (ok && eq != NULL) {
+        const size_t used = xoeq_json(eq, out + n + 1U, (cap > n + 1U) ? cap - n - 1U : 0U);
+        ok = (used > 0U);
+        if (ok) {
+            out[n] = ',';               /* the eq text was written one byte on, after this comma */
+            n += used + 1U;
+        }
+    }
+    ok = ok && put(out, cap, &n, "}");
     if (!ok) {
         out[0] = '\0';
         return 0U;

@@ -15,6 +15,7 @@
 
 #include "driver/gpio.h"
 #include "esp_bt.h"
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_timer.h"
@@ -84,12 +85,15 @@ static SemaphoreHandle_t s_tok_mx;
 static dspengine_t s_engine;
 static xocfg_arenas_t s_arenas;
 static xocfg_candidate_t s_cand;
+static void eq_config_changed_locked(const dspchain_cfg_t *c);   /* listener EQ section below */
 static prot_store_scratch_t s_scratch;
 static prot_store_io_t s_prot_io;
 static cfgstore_io_t s_cfg_io;
 static xoaudit_t s_audit;
 static prot_block_t s_prot;                 /* committed protection block (P1 reference) */
-static char s_active[XOAPP_DOC_MAX + 1U];   /* active document, NUL terminated */
+/* Active document, NUL terminated. Core 0 only (never read by the DSP task), so it lives in PSRAM
+ * like the xoweb upload buffer: internal RAM is needed by the Wi-Fi soft-AP (V2-28, V2-07d). */
+EXT_RAM_BSS_ATTR static char s_active[XOAPP_DOC_MAX + 1U];
 static size_t s_active_len;
 static bool s_have_active;
 static uint32_t s_active_crc;
@@ -276,6 +280,9 @@ static xo_err_t activate_chain(uint8_t idx)
         }
     }
     atomic_store(&s_activating, false);
+    if (ack) {
+        eq_config_changed_locked(&s_cand.chain);   /* every caller validated s_cand just before */
+    }
     return ack ? XO_OK : XO_E_FAULT;
 }
 
@@ -787,6 +794,107 @@ static xo_err_t vol_apply(int8_t db)
     return rc;
 }
 
+/* ---- listener EQ (V2-07d, ADR 0037/0038): designed here on core 0, handed to the engine ---- */
+#define EQ_NVS_KEY       "eq"
+#define EQ_SAVE_DELAY_MS 3000U    /* one flash write after the listener stops moving controls */
+
+static xoeq_t s_eq;               /* guarded by s_tx: the listener's settings */
+static uint32_t s_sub_mask;       /* guarded by s_tx: slots of the active config that get the Sub level */
+static bool s_eq_push;            /* guarded by s_tx: the engine does not have s_eq yet */
+static bool s_eq_dirty;           /* guarded by s_tx */
+static uint32_t s_eq_changed_ms;  /* guarded by s_tx */
+/* Core 0 only, so PSRAM (internal RAM is short, V2-07c); the engine copies the result (R3). */
+EXT_RAM_BSS_ATTR static usereq_work_t s_eq_work;
+EXT_RAM_BSS_ATTR static dspengine_eq_t s_eq_out;
+
+/* Lock held. Designs s_eq and hands it over; E_BUSY (a change still running) is retried by the loop. */
+static void eq_push_locked(void)
+{
+    const usereq_err_t de = usereq_design(&s_eq.s, s_sub_mask, &s_eq_work, &s_eq_out, NULL);
+    if (de != USEREQ_OK) {
+        s_eq_push = false;
+        ESP_LOGE(TAG, "EQ: design failed (%d)", (int)de);
+        return;
+    }
+    const dspchain_err_t rc = dspengine_set_eq(&s_engine, &s_eq_out);
+    s_eq_push = (rc == DSPCHAIN_E_BUSY);
+    if (rc != DSPCHAIN_OK && rc != DSPCHAIN_E_BUSY) {
+        ESP_LOGE(TAG, "EQ: engine refused (%d)", (int)rc);
+    }
+}
+
+static void eq_boot_restore(void)
+{
+    usereq_work_init(&s_eq_work);
+    xoeq_default(&s_eq);
+    nvs_handle_t h;
+    if (nvs_open(SRC_NVS_NS, NVS_READONLY, &h) == ESP_OK) {
+        uint8_t blob[XOEQ_BLOB_LEN];
+        size_t n = sizeof blob;
+        xoeq_t stored;
+        if (nvs_get_blob(h, EQ_NVS_KEY, blob, &n) == ESP_OK && n == sizeof blob && xoeq_unpack(blob, &stored)) {
+            s_eq = stored;
+        }
+        nvs_close(h);
+    }
+    eq_push_locked();   /* app task not running yet */
+    ESP_LOGI(TAG, "EQ: %s, %s", s_eq.s.eq_on ? "on" : "off", xoeq_style_name(s_eq.style));
+}
+
+/* Lock held: after a config change, the Sub level follows the new sub outputs. */
+static void eq_config_changed_locked(const dspchain_cfg_t *c)
+{
+    const uint32_t mask = xoeq_sub_mask(c);
+    if (mask != s_sub_mask) {
+        s_sub_mask = mask;
+        eq_push_locked();
+    }
+}
+
+/* App task, lock held. */
+static void eq_tick_locked(void)
+{
+    if (s_eq_push) {
+        eq_push_locked();
+    }
+    if (!s_eq_dirty || (uint32_t)(now_ms() - s_eq_changed_ms) < EQ_SAVE_DELAY_MS) {
+        return;
+    }
+    s_eq_dirty = false;
+    uint8_t blob[XOEQ_BLOB_LEN];
+    xoeq_pack(&s_eq, blob);
+    nvs_handle_t h;
+    if (nvs_open(SRC_NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        ESP_LOGE(TAG, "EQ: NVS open failed");
+        return;
+    }
+    const bool ok = (nvs_set_blob(h, EQ_NVS_KEY, blob, sizeof blob) == ESP_OK) && (nvs_commit(h) == ESP_OK);
+    nvs_close(h);
+    if (!ok) {
+        ESP_LOGE(TAG, "EQ: NVS write failed");
+    }
+}
+
+static xo_err_t eq_apply(const xoeq_patch_t *p)
+{
+    if (!lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {
+        return XO_E_BUSY;
+    }
+    xoeq_t next;
+    xoeq_apply(&s_eq, p, &next);
+    xo_err_t rc = XO_OK;
+    if (!xoeq_valid(&next)) {
+        rc = XO_E_RANGE;
+    } else if (memcmp(&next, &s_eq, sizeof next) != 0) {
+        s_eq = next;
+        s_eq_dirty = true;
+        s_eq_changed_ms = now_ms();
+        eq_push_locked();
+    }
+    (void)xSemaphoreGive(s_tx);
+    return rc;
+}
+
 /* ---- /api/user (ADR 0028 decision 4, V2-06): no token; at most 4 changes per second ---- */
 static xorate_t s_user_rate;
 static portMUX_TYPE s_user_rate_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -807,7 +915,8 @@ xo_err_t xoapp_user_apply(const char *json, size_t len)
     if (pe != XOUSER_OK) {
         return XO_E_SCHEMA;
     }
-    const xo_err_t rc = req.has_src ? xoapp_src_apply(req.src) : XO_OK;   /* source first: on error nothing changed */
+    xo_err_t rc = req.has_src ? xoapp_src_apply(req.src) : XO_OK;   /* source first: on error nothing changed */
+    rc = (rc == XO_OK && req.has_eq) ? eq_apply(&req.eq) : rc;         /* EQ before volume: it sets the pre-volume */
     return (rc == XO_OK && req.has_vol) ? vol_apply(req.vol_db) : rc;
 }
 
@@ -816,7 +925,7 @@ size_t xoapp_user_json(char *out, size_t cap)
     if (out == NULL || cap == 0U || !lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {
         return 0U;
     }
-    const size_t n = xouser_get_json(&s_src, s_vol_db, out, cap);
+    const size_t n = xouser_get_json(&s_src, s_vol_db, &s_eq, out, cap);
     (void)xSemaphoreGive(s_tx);
     return n;
 }
@@ -1108,6 +1217,7 @@ static void boot(void)
 #endif
     src_boot_restore();
     vol_boot_restore();
+    eq_boot_restore();
     xoapp_reload_token();
     ESP_LOGI(TAG, "step 3: token %s", s_have_token ? "present" : "absent (token routes answer E_AUTH)");
     if (xonet_start() != ESP_OK) {
@@ -1179,6 +1289,7 @@ static void app_task(void *arg)
         admin_sync_closed();
         retry_activation();
         vol_save_if_due();
+        eq_tick_locked();
         (void)xSemaphoreGive(s_tx);
         web_tick++;
         /* Port 80 serves the station, the user AP (ADR 0028 decision 4, amended) and the setup network

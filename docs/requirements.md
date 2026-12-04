@@ -80,7 +80,7 @@
 
 Status: draft from the maintainer, 2026-12-03, revised the same day into a character model.
 Agreed through Q26 to Q31 (docs/questions.md). V2-07c builds the design and the engine stage with
-plain fixed filters (ADR 0037); styles, the page and storage follow in V2-07d; adaptive shapes and
+plain fixed filters (ADR 0037); styles, storage and the API are V2-07d (ADR 0038), the page V2-07e; adaptive shapes and
 helpers come later (Q28). The listener EQ is a taste control for anyone on the
 user page. It is not speaker tuning: the crossover, room correction and protection stay with the
 admin.

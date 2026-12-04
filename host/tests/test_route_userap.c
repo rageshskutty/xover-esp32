@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "xoweb_req.h"
+#include "xouser.h"
 
 #define CHECK(x) do { if (!(x)) { \
     fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); return 1; } } while (0)
@@ -97,8 +98,9 @@ static int test_user_put_body_bounds(void)
     const xoweb_route_t p = XOWEB_ROUTE_USER_PUT;
     CHECK(xoweb_route_has_body(p) && !xoweb_route_has_body(XOWEB_ROUTE_USER_GET));
     CHECK(xoweb_check_body(p, 1U, "application/json") == XOWEB_BODY_OK);
-    CHECK(xoweb_check_body(p, 256U, "application/json") == XOWEB_BODY_OK);
-    CHECK(xoweb_check_body(p, 257U, "application/json") == XOWEB_BODY_E_TOO_LARGE);
+    CHECK(xoweb_check_body(p, 640U, "application/json") == XOWEB_BODY_OK);
+    CHECK(xoweb_check_body(p, 641U, "application/json") == XOWEB_BODY_E_TOO_LARGE);   /* S6: still bounded */
+    CHECK(XOWEB_USER_BODY_MAX == XOUSER_BODY_MAX);   /* the route cap and the parser cap agree */
     CHECK(xoweb_check_body(p, 0U, "application/json") == XOWEB_BODY_E_EMPTY);
     CHECK(xoweb_check_body(p, 10U, "text/plain") == XOWEB_BODY_E_MEDIA);
     CHECK(xoweb_check_body(XOWEB_ROUTE_USER_GET, 1U, NULL) == XOWEB_BODY_E_TOO_LARGE);

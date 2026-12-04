@@ -178,7 +178,22 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
 - **Tests (host):** each filter equals its `dspblocks` designer; scipy golden values; a seeded sweep of settings never peaks above +3 dB and never above 0 dB after the pre-volume; flat settings give identity sections; engine: flat passthrough, EQ applied on channels 0 and 1 only, ramp down before a boost, Sub Off ramps the sub slots to 0, invalid input rejected, protection still runs last and an unprotected chain is still rejected (S6).
 - **Rules:** S5, S6, S7, R1 to R5, C2, C5.
 
-## V2-07d USER-EQ-APP: EQ settings, storage and page
-- **Sonnet, depends on V2-07c. Branch `task/V2-07d-eq-page`.**
-- **Create / change:** EQ fields in `/api/user` (bounded, X3); NVS `xover_app`/`user` saved when the listener leaves the EQ page; which outputs are subs (an optional output field, ADR needed); the EQ page with styles, the nine controls and the Advanced panel; retry of `dspengine_set_eq` while busy; `usereq_work_t` (16 KB) in PSRAM, because internal RAM is short (V2-07c board boot: 8155 bytes of internal heap free after the user AP, 11499 before V2-07c).
-- **Tests (host):** parse and bounds of the EQ fields, NVS round trip, styles map to the documented steps.
+## V2-07d USER-EQ-APP: EQ settings, storage and sub outputs (ADR 0038)
+- **Opus, depends on V2-07c. Branch `task/V2-07d-eq-page`.** Split 2026-12-05: the page moved to V2-07e.
+- **Create / change:** `xoeq` (styles, the `eq` object, NVS record, sub outputs); `eq` in `/api/user`
+  (bounded, X3; body limit 640 bytes); NVS `xover_app`/`eq` saved after 3 s without a change; outputs
+  low-passed at or below 200 Hz get the Sub level; design scratch and result in PSRAM; retry of
+  `dspengine_set_eq` while busy; the 32 KB active configuration text moves to PSRAM so the setup
+  network still has internal RAM (it crashed at soft-AP start without that).
+- **Board check:** `userap setup` after a reboot, three times, no crash, internal heap after
+  setup-up logged; boot log shows `EQ: on, flat`.
+- **Tests (host):** `test_xoeq` (styles map to the documented steps, parse and bounds, JSON round trip,
+  NVS record round trip and corruption, sub outputs), `test_xouser`, `test_route_userap` (641 bytes still
+  rejected).
+
+## V2-07e USER-EQ-PAGE: the EQ page
+- **Depends on V2-07d. Branch `task/V2-07e-eq-page`.**
+- **Create / change:** `web/index.html`: the Sound card on the main page and the EQ page of
+  docs/requirements.md "How it looks" (style chips, EQ on/off, the nine controls with worded steps, the
+  Advanced panel with three bands), using `GET`/`PUT /api/user` `eq` (ADR 0038). No external resources (X5).
+- **Tests:** a host check that the page only sends keys and ranges `xoeq_parse` accepts.
