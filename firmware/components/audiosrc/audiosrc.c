@@ -91,6 +91,7 @@ int audiosrc_tone_set(uint32_t freq_hz, float level_dbfs)
     atomic_store_explicit(&s_tone_freq_hz, freq_hz, memory_order_relaxed);
     return 0;
 }
+#endif
 
 /* One block of the paced producer: the tone (LOOPBACK-DSP) or the pull function (LOOPBACK-USB,
  * zeros while none is set). Returns false if nothing could be produced. */
