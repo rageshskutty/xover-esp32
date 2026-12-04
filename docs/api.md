@@ -106,6 +106,12 @@ Engine (`dspengine_t`, one instance for all six slots):
   and the hook's audio latency (`XOVER_LIMITER_LOOKAHEAD_SAMPLES` for
   `dspprot_process`; 0 for a hook without delay). `E_PARAM` above
   `DSPENGINE_PRIME_MAX_FRAMES` (4800). ADR 0026.
+- `dspengine_set_volume(e, lin)` (V2-07v): listener volume, linear gain in [0, 1] (E_PARAM for NULL,
+  NaN or outside), any state, unity after `dspengine_init`. The DSP task ramps every slot to it over
+  `DSPENGINE_VOL_RAMP_FRAMES` (1000 frames, 20.8 ms, S7) from wherever the gain is, right after the
+  chain and before the protection hook and ceiling clamp, so protection runs last (S5). The app maps
+  `vol_db` with `10^(dB/20)` on core 0 and keeps it in NVS `xover_app`/`vol_db`, written once the
+  volume has been still for 2 s.
 - `dspengine_request_activate` / `dspengine_request_stop`: atomic requests
   acted on at the end of a block; `E_PROTECT` if the chain uses a slot the
   hook does not cover, `E_BUSY` while a request is pending or in FAULT.
@@ -338,12 +344,14 @@ application never calls `dspengine_clear_fault`.
 
 ### 2.6d xoapp xouser, xouserap: user access point (ADR 0028 decision 4, V2-06)
 
-`xouser.h`, pure C: `xouser_parse(body, len, &req)` reads the `PUT /api/user` body. Only `src` is known in
-this version; any subset (including `{}`) is accepted. Malformed JSON, a wrong type, a duplicate key, depth
-over 8, over 64 members or a length outside 1..256: `XOUSER_E_SCHEMA`. An unknown key (`vol_db` and `eq` are
-rejected until V2-07) or a `src` over 32 characters: `XOUSER_E_RANGE`. `xouser_get_json` builds
-`{"src":"aux","list":["aux"]}`. `xorate_t`/`xorate_allow`: at most 4 calls in any 1000 ms, denied calls use no slot.
-`xoapp.h`: `xoapp_user_apply(json, len)` (rate limit, parse, then `xoapp_src_apply`; `XO_E_BUSY` over 4 per
+`xouser.h`, pure C: `xouser_parse(body, len, &req)` reads the `PUT /api/user` body. `src` and `vol_db`
+(V2-07v: `has_vol`, `vol_db`) are known; any subset (including `{}`) is accepted. Malformed JSON, a wrong
+type (a `vol_db` that is not a number), a duplicate key, depth over 8, over 64 members or a length outside
+1..256: `XOUSER_E_SCHEMA`. An unknown key (`eq` is rejected until V2-07), a `src` over 32 characters, or a
+`vol_db` that is not a whole number in `XOUSER_VOL_MIN_DB`..`XOUSER_VOL_MAX_DB` (-60..0): `XOUSER_E_RANGE`.
+`xouser_get_json(s, vol_db, out, cap)` builds `{"src":"aux","list":["aux"],"vol_db":-20}` (0 if `vol_db` is
+out of range). `XOUSER_VOL_DEFAULT_DB` (-20) is the volume before any is stored. `xorate_t`/`xorate_allow`: at most 4 calls in any 1000 ms, denied calls use no slot.
+`xoapp.h`: `xoapp_user_apply(json, len)` (rate limit, parse, then `xoapp_src_apply`, then the volume; `XO_E_BUSY` over 4 per
 second or while a transaction runs, `XO_E_SCHEMA`, `XO_E_RANGE`; nothing changes on error) and
 `xoapp_user_json(out, cap)` (0 on error).
 
@@ -471,8 +479,8 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 | PUT | `/api/config` | yes | config document | `{"ok":true}` |
 | POST | `/api/config/commit` | yes | empty | `{"ok":true,"seq":N}` |
 | GET | `/api/response?id=<out id>` | no | - | `{"f_hz":[...],"db":[...]}` |
-| GET | `/api/user` | no | - | `{"src":"aux","list":["aux"]}` (`vol_db` and `eq` with V2-07) |
-| PUT | `/api/user` | no | `{"src":"aux"}`, at most 256 bytes | `{"ok":true}`; `E_RANGE`, `E_SCHEMA`, `E_BUSY` (over 4 per second or busy) |
+| GET | `/api/user` | no | - | `{"src":"aux","list":["aux"],"vol_db":-20}` (`eq` with V2-07) |
+| PUT | `/api/user` | no | any of `{"src":"aux","vol_db":-20}` (whole dB, -60..0), at most 256 bytes | `{"ok":true}`; `E_RANGE`, `E_SCHEMA`, `E_BUSY` (over 4 per second or busy) |
 | GET | `/admin` or `/` (8080) | no | - | `admin.html` |
 | PUT | `/admin/config` (8080) | yes | config document with protection | `{"ok":true}` |
 

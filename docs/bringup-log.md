@@ -120,6 +120,16 @@ HW-VERIFIED (product firmware). Outputs stayed muted (FAULT latched by the expec
 Follow-up: on a phone, join `xover-7EC5`, open http://192.168.4.1/, add it to the home screen and
 check that it opens full screen.
 
+## V2-07v listener volume on the board (agent run, 2026-12-04)
+
+Agent capture, branch `task/V2-07v-volume`, no DACs attached.
+
+| check | result | evidence |
+|---|---|---|
+| LOOPBACK-DSP with the engine volume stage at its unity default | all six slots at 100, 1000 and 5000 Hz within 0.00 dB of `want`, ramp up 21 ms / down 21 ms, blocks 45000, underrun 0, faults 0, `main_stack_free_min=26108 of 32768`, RESULT PASS. HW-VERIFIED (agent, loopback), digital path only | `loopback-dsp-20261204-v2-07v.txt` |
+| product boot restores the volume | `xoapp: volume: -20 dB` (first-boot default), web server and user AP up, internal heap free 24007 B, largest block 15872 B. Not HW-VERIFIED (product firmware) | `product-boot-20261204-vol.txt` |
+| `PUT /api/user {"vol_db":N}` and the knob on a phone | UNVERIFIED: the laptop cannot join the user AP (see V2-09b); host-tested in `test_xouser` and against a mock device | - |
+
 ## T40 lane-offset diagnostic (procedure by the agent; result row for the human)
 
 Procedure: build mode `laneoffset` (`CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y`),

@@ -7,6 +7,7 @@
  */
 #include "xoapp.h"
 
+#include <math.h>
 #include <stdatomic.h>
 #include <stdbool.h>
 #include <stdio.h>
@@ -684,6 +685,71 @@ xo_err_t xoapp_src_apply(const char *name)
     return rc;
 }
 
+/* ---- listener volume (V2-07v): engine gain before protection, kept in NVS ---- */
+#define VOL_NVS_KEY       "vol_db"
+#define VOL_SAVE_DELAY_MS 2000U   /* one flash write after the knob stops, not one per step */
+
+static int8_t s_vol_db = XOUSER_VOL_DEFAULT_DB;   /* guarded by s_tx */
+static bool s_vol_dirty;                           /* guarded by s_tx */
+static uint32_t s_vol_changed_ms;                  /* guarded by s_tx */
+
+/* Core 0, double precision (R4). */
+static float vol_lin(int8_t db)
+{
+    return (float)pow(10.0, (double)db / 20.0);
+}
+
+static void vol_boot_restore(void)
+{
+    nvs_handle_t h;
+    int8_t v = 0;
+    if (nvs_open(SRC_NVS_NS, NVS_READONLY, &h) == ESP_OK) {
+        if (nvs_get_i8(h, VOL_NVS_KEY, &v) == ESP_OK && v >= XOUSER_VOL_MIN_DB && v <= XOUSER_VOL_MAX_DB) {
+            s_vol_db = v;
+        }
+        nvs_close(h);
+    }
+    (void)dspengine_set_volume(&s_engine, vol_lin(s_vol_db));
+    ESP_LOGI(TAG, "volume: %d dB", (int)s_vol_db);
+}
+
+/* App task, lock held: writes the volume once it has been still for VOL_SAVE_DELAY_MS. */
+static void vol_save_if_due(void)
+{
+    if (!s_vol_dirty || (uint32_t)(now_ms() - s_vol_changed_ms) < VOL_SAVE_DELAY_MS) {
+        return;
+    }
+    s_vol_dirty = false;
+    nvs_handle_t h;
+    if (nvs_open(SRC_NVS_NS, NVS_READWRITE, &h) != ESP_OK) {
+        ESP_LOGE(TAG, "volume: NVS open failed");
+        return;
+    }
+    const bool ok = (nvs_set_i8(h, VOL_NVS_KEY, s_vol_db) == ESP_OK) && (nvs_commit(h) == ESP_OK);
+    nvs_close(h);
+    if (!ok) {
+        ESP_LOGE(TAG, "volume: NVS write failed");
+    }
+}
+
+static xo_err_t vol_apply(int8_t db)
+{
+    if (!lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {   /* the app loop holds the lock only briefly */
+        return XO_E_BUSY;
+    }
+    xo_err_t rc = XO_OK;
+    if (db != s_vol_db) {
+        rc = (dspengine_set_volume(&s_engine, vol_lin(db)) == DSPCHAIN_OK) ? XO_OK : XO_E_RANGE;
+        if (rc == XO_OK) {
+            s_vol_db = db;
+            s_vol_dirty = true;
+            s_vol_changed_ms = now_ms();
+        }
+    }
+    (void)xSemaphoreGive(s_tx);
+    return rc;
+}
+
 /* ---- /api/user (ADR 0028 decision 4, V2-06): no token; at most 4 changes per second ---- */
 static xorate_t s_user_rate;
 static portMUX_TYPE s_user_rate_mux = portMUX_INITIALIZER_UNLOCKED;
@@ -704,7 +770,8 @@ xo_err_t xoapp_user_apply(const char *json, size_t len)
     if (pe != XOUSER_OK) {
         return XO_E_SCHEMA;
     }
-    return req.has_src ? xoapp_src_apply(req.src) : XO_OK;
+    const xo_err_t rc = req.has_src ? xoapp_src_apply(req.src) : XO_OK;   /* source first: on error nothing changed */
+    return (rc == XO_OK && req.has_vol) ? vol_apply(req.vol_db) : rc;
 }
 
 size_t xoapp_user_json(char *out, size_t cap)
@@ -712,7 +779,7 @@ size_t xoapp_user_json(char *out, size_t cap)
     if (out == NULL || cap == 0U || !lock_tx(pdMS_TO_TICKS(LOCK_WAIT_MS))) {
         return 0U;
     }
-    const size_t n = xouser_get_json(&s_src, out, cap);
+    const size_t n = xouser_get_json(&s_src, s_vol_db, out, cap);
     (void)xSemaphoreGive(s_tx);
     return n;
 }
@@ -994,6 +1061,7 @@ static void boot(void)
     }
     xoaudit_nvs_log((uint8_t)XOAUDIT_EV_BOOT, REASON_NONE, 0U);
     src_boot_restore();
+    vol_boot_restore();
     xoapp_reload_token();
     ESP_LOGI(TAG, "step 3: token %s", s_have_token ? "present" : "absent (token routes answer E_AUTH)");
     if (xonet_start() != ESP_OK) {
@@ -1064,6 +1132,7 @@ static void app_task(void *arg)
         admin_sync_open();
         admin_sync_closed();
         retry_activation();
+        vol_save_if_due();
         (void)xSemaphoreGive(s_tx);
         web_tick++;
         /* Port 80 serves both the station and the user AP (ADR 0028 decision 4, amended). */

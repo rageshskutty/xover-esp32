@@ -3,6 +3,35 @@
 #include <stddef.h>
 #include <stdbool.h>
 
+typedef union {
+    float f;
+    uint32_t u;
+} vol_word_t;
+
+static uint32_t vol_to_bits(float lin)
+{
+    vol_word_t w;
+    w.f = lin;
+    return w.u;
+}
+
+/* RT: aims the volume ramps at the requested value when it changed, then applies them. */
+static void apply_volume(dspengine_t *e, float *const out[DSPCHAIN_NUM_SLOTS], size_t n_frames)
+{
+    const uint32_t req = atomic_load(&e->vol_bits);
+    if (req != e->vol_applied) {
+        vol_word_t w;
+        w.u = req;
+        for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
+            dsp_gain_set_target(&e->vol[s], w.f, DSPENGINE_VOL_RAMP_FRAMES);
+        }
+        e->vol_applied = req;
+    }
+    for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
+        dsp_gain_process(&e->vol[s], out[s], out[s], n_frames);
+    }
+}
+
 static void zero_slot(float *out, size_t n_frames)
 {
     for (size_t i = 0U; i < n_frames; ++i) {
@@ -75,8 +104,11 @@ void dspengine_init(dspengine_t *e)
 
     for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
         dsp_gain_init(&e->sys[s], 0.0f);
+        dsp_gain_init(&e->vol[s], 1.0f);
         e->ceiling_lin[s] = 0.0f;
     }
+    atomic_store(&e->vol_bits, vol_to_bits(1.0f));
+    e->vol_applied = vol_to_bits(1.0f);
 
     e->hook = NULL;
     e->hook_ctx = NULL;
@@ -307,6 +339,8 @@ void dspengine_process(dspengine_t *e,
         }
     }
 
+    apply_volume(e, out, n_frames); /* before the hook and the ceiling: protection runs last (S5) */
+
     if (e->hook != NULL) {
         e->hook(e->hook_ctx, out, slot_mask, n_frames);
     }
@@ -378,6 +412,15 @@ fault_path:
     e->prime_left = 0U;
     atomic_fetch_add(&e->fault_count, (uint32_t)1U);
     atomic_store(&e->state, (uint32_t)DSPENGINE_FAULT);
+}
+
+dspchain_err_t dspengine_set_volume(dspengine_t *e, float lin)
+{
+    if (e == NULL || !(lin >= 0.0f && lin <= 1.0f)) {
+        return DSPCHAIN_E_PARAM;
+    }
+    atomic_store(&e->vol_bits, vol_to_bits(lin));
+    return DSPCHAIN_OK;
 }
 
 void dspengine_float_to_i32(const float *in, int32_t *out, size_t n)

@@ -685,6 +685,16 @@
       "model": "sonnet"
     },
     {
+      "id": "V2-07v",
+      "title": "USER-VOL listener volume, split from V2-07 (ADR 0028 decision 5 amendment)",
+      "state": "open",
+      "inferred": false,
+      "tests": [
+        "test_dspengine_volume"
+      ],
+      "model": "sonnet"
+    },
+    {
       "id": "V2-07",
       "title": "USER-EQ user volume and seven-band EQ (waits for the listener EQ requirements, docs/requirements.md)",
       "state": "blocked",

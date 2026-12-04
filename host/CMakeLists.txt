@@ -327,6 +327,13 @@ if(NOT MSVC)
 endif()
 add_test(NAME test_dspengine COMMAND test_dspengine)
 
+add_executable(test_dspengine_volume tests/test_dspengine_volume.c)
+target_link_libraries(test_dspengine_volume PRIVATE dspchain)
+if(NOT MSVC)
+    target_link_libraries(test_dspengine_volume PRIVATE m)
+endif()
+add_test(NAME test_dspengine_volume COMMAND test_dspengine_volume)
+
 if(NOT MSVC)
     add_executable(test_dspfeed tests/test_dspfeed.c)
     target_link_libraries(test_dspfeed PRIVATE dspfeed dspchain dspblocks m)

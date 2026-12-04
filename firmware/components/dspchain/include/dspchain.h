@@ -128,6 +128,9 @@ typedef enum {
 
 #define DSPENGINE_RAMP_UP_FRAMES    1000U
 #define DSPENGINE_RAMP_DOWN_FRAMES  1000U
+/* Listener volume ramp (V2-07v): about 20.8 ms at 48 kHz, so both directions meet S7
+ * (>= 5 ms down, >= 20 ms up). */
+#define DSPENGINE_VOL_RAMP_FRAMES   1000U
 /* Upper bound of a hook latency (100 ms at 48 kHz); dspprot needs
  * XOVER_LIMITER_LOOKAHEAD_SAMPLES (576). */
 #define DSPENGINE_PRIME_MAX_FRAMES  4800U
@@ -145,6 +148,9 @@ typedef struct dspengine {
     _Atomic(uint32_t) blocked_count;
     dsp_gain_t sys[DSPCHAIN_NUM_SLOTS];
     float ceiling_lin[DSPCHAIN_NUM_SLOTS];
+    _Atomic(uint32_t) vol_bits;   /* requested listener volume, float bits; core 0 writes */
+    uint32_t vol_applied;         /* DSP task only: the bits the vol ramps were last aimed at */
+    dsp_gain_t vol[DSPCHAIN_NUM_SLOTS];
     dspengine_protect_fn hook;
     void *hook_ctx;
     uint32_t protected_mask;
@@ -171,6 +177,12 @@ dspchain_err_t dspengine_request_activate(dspengine_t *e,
 /* E_STATE if MUTED/FAULT. During PRIME the stop is immediate (MUTED at the end of the
  * block) once the retired slot is free; until then the engine stays in PRIME, silent. */
 dspchain_err_t dspengine_request_stop(dspengine_t *e);
+/* Listener volume (V2-07v, ADR 0028 decision 5): a linear gain in [0, 1], attenuation only,
+ * applied to every slot right after the chain and before the protection hook and ceiling, so
+ * protection still runs last (S5). Any state; dspengine_init sets 1. The DSP task ramps to it
+ * over DSPENGINE_VOL_RAMP_FRAMES from wherever the gain is (S7). E_PARAM: e NULL, lin NaN or
+ * outside [0, 1]. */
+dspchain_err_t dspengine_set_volume(dspengine_t *e, float lin);
 const dspchain_t *dspengine_take_retired(dspengine_t *e); /* atomic exchange */
 dspchain_err_t dspengine_clear_fault(dspengine_t *e);    /* E_STATE unless FAULT */
 dspengine_state_t dspengine_state(const dspengine_t *e);
