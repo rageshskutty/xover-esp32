@@ -13,6 +13,9 @@
 #define USERAP_PASS_MAX      63U
 #define USERAP_PASS_GEN_LEN  12U   /* generated passphrase: 12 characters of 5 bits each */
 #define USERAP_SSID_BUF      11U   /* "xover-XXXX" and NUL */
+/* The WPA2 user AP is off until `userap on` (ADR 0028 amendment V2-27): by default the only network
+ * the device shows is the setup network `xover-connect` (ADR 0034), when it is due. */
+#define USERAP_ENABLED_DEFAULT false
 
 /* The ESP32-S3 has one soft-AP, so the user AP, the setup network (ADR 0034) and the admin AP are
  * never up together. Rank: admin window, then the setup network, then the user AP. Events come from

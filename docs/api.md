@@ -421,7 +421,7 @@ the user AP is stopped before the admin AP starts and started again after the wi
 close reason; the two are never requested together. `userap_pass_valid` (8..63 printable ASCII),
 `userap_pass_generate` (12 characters, 32-symbol alphabet without look-alikes), `userap_ssid` (`xover-XXXX`).
 `xouserap.h` (target): `xouserap_start`, `xouserap_set_pass`, `xouserap_set_enabled`, `xouserap_show`,
-`xouserap_is_up`. NVS namespace `xover_sec`, keys `uap_pass` (string) and `uap_on` (u8, default on); the
+`xouserap_is_up`. NVS namespace `xover_sec`, keys `uap_pass` (string) and `uap_on` (u8, default off: `USERAP_ENABLED_DEFAULT`, V2-27); the
 passphrase is never logged. `xonet_ap_start_wpa2(ssid, pass, channel, max_stations)`: visible WPA2-PSK soft-AP
 (the user AP uses up to 4 clients and the admin AP channel setting). `adminwin_idf_set_handover(before, after)`:
 hooks around the admin AP start and stop. Console: `userap set <pass>|show|off|on|setup`.

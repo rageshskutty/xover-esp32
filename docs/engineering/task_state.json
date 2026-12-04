@@ -893,6 +893,14 @@
       "inferred": false,
       "tests": [],
       "model": "opus"
+    },
+    {
+      "id": "V2-27",
+      "title": "USERAP-DEFAULT-OFF only xover-connect by default",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
     }
   ],
   "deferred_tests": [],

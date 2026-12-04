@@ -78,3 +78,9 @@ On the board, V2-13 left too little internal RAM: the main web server failed to 
   main task stack. Public header change: the `xoapp.h` comment only; the signature is unchanged.
 - A manual open (console or button) also uses up the current outage's automatic open, so the
   setup network does not reopen by itself after it times out.
+
+## Amendment 2026-12-05 (V2-27, user AP off by default)
+ADR 0028 now leaves the WPA2 user AP off unless `userap on` was given, so on a default device
+`xover-connect` is the only network it ever shows. "The user AP comes back" in decisions 1 and 5
+applies only when it is turned on. The triggers in decision 2 are unchanged; whether the 2-minute
+rule should stay is docs/questions.md Q40.

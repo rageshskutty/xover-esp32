@@ -190,6 +190,27 @@ static void ev(sim_t *s, userap_ev_t e)
 }
 
 /* ADR 0034: the setup network replaces the user AP and gives way to the admin window. */
+/* V2-27: with the default, boot shows no network; the setup network opens and closes on its own. */
+static int test_default_off(void)
+{
+    CHECK(!USERAP_ENABLED_DEFAULT);
+    sim_t s;
+    sim_init(&s, USERAP_ENABLED_DEFAULT);
+    userap_hand_event(&s.h, USERAP_EV_WINDOW_CLOSED);   /* what xouserap_start does at boot */
+    drain(&s);
+    CHECK(!s.user_radio && !s.portal_radio && s.starts == 0U);
+    ev(&s, USERAP_EV_PORTAL_OPEN);
+    CHECK(s.portal_radio && !s.user_radio);
+    ev(&s, USERAP_EV_PORTAL_CLOSE);
+    CHECK(!s.portal_radio && !s.user_radio && s.starts == 0U);
+    window_open(&s);
+    window_close(&s);
+    CHECK(!s.user_radio && !s.portal_radio && s.starts == 0U);
+    ev(&s, USERAP_EV_ENABLE);                             /* `userap on` still works */
+    CHECK(s.user_radio);
+    return 0;
+}
+
 static int test_portal_handover(void)
 {
     sim_t s;
@@ -301,7 +322,7 @@ static int test_pass_and_ssid(void)
 int main(void)
 {
     if (test_boot_and_toggle() || test_never_both() || test_back_after_every_close_reason() ||
-        test_start_failure() || test_exhaustive_sequences() || test_portal_handover() ||
+        test_start_failure() || test_default_off() || test_exhaustive_sequences() || test_portal_handover() ||
         test_portal_exhaustive() || test_pass_and_ssid()) {
         return 1;
     }

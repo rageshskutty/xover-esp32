@@ -175,3 +175,10 @@ bass harmonics stay in the backlog without a card.
 ## V2-26 DESIGN-RECORD: sound design notes (documentation only)
 - `15_sound_design_notes.md`: tone starting values, extra dynamic EQ bands, sub power limit method,
   tuning targets and open hardware inputs. All proposals, UNVERIFIED.
+
+## V2-27 USERAP-DEFAULT-OFF: only xover-connect by default
+- Maintainer 2026-12-05: the always-on WPA2 `xover-XXXX` network confuses users; the device should
+  show only `xover-connect`, when no Wi-Fi is set or on the BOOT button.
+- `USERAP_ENABLED_DEFAULT false`; NVS `uap_on` absent means off; `userap on` keeps the old behaviour.
+- Test: `test_userap_plan` boots with the default and sees no network until the setup network opens,
+  and none after it closes. Board: boot log shows no user AP; the BOOT gesture opens `xover-connect`.

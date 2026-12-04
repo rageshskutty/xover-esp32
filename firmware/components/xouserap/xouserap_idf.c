@@ -78,7 +78,7 @@ static esp_err_t nvs_load(bool *have_pass, bool *enabled)
 {
     nvs_handle_t h;
     *have_pass = false;
-    *enabled = true;
+    *enabled = USERAP_ENABLED_DEFAULT;
     esp_err_t rc = nvs_open(XOSEC_NVS_NS_SEC, NVS_READONLY, &h);
     if (rc == ESP_ERR_NVS_NOT_FOUND) {
         return ESP_OK;
@@ -90,7 +90,7 @@ static esp_err_t nvs_load(bool *have_pass, bool *enabled)
     if (nvs_get_str(h, KEY_PASS, s_pass, &n) == ESP_OK && userap_pass_valid(s_pass)) {
         *have_pass = true;
     }
-    uint8_t on = 1U;
+    uint8_t on = 0U;
     if (nvs_get_u8(h, KEY_ON, &on) == ESP_OK) {
         *enabled = (on != 0U);
     }
@@ -448,7 +448,7 @@ esp_err_t xouserap_start(void)
     s_mx = xSemaphoreCreateMutexStatic(&s_mx_storage);
     uint8_t mac[MAC_BYTES];
     bool have = false;
-    bool enabled = true;
+    bool enabled = USERAP_ENABLED_DEFAULT;
     esp_err_t rc = (s_mx != NULL) ? ESP_OK : ESP_ERR_NO_MEM;
     if (rc == ESP_OK) {
         rc = esp_read_mac(mac, ESP_MAC_WIFI_SOFTAP);
@@ -478,7 +478,7 @@ esp_err_t xouserap_start(void)
     }
     s_started = true;
     userap_hand_init(&s_hand, enabled);
-    event(USERAP_EV_WINDOW_CLOSED);   /* no window at boot: starts the AP if enabled */
+    event(USERAP_EV_WINDOW_CLOSED);   /* no window at boot: starts the user AP only if `userap on` */
     portal_trig_init(&s_trig);
     const esp_timer_create_args_t watch = {.callback = watch_cb, .name = "xo_setup_watch"};
     if (esp_timer_create(&watch, &s_watch) != ESP_OK ||
