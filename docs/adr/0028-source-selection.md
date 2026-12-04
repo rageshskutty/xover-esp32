@@ -52,6 +52,13 @@ Facts this depends on:
      first boot and shown with `userap show`.
    - SSID `xover-XXXX` (same MAC suffix rule as the admin AP), visible (not hidden).
    - The user AP can be turned off (`userap off`), for example when the station network is used.
+   - Amendment 2026-12-05 (V2-27, maintainer: "the name of the AP is wrong it was renamed as
+     xover-connect ... it will come only if the wifi password is not set, or if we press boot
+     button"): the WPA2 user AP `xover-XXXX` is **off by default** (`USERAP_ENABLED_DEFAULT`,
+     NVS `uap_on` absent means off). The only network a new device shows is the open setup network
+     `xover-connect` (ADR 0034), when no home network is stored or on the BOOT gesture. `userap on`
+     still turns the WPA2 user AP on for setups without a home router; the choice is remembered.
+     Controls are reached on the home network (`http://xover.local/`).
    - User routes need **no upload token**. Joining the WPA2 network (or being on the home network)
      is the access control. The upload token stays required for `PUT /api/config` and commit.
    - Routes, identical on the station server and the user AP server:

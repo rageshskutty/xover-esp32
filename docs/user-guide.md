@@ -73,7 +73,7 @@ line is one command, at most 160 bytes. Commands on main (`xocons_help_text`):
 | `admin arm` | opens the admin window (same as holding the admin button) |
 | `userap set <pass>` | sets the user access point passphrase (8 to 63 characters, no spaces) |
 | `userap show` | prints the user access point name, passphrase and state |
-| `userap off` / `userap on` | turns the user access point off or on (remembered) |
+| `userap off` / `userap on` | turns the user access point off or on (remembered; off by default) |
 | `userap setup` | opens the setup network `xover-connect` for 5 minutes (section 6.0) |
 | `prov start` | reboots into the Bluetooth Wi-Fi provisioning mode (section 4a) |
 | `prov pop` | prints the provisioning proof of possession (a secret; do not share it) |
@@ -173,13 +173,16 @@ device activates only the committed configuration, after validation.
 
 ### 6.0 User access point
 
-The device offers a Wi-Fi network `xover-XXXX` (XXXX from the board address),
-protected with WPA2. A random passphrase is made at first boot; read it with
-`userap show` on the console, or set your own with `userap set <pass>`. Join the
-network and open `http://xover.local/` (or `http://192.168.4.1/`) to pick the
-source. On your home network `http://xover.local/` works too; if your phone does
-not find that name (some older Android phones, guest networks), use the device
-address from your router's list of connected devices.
+Normally the speaker shows no Wi-Fi network of its own. Put it on your home Wi-Fi
+once (below), then open `http://xover.local/` from a phone on your home network to
+pick the source and volume. If your phone does not find that name (some older
+Android phones, guest networks), use the device address from your router's list of
+connected devices.
+
+Without a home router you can turn on a private network `xover-XXXX` (XXXX from
+the board address), protected with WPA2: `userap on` on the console (remembered;
+`userap off` turns it off again). Read its random passphrase with `userap show`, or
+set your own with `userap set <pass>`. Join it and open `http://192.168.4.1/`.
 
 **Connect the speaker to your home Wi-Fi (easiest).** When the speaker has no home
 Wi-Fi saved, or cannot reach the saved one for about 2 minutes, it opens an open
@@ -198,7 +201,7 @@ again after about 2 minutes, the password was wrong: join `xover-connect` again.
 Only 2.4 GHz networks work. The setup network takes one device at a time, closes
 after 5 minutes, and is open, so your password crosses the air unencrypted during
 that time; for a locked-down setup use the card below or the console. While it is
-up, the `xover-XXXX` network is off. Audio is not interrupted. Not yet verified on
+up, the `xover-XXXX` network (if turned on) is off. Audio is not interrupted. Not yet verified on
 hardware.
 
 **Home Wi-Fi from the page (with the setup code).** While your phone or laptop is on `xover-XXXX`,
