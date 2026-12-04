@@ -227,9 +227,13 @@ amended to this model before V2-07 starts.
   outputs (S7).
 - Design in double precision on core 0, coefficients in internal SRAM (R3), swapped atomically.
 
-## App-style user page (draft, not implemented)
+## App-style user page (implemented, V2-09b)
 
-Status: draft from the maintainer's description, 2026-12-04. The maintainer gave examples ("volume
+Status: implemented in web/index.html (V2-09b, 2026-12-04): knob, source selector, Sound page,
+Device page, settings sheet with themes and accents, home-screen app mode (manifest and icon).
+Volume and the Sound page stay disabled until the device API has them (V2-07); a "Preview the
+controls" switch in the settings sheet lets them be tried without changing the device. Draft
+text below from the maintainer's description, 2026-12-04. The maintainer gave examples ("volume
 knob", "source as an analog switch", "EQ as a tap-to-open page", "slide up and down", "themes") and
 left the final choices to the design; this section records those choices. It refines "How it
 looks" above and covers the whole user page, not only the EQ.
@@ -275,6 +279,10 @@ looks" above and covers the whole user page, not only the EQ.
   phones; motion is reduced when the phone asks for reduced motion.
 - A control sends at most a few updates per second while it moves (the device limit is 4 per
   second, V2-06) and the last value always arrives; the page never waits on the device to redraw.
+- Home-screen app (maintainer, 2026-12-04, instead of HTTPS): "Add to Home Screen" opens the page
+  full screen without the address bar or the "Not secure" label. iPhone Safari honours this over
+  HTTP; whether Android Chrome opens it standalone over HTTP is not verified (UNVERIFIED). A native
+  companion app is a V3 option.
 - The device serves the page with little RAM; the page must not need large or many parallel
   requests. Today the web server does not yet fit in internal RAM next to Wi-Fi and audio
   (docs/bringup-log.md, V2-08c); that is fixed first (V2-08d).

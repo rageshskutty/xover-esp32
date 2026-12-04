@@ -105,6 +105,21 @@ expected DAC init failure); no signal was played.
 Follow-up: open http://192.168.4.1/ from a phone joined to the user AP, and repeat the station join with
 the laptop on 2.4 GHz.
 
+## V2-09b app-style user page on the board (agent run, 2026-12-04)
+
+Agent capture, product firmware mode NONE from branch `task/V2-09b-app-ui`, no DACs attached. Not
+HW-VERIFIED (product firmware). Outputs stayed muted (FAULT latched by the expected DAC init failure).
+
+| check | result | evidence |
+|---|---|---|
+| web server and user AP with the new page, manifest and icon embedded | `xoweb: main server listening on port 80`; user AP up, internal heap free 24359 B, largest block 16384 B | `product-boot-20261204-appui.txt` |
+| laptop joins the user AP `xover-7EC5` | the board logged the laptop joining (`join, AID=1` on the USB console at 39.5 s), but Windows never reported the link up and every HTTP request timed out (two tries) | console output, not saved |
+| `/`, `/manifest.json`, `/icon.png`, `/api/user` over the user AP | UNVERIFIED (laptop link above); routing is host-tested in `test_route_userap` | - |
+| home-screen app mode on iPhone and Android | UNVERIFIED: needs a phone | - |
+
+Follow-up: on a phone, join `xover-7EC5`, open http://192.168.4.1/, add it to the home screen and
+check that it opens full screen.
+
 ## T40 lane-offset diagnostic (procedure by the agent; result row for the human)
 
 Procedure: build mode `laneoffset` (`CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y`),

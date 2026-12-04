@@ -1,246 +1,487 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101217">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="xover">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="icon" href="/icon.png">
 <title>xover</title>
 <style>
-body{font-family:system-ui,sans-serif;margin:0;padding:12px;background:#f5f5f5;color:#111}
-main{max-width:720px;margin:0 auto}
-h1{font-size:1.4em;margin:4px 0 12px}
-h2{font-size:1.1em;margin:16px 0 6px}
-section{background:#fff;border:1px solid #ccc;border-radius:6px;padding:10px;margin-bottom:12px}
+:root{--bg:#f2f3f6;--card:#fff;--fg:#15171b;--mut:#666d78;--line:#e3e5ea;--acc:#2f7cf6;--k1:#ffffff;--k2:#d5d9df;--ks:rgba(0,0,0,.18);--bad:#c62828;--good:#1b873f;--warn:#b26a00;color-scheme:light}
+:root[data-theme=dark]{--bg:#0e1014;--card:#191c22;--fg:#eef0f4;--mut:#9aa2ae;--line:#2a2f38;--k1:#3b414b;--k2:#16191e;--ks:rgba(0,0,0,.55);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1014;--card:#191c22;--fg:#eef0f4;--mut:#9aa2ae;--line:#2a2f38;--k1:#3b414b;--k2:#16191e;--ks:rgba(0,0,0,.55);color-scheme:dark}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+.view{position:fixed;inset:0;overflow-y:auto;background:var(--bg);transition:transform .3s cubic-bezier(.2,.8,.2,1);will-change:transform;-webkit-overflow-scrolling:touch}
+.view.r{transform:translateX(100%);pointer-events:none}
+.view.l{transform:translateX(-25%);pointer-events:none}
+.bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) max(14px,calc((100% - 1072px) / 2)) 10px;background:var(--bg);background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+.bar h1{font-size:1.3rem;margin:0;flex:1;font-weight:700;letter-spacing:-.01em}
+.ib{width:44px;height:44px;border:0;border-radius:22px;background:transparent;display:grid;place-items:center;cursor:pointer}
+.ib:active{background:var(--line)}
+.ib svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:.85rem;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:4px;background:var(--mut)}
+.grid{display:grid;gap:14px;align-items:start;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));max-width:1100px;margin:0 auto;padding:4px 14px calc(env(safe-area-inset-bottom) + 24px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px;min-width:0}
+.card h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px;font-weight:600}
+.tap{cursor:pointer;display:flex;align-items:center;gap:12px;transition:transform .12s}
+.tap:active{transform:scale(.98)}
+.tap .big{font-size:1.15rem;font-weight:600}
+.tap .chev{margin-left:auto;color:var(--mut)}
+.mut{color:var(--mut);font-size:.9rem}
+.note{font-size:.85rem;color:var(--mut);margin:10px 0 0}
+.banner{display:none;margin:0 14px 12px;padding:12px 14px;border-radius:14px;background:var(--bad);color:#fff;font-weight:600;max-width:1072px}
+.wide{grid-column:1/-1}
+.knobwrap{display:flex;align-items:center;justify-content:center;gap:14px;touch-action:none;user-select:none;-webkit-user-select:none}
+.knob{width:min(62vw,230px);aspect-ratio:1;position:relative;outline:none;border-radius:50%}
+.knob svg{width:100%;height:100%;display:block}
+.knob:focus-visible{box-shadow:0 0 0 3px var(--acc)}
+.knob .ind{transform-origin:100px 100px;transition:transform .06s linear}
+.knobval{text-align:center;font-size:1.6rem;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+.round{width:48px;height:48px;border-radius:24px;border:1px solid var(--line);background:var(--card);font-size:1.5rem;cursor:pointer;flex:none}
+.round:active{background:var(--line)}
+[aria-disabled=true]{opacity:.45;pointer-events:none}
+.sel{display:flex;flex-direction:column;align-items:center}
+.sel svg{width:min(56vw,210px);display:block}
+.sel .lever{transform-origin:100px 100px;transition:transform .22s cubic-bezier(.3,1.6,.5,1)}
+.sel text{fill:var(--mut);font-size:13px;font-weight:600;cursor:pointer;text-anchor:middle;letter-spacing:.05em}
+.sel text.on{fill:var(--acc)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.chip{flex:none;padding:9px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer;min-height:40px}
+.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .t{flex:1;min-width:0}
+.row .t .h{display:flex;align-items:baseline;gap:8px}
+.row .t b{font-weight:600;flex:1}
+.row .t .d{display:block;color:var(--mut);font-size:.85rem}
+.sl{width:100%;margin-top:6px}
+.sw{position:relative;width:52px;height:32px;flex:none}
+.sw input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.sw i{position:absolute;inset:0;border-radius:16px;background:var(--line);transition:background .2s;pointer-events:none}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:13px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw input:checked+i{background:var(--acc)}
+.sw input:checked+i::after{transform:translateX(20px)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:32px;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--line) calc(var(--n,50%) - 1px),var(--mut) calc(var(--n,50%) - 1px),var(--mut) calc(var(--n,50%) + 1px),var(--line) calc(var(--n,50%) + 1px))}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-10px;border-radius:13px;background:var(--acc);border:3px solid var(--card);box-shadow:0 1px 4px var(--ks)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:11px;background:var(--acc);border:3px solid var(--card)}
+.word{font-size:.85rem;color:var(--acc);font-weight:600;white-space:nowrap}
+.curve{width:100%;height:70px;display:block}
+.seg{display:flex;background:var(--line);border-radius:12px;padding:3px}
+.seg button{flex:1;border:0;background:transparent;padding:9px;border-radius:9px;cursor:pointer;min-height:40px}
+.seg button.on{background:var(--card);box-shadow:0 1px 3px var(--ks)}
+.sw8{display:flex;gap:12px;flex-wrap:wrap}
+.acc{width:40px;height:40px;border-radius:20px;border:3px solid transparent;cursor:pointer}
+.acc.on{border-color:var(--fg)}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .25s;z-index:5}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;max-height:85vh;overflow-y:auto;background:var(--card);border-radius:22px 22px 0 0;padding:8px 18px calc(env(safe-area-inset-bottom) + 18px);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);z-index:6}
+.sheet.on{transform:none}
+.grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 12px}
+.sheet h3{margin:16px 0 8px;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mut)}
+.lnk{display:flex;align-items:center;width:100%;padding:14px 0;border:0;border-top:1px solid var(--line);background:transparent;cursor:pointer;text-align:left;min-height:48px}
+.lnk span{margin-left:auto;color:var(--mut)}
 table{border-collapse:collapse;width:100%}
-td{padding:3px 6px;border-bottom:1px solid #eee;font-size:0.95em}
-td.k{color:#555;width:45%}
-code{font-family:ui-monospace,monospace}
-#banner{display:none;background:#b00020;color:#fff;padding:10px;border-radius:6px;margin-bottom:12px;font-weight:bold}
-#err{color:#b00020;min-height:1.2em;margin:6px 0}
-#ok{color:#0a6b1e;min-height:1.2em;margin:6px 0}
-textarea{width:100%;box-sizing:border-box;height:220px;font-family:ui-monospace,monospace;font-size:0.9em}
-input[type=password]{width:100%;box-sizing:border-box;font-family:ui-monospace,monospace}
-button{margin:4px 6px 4px 0;padding:6px 10px}
+td{padding:8px 0;border-top:1px solid var(--line);font-size:.95rem}
+td.k{color:var(--mut);width:55%}
+tr:first-child td{border-top:0}
+textarea{width:100%;height:200px;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px;font:13px/1.4 ui-monospace,monospace}
+.inp{width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:12px;min-height:48px;font-family:ui-monospace,monospace;-webkit-text-security:disc}
+.btn{border:0;border-radius:12px;padding:12px 18px;min-height:48px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer;margin:8px 8px 0 0}
+.btn.sec{background:var(--line);color:var(--fg)}
+.btn:disabled{opacity:.4;cursor:default}
+.msg{min-height:1.4em;margin-top:8px;font-size:.92rem}
+.msg.e{color:var(--bad)}.msg.o{color:var(--good)}
+.demo{display:none;margin:0 14px 12px;padding:10px 14px;border-radius:14px;background:var(--warn);color:#fff;font-size:.9rem;max-width:1072px}
+@media (min-width:1140px){.banner,.demo{margin-left:auto;margin-right:auto}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
+</head>
 <body>
-<main>
-<h1>xover</h1>
 
-<div id="banner">Fault latched: power-cycle the device</div>
-
-<section>
-<h2>Status</h2>
-<table>
-<tr><td class="k">App state</td><td id="s_app">-</td></tr>
-<tr><td class="k">Engine</td><td id="s_engine">-</td></tr>
-<tr><td class="k">Mute pin</td><td id="s_mute">-</td></tr>
-<tr><td class="k">Committed sequence</td><td id="s_seq">-</td></tr>
-<tr><td class="k">Unsaved changes (dirty)</td><td id="s_dirty">-</td></tr>
-<tr><td class="k">Fault count</td><td id="s_fault">-</td></tr>
-<tr><td class="k">Underrun blocks</td><td id="s_underrun">-</td></tr>
-<tr><td class="k">Resync count</td><td id="s_resync">-</td></tr>
-<tr><td class="k">TX timeouts</td><td id="s_tx">-</td></tr>
-<tr><td class="k">Admin window open</td><td id="s_admin">-</td></tr>
-<tr><td class="k">Firmware</td><td id="s_fw">-</td></tr>
-</table>
-<div id="offline" style="color:#b00020"></div>
+<section class="view" id="v-home">
+  <div class="bar"><h1>xover</h1><span class="pill" id="pill"><span class="dot" id="dot"></span><span id="pilltxt">Connecting</span></span>
+    <button class="ib" id="open-settings" aria-label="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
+  <div class="banner" id="fault">Fault latched: turn the device off and on again.</div>
+  <div class="demo" id="demo">Preview mode: controls move on this screen only and nothing is sent to the device.</div>
+  <div class="grid">
+    <div class="card">
+      <h2>Volume</h2>
+      <div class="knobwrap" id="volwrap">
+        <button class="round" id="voldn" aria-label="Volume down">&minus;</button>
+        <div class="knob" id="knob" tabindex="0" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="40" aria-valuenow="0">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <defs><radialGradient id="kg" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="var(--k1)"/><stop offset="1" stop-color="var(--k2)"/></radialGradient></defs>
+            <path d="M43.4 156.6A80 80 0 1 1 156.6 156.6" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/>
+            <path id="arc" d="M43.4 156.6A80 80 0 1 1 156.6 156.6" fill="none" stroke="var(--acc)" stroke-width="10" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+            <circle cx="100" cy="100" r="62" fill="url(#kg)" style="filter:drop-shadow(0 4px 8px var(--ks))"/>
+            <circle cx="100" cy="100" r="54" fill="none" stroke="var(--line)" stroke-width="1"/>
+            <g class="ind" id="ind"><rect x="97" y="46" width="6" height="20" rx="3" fill="var(--acc)"/></g>
+          </svg>
+        </div>
+        <button class="round" id="volup" aria-label="Volume up">+</button>
+      </div>
+      <div class="knobval" id="volval">&ndash;</div>
+      <p class="note" id="volnote">Volume control arrives with the next firmware (V2-07).</p>
+    </div>
+    <div class="card">
+      <h2>Source</h2>
+      <div class="sel" id="selwrap">
+        <svg viewBox="0 8 200 146" id="selsvg">
+          <defs><radialGradient id="sg" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="var(--k1)"/><stop offset="1" stop-color="var(--k2)"/></radialGradient></defs>
+          <g id="ticks"></g>
+          <circle cx="100" cy="100" r="46" fill="url(#sg)" style="filter:drop-shadow(0 4px 8px var(--ks))"/>
+          <g class="lever" id="lever"><rect x="94" y="56" width="12" height="44" rx="6" fill="var(--k2)"/><rect x="97" y="60" width="6" height="16" rx="3" fill="var(--acc)"/></g>
+        </svg>
+      </div>
+      <p class="note" id="srcnote">Today the device has one input: AUX (line in).</p>
+      <div class="msg e" id="srcerr"></div>
+    </div>
+    <div class="card tap" id="open-sound" role="button" tabindex="0">
+      <div><h2>Sound</h2><div class="big" id="soundsum">Flat</div><div class="mut">Styles and fine-tuning</div></div><span class="chev">&#8250;</span>
+    </div>
+    <div class="card tap" id="open-device" role="button" tabindex="0">
+      <div><h2>Device</h2><div class="big" id="devsum">&ndash;</div><div class="mut" id="devsub">Status and details</div></div><span class="chev">&#8250;</span>
+    </div>
+  </div>
 </section>
 
-<section>
-<h2>Source</h2>
-<select id="src" disabled></select>
-<div id="uerr" style="color:#b00020;min-height:1.2em;margin:6px 0"></div>
+<section class="view r" id="v-sound" aria-hidden="true">
+  <div class="bar"><button class="ib back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><h1>Sound</h1>
+    <label class="sw" title="EQ on or off"><input type="checkbox" id="eqon" checked aria-label="EQ on"><i></i></label></div>
+  <div class="grid">
+    <div class="card wide" id="eqtop">
+      <div class="chips" id="chips"></div>
+      <svg class="curve" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="35" x2="300" y2="35" stroke="var(--line)"/><path id="curve" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/></svg>
+      <p class="note" id="eqnote">The EQ arrives with the next firmware (V2-07). Until then this page is a preview.</p>
+    </div>
+    <div class="card" id="c-sub"><h2>Sub</h2></div>
+    <div class="card" id="c-spk"><h2>Speakers</h2></div>
+  </div>
 </section>
 
-<section>
-<h2>Upload token</h2>
-<input id="token" type="password" autocomplete="off" placeholder="64 hex characters">
-<p style="font-size:0.85em;color:#555">Kept in this browser tab only (sessionStorage), never sent anywhere except this device.</p>
+<section class="view r" id="v-device" aria-hidden="true">
+  <div class="bar"><button class="ib back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><h1>Device</h1></div>
+  <div class="grid">
+    <div class="card"><h2>Status</h2><table id="stat"></table><div class="msg e" id="offline"></div></div>
+  </div>
 </section>
 
-<section>
-<h2>Configuration</h2>
-<input id="file" type="file" accept=".json,application/json">
-<br>
-<textarea id="doc" spellcheck="false" placeholder="Paste or pick a configuration JSON document"></textarea>
-<div>
-<button id="apply">Validate and apply</button>
-<button id="commit" disabled>Commit to flash</button>
-<button id="download">Download active</button>
+<section class="view r" id="v-adv" aria-hidden="true">
+  <div class="bar"><button class="ib back" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button><h1>Configuration</h1></div>
+  <div class="grid">
+    <div class="card wide" id="advap" style="display:none"><p class="mut" style="margin:0">Configuration upload works on your home network only. Open this page with the device address on your home network.</p></div>
+    <div class="card" id="advtok"><h2>Upload token</h2>
+      <input class="inp" id="token" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="64 hex characters" aria-label="Upload token">
+      <p class="note">Kept in this browser tab only and sent only to this device.</p></div>
+    <div class="card wide" id="advcfg"><h2>Configuration file</h2>
+      <input id="file" type="file" accept=".json,application/json">
+      <textarea id="doc" spellcheck="false" placeholder="Pick or paste a configuration JSON document"></textarea>
+      <div><button class="btn" id="apply">Validate and apply</button><button class="btn sec" id="commit" disabled>Save to device</button><button class="btn sec" id="download">Download active</button></div>
+      <div class="msg" id="cfgmsg"></div></div>
+  </div>
+</section>
+
+<div class="scrim" id="scrim"></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Settings">
+  <div class="grab"></div>
+  <h3>Theme</h3>
+  <div class="seg" id="theme"><button data-t="">System</button><button data-t="light">Light</button><button data-t="dark">Dark</button></div>
+  <h3>Accent</h3>
+  <div class="sw8" id="accents"></div>
+  <h3>Use as an app</h3>
+  <p class="mut" style="margin:0">Add this page to your home screen to open it full screen, like an app.<br>iPhone: Share, then Add to Home Screen.<br>Android: menu, then Add to Home screen.</p>
+  <h3>More</h3>
+  <button class="lnk" id="go-device">Device status<span>&#8250;</span></button>
+  <button class="lnk" id="go-adv">Configuration (advanced)<span>&#8250;</span></button>
+  <button class="lnk" id="go-demo">Preview the controls<span id="demostate">Off</span></button>
 </div>
-<div id="err"></div>
-<div id="ok"></div>
-</section>
-</main>
 
 <script>
 "use strict";
-var MAX_BODY = 32768;
-var ERRORS = {
-  E_NONE: "No configuration is stored on the device yet.",
-  E_SCHEMA: "The configuration does not match the schema.",
-  E_RESOURCE: "The configuration needs more DSP resources than the device has.",
-  E_RANGE: "A parameter is outside its allowed range.",
-  E_UNSTABLE: "A filter in the configuration is unstable.",
-  E_PROTECT: "The protection stage rejected this configuration.",
-  E_PROTECT_LOCKED: "Protection settings are locked and change only in an admin window.",
-  E_UNPROVISIONED: "The device has no upload token yet; set one on the USB console.",
-  E_AUTH: "Upload token missing or wrong.",
-  E_BUSY: "The device is busy or rate-limited; wait a moment and retry.",
-  E_FAULT: "The device is in a fault state; power-cycle it.",
-  E_TOO_LARGE: "The document is larger than 32 KB.",
-  E_MEDIA: "The device refused the content type.",
-  E_NOMEM: "The device ran out of memory.",
-  E_IO: "The device could not access its flash storage."
+const $ = id => document.getElementById(id);
+const DEMO = { on: sessionStorage.getItem("xo_demo") === "1" };
+const ACCENTS = ["#2f7cf6", "#7c4dff", "#e0457b", "#f08c00", "#12a37a", "#0aa1c2"];
+const STATES = { BOOT: ["Starting", "var(--mut)"], UNPROVISIONED: ["Needs setup", "var(--warn)"],
+  NO_CONFIG: ["Needs setup", "var(--warn)"], MUTED: ["Muted", "var(--warn)"], RUN: ["Playing", "var(--good)"],
+  APPLYING: ["Applying", "var(--acc)"], ADMIN: ["Admin window open", "var(--warn)"], FAULT: ["Fault", "var(--bad)"] };
+const ERRORS = { E_NONE: "Nothing stored on the device yet.", E_SCHEMA: "The file does not match the schema.",
+  E_RESOURCE: "Needs more DSP resources than the device has.", E_RANGE: "A value is outside its allowed range.",
+  E_UNSTABLE: "A filter is unstable.", E_PROTECT: "The speaker protection check rejected it.",
+  E_PROTECT_LOCKED: "Protection settings change only in an admin window.", E_UNPROVISIONED: "Protection is not set up yet.",
+  E_AUTH: "Upload token missing or wrong.", E_NOTOKEN: "No upload token is set on the device (USB console).",
+  E_BUSY: "The device is busy; try again in a moment.", E_FAULT: "The device is in fault; turn it off and on.",
+  E_TOO_LARGE: "The file is larger than 32 KB.", E_MEDIA: "The device refused the content type.",
+  E_NOMEM: "The device ran out of memory.", E_IO: "The device could not access its storage.", E_EMPTY: "Nothing to send." };
+const explain = c => (ERRORS[c] ? ERRORS[c] : "Request failed") + (c ? " (" + c + ")" : "");
+const onUserAp = location.hostname === "192.168.4.1";
+
+/* ---------- theme ---------- */
+function applyTheme() {
+  const t = localStorage.getItem("xo_theme") || "";
+  if (t) { document.documentElement.dataset.theme = t; } else { delete document.documentElement.dataset.theme; }
+  document.documentElement.style.setProperty("--acc", localStorage.getItem("xo_acc") || ACCENTS[0]);
+  for (const b of $("theme").children) { b.classList.toggle("on", b.dataset.t === t); }
+  for (const a of $("accents").children) { a.classList.toggle("on", a.dataset.c === (localStorage.getItem("xo_acc") || ACCENTS[0])); }
+  const dark = t === "dark" || (!t && matchMedia("(prefers-color-scheme: dark)").matches);
+  document.querySelector("meta[name=theme-color]").content = dark ? "#0e1014" : "#f2f3f6";
+}
+ACCENTS.forEach(c => { const b = document.createElement("button"); b.className = "acc"; b.dataset.c = c; b.style.background = c;
+  b.setAttribute("aria-label", "Accent " + c); b.onclick = () => { localStorage.setItem("xo_acc", c); applyTheme(); }; $("accents").appendChild(b); });
+for (const b of $("theme").children) { b.onclick = () => { localStorage.setItem("xo_theme", b.dataset.t); applyTheme(); }; }
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
+
+/* ---------- navigation (slide in from the side, phone back works) ---------- */
+let stack = ["v-home"];
+function render() {
+  const top = stack[stack.length - 1];
+  for (const v of document.querySelectorAll(".view")) {
+    const i = stack.indexOf(v.id);
+    v.classList.toggle("r", i < 0);
+    v.classList.toggle("l", i >= 0 && v.id !== top);
+    v.setAttribute("aria-hidden", v.id === top ? "false" : "true");
+  }
+}
+function show(id) {
+  closeSheet();
+  if (stack[stack.length - 1] === id) { return; }
+  stack.push(id);
+  history.pushState({ v: id }, "");
+  render();
+}
+function back() { if (stack.length > 1) { history.back(); } }
+addEventListener("popstate", () => { if (stack.length > 1) { stack.pop(); render(); } });
+for (const b of document.querySelectorAll(".back")) { b.onclick = back; }
+function tapOpen(el, id) { el.onclick = () => show(id); el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(id); } }; }
+tapOpen($("open-sound"), "v-sound");
+tapOpen($("open-device"), "v-device");
+$("go-device").onclick = () => show("v-device");
+$("go-adv").onclick = () => show("v-adv");
+
+/* ---------- bottom sheet ---------- */
+function openSheet() { $("sheet").classList.add("on"); $("scrim").classList.add("on"); }
+function closeSheet() { $("sheet").classList.remove("on"); $("scrim").classList.remove("on"); }
+$("open-settings").onclick = openSheet;
+$("scrim").onclick = closeSheet;
+let sy = null;
+$("sheet").addEventListener("touchstart", e => { sy = $("sheet").scrollTop === 0 ? e.touches[0].clientY : null; }, { passive: true });
+$("sheet").addEventListener("touchend", e => { if (sy !== null && e.changedTouches[0].clientY - sy > 60) { closeSheet(); } sy = null; });
+$("go-demo").onclick = () => { DEMO.on = !DEMO.on; sessionStorage.setItem("xo_demo", DEMO.on ? "1" : "0"); syncDemo(); };
+
+/* ---------- volume knob (enabled when the device reports vol_db, V2-07; preview otherwise) ---------- */
+const VOL = { v: 0, max: 40, live: false };
+function drawVol() {
+  const f = VOL.v / VOL.max;
+  $("arc").setAttribute("stroke-dasharray", (f * 100).toFixed(2) + " 100");
+  $("ind").style.transform = "rotate(" + (-135 + f * 270).toFixed(1) + "deg)";
+  $("knob").setAttribute("aria-valuenow", String(VOL.v));
+  $("volval").textContent = (VOL.live || DEMO.on) ? (VOL.v === 0 ? "Off" : String(VOL.v)) : "–";
+}
+function setVol(v) { VOL.v = Math.max(0, Math.min(VOL.max, Math.round(v))); drawVol(); }
+(function knobInput() {
+  const k = $("knob");
+  let last = null;
+  const ang = e => { const r = k.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)) * 180 / Math.PI; };
+  k.addEventListener("pointerdown", e => { k.setPointerCapture(e.pointerId); last = { a: ang(e), y: e.clientY, acc: VOL.v }; e.preventDefault(); });
+  k.addEventListener("pointermove", e => {
+    if (!last) { return; }
+    let d = ang(e) - last.a;
+    if (d > 180) { d -= 360; } else if (d < -180) { d += 360; }
+    last.a = ang(e);
+    const dy = last.y - e.clientY;
+    last.y = e.clientY;
+    last.acc = Math.max(0, Math.min(VOL.max, last.acc + d / 270 * VOL.max + dy / 6));
+    setVol(last.acc);
+  });
+  const end = () => { last = null; };
+  k.addEventListener("pointerup", end);
+  k.addEventListener("pointercancel", end);
+  k.addEventListener("keydown", e => { const s = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[e.key]; if (s) { e.preventDefault(); setVol(VOL.v + s); } });
+  k.addEventListener("wheel", e => { e.preventDefault(); setVol(VOL.v + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+  $("voldn").onclick = () => setVol(VOL.v - 1);
+  $("volup").onclick = () => setVol(VOL.v + 1);
+})();
+
+/* ---------- source selector (works today: PUT /api/user {"src"}) ---------- */
+const SRC = { list: [], cur: "", busy: false };
+function drawSource() {
+  const n = Math.max(SRC.list.length, 1);
+  const angles = SRC.list.map((_, i) => n === 1 ? 0 : -60 + 120 * i / (n - 1));
+  const g = $("ticks");
+  g.textContent = "";
+  SRC.list.forEach((name, i) => {
+    const a = angles[i] * Math.PI / 180;
+    const ns = "http://www.w3.org/2000/svg";
+    const t = document.createElementNS(ns, "line");
+    t.setAttribute("x1", 100 + 52 * Math.sin(a)); t.setAttribute("y1", 100 - 52 * Math.cos(a));
+    t.setAttribute("x2", 100 + 60 * Math.sin(a)); t.setAttribute("y2", 100 - 60 * Math.cos(a));
+    t.setAttribute("stroke", "var(--mut)"); t.setAttribute("stroke-width", "3"); t.setAttribute("stroke-linecap", "round");
+    const l = document.createElementNS(ns, "text");
+    l.setAttribute("x", 100 + 78 * Math.sin(a)); l.setAttribute("y", 104 - 78 * Math.cos(a));
+    l.textContent = name.toUpperCase();
+    l.classList.toggle("on", name === SRC.cur);
+    l.setAttribute("role", "button");
+    l.setAttribute("tabindex", "0");
+    l.onclick = () => pickSource(name);
+    l.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickSource(name); } };
+    g.appendChild(t); g.appendChild(l);
+  });
+  const i = SRC.list.indexOf(SRC.cur);
+  $("lever").style.transform = "rotate(" + (i < 0 ? 0 : angles[i]) + "deg)";
+}
+async function pickSource(name) {
+  if (SRC.busy || name === SRC.cur) { return; }
+  SRC.busy = true;
+  $("srcerr").textContent = "";
+  const prev = SRC.cur;
+  SRC.cur = name; drawSource();
+  try {
+    const r = await fetch("/api/user", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ src: name }) });
+    if (!r.ok) { SRC.cur = prev; drawSource(); $("srcerr").textContent = explain(await errCode(r)); }
+  } catch (e) { SRC.cur = prev; drawSource(); $("srcerr").textContent = "Device not reachable."; }
+  SRC.busy = false;
+}
+async function loadUser() {
+  try {
+    const u = await (await fetch("/api/user", { cache: "no-store" })).json();
+    SRC.list = u.list || []; SRC.cur = u.src || "";
+    $("srcnote").textContent = SRC.list.length > 1 ? "Tap an input to switch." : "Today the device has one input: AUX (line in).";
+    drawSource();
+    VOL.live = typeof u.vol_db === "number";
+    syncDemo();
+  } catch (e) { $("srcnote").textContent = "Device not reachable."; }
+}
+
+/* ---------- sound page (V2-07 preview: styles, characters, curve) ---------- */
+const WORDS = ["less", "a little less", "flat", "a little more", "more"];
+const CHARS = {
+  sub: [["rumble", "Rumble", "The deepest bass, felt more than heard."], ["punch", "Punch", "The thump of a kick drum, the attack of a bass."],
+        ["sublevel", "Sub level", "How loud the subs are; lowest step is Off."]],
+  spk: [["body", "Body", "Warmth and fullness of voices and instruments."], ["boxy", "Boxiness", "A hollow, cardboard-box sound."],
+        ["mids", "Mids", "Where clarity lives."], ["presence", "Presence", "How close and forward voices sound."],
+        ["sibil", "Sibilance", "The hiss in s, t and ch."], ["air", "Air", "Sparkle and openness at the very top."]]
 };
+const STYLES = { Flat: {}, Warm: { body: 1, punch: 1, air: -1 }, "Clear voice": { presence: 1, body: -1, boxy: -1, sibil: -1 },
+  Bright: { air: 2, presence: 1 }, "Bass+": { rumble: 2, punch: 1 }, Night: { sublevel: -2, rumble: -1, presence: 1 } };
+const CENTRE = { rumble: 30, punch: 60, sublevel: 45, body: 70, boxy: 105, mids: 150, presence: 195, sibil: 240, air: 280 };
+const EQ = { v: {}, style: "Flat" };
+function slider(key, name, desc, min) {
+  const row = document.createElement("div"); row.className = "row";
+  row.innerHTML = '<div class="t"><div class="h"><b></b><span class="word"></span></div><span class="d"></span><input class="sl" type="range" step="1" max="2"></div>';
+  row.querySelector("b").textContent = name; row.querySelector(".d").textContent = desc;
+  const s = row.querySelector("input"); s.min = String(min); s.value = "0"; s.id = "s-" + key; s.setAttribute("aria-label", name);
+  s.style.setProperty("--n", (-min / (2 - min) * 100) + "%");
+  s.oninput = () => { EQ.v[key] = Number(s.value); EQ.style = "Custom"; drawEq(); };
+  return row;
+}
+CHARS.sub.forEach(c => $("c-sub").appendChild(slider(c[0], c[1], c[2], c[0] === "sublevel" ? -3 : -2)));
+CHARS.spk.forEach(c => $("c-spk").appendChild(slider(c[0], c[1], c[2], -2)));
+Object.keys(STYLES).concat(["Custom"]).forEach(n => { const b = document.createElement("button"); b.className = "chip"; b.textContent = n; b.dataset.s = n;
+  b.onclick = () => { if (n === "Custom") { return; } EQ.style = n; EQ.v = Object.assign({}, STYLES[n]); drawEq(); }; $("chips").appendChild(b); });
+function drawEq() {
+  for (const k of Object.keys(CENTRE)) {
+    const s = $("s-" + k), v = EQ.v[k] || 0; s.value = String(v);
+    s.closest(".row").querySelector(".word").textContent = (k === "sublevel" && v === -3) ? "Off" : WORDS[v + 2];
+  }
+  for (const c of $("chips").children) { c.classList.toggle("on", c.dataset.s === EQ.style); c.style.display = (c.dataset.s === "Custom" && EQ.style !== "Custom") ? "none" : ""; }
+  const on = $("eqon").checked;
+  let d = "";
+  for (let x = 0; x <= 300; x += 6) {
+    let y = 0;
+    if (on) { for (const k of Object.keys(CENTRE)) { const v = Math.max(EQ.v[k] || 0, -2); y += v * Math.exp(-Math.pow((x - CENTRE[k]) / 22, 2)); } }
+    d += (x ? "L" : "M") + x + " " + (35 - y * 9).toFixed(1);
+  }
+  $("curve").setAttribute("d", d);
+  $("soundsum").textContent = on ? EQ.style : "EQ off";
+}
+$("eqon").onchange = drawEq;
 
-function $(id) { return document.getElementById(id); }
-
-function setText(id, v) {
-  $(id).textContent = (v === null || v === undefined) ? "-" : String(v);
+/* ---------- preview mode: lets the maintainer feel controls the firmware does not have yet ---------- */
+function syncDemo() {
+  $("demo").style.display = DEMO.on ? "block" : "none";
+  $("demostate").textContent = DEMO.on ? "On" : "Off";
+  const volOk = VOL.live || DEMO.on;
+  $("volwrap").setAttribute("aria-disabled", volOk ? "false" : "true");
+  $("volnote").style.display = VOL.live ? "none" : "block";
+  for (const id of ["eqtop", "c-sub", "c-spk"]) { $(id).setAttribute("aria-disabled", DEMO.on ? "false" : "true"); }
+  $("eqnote").style.display = "block";
+  drawVol();
 }
 
-function explain(code) {
-  if (ERRORS.hasOwnProperty(code)) { return code + ": " + ERRORS[code]; }
-  return code ? code + ": unknown error" : "Request failed.";
-}
-
-function showError(msg) { $("ok").textContent = ""; $("err").textContent = msg; }
-function showOk(msg) { $("err").textContent = ""; $("ok").textContent = msg; }
-
-function token() { return sessionStorage.getItem("xover_token") || ""; }
-
-function authHeaders() {
-  var t = $("token").value.trim();
-  if (t.length === 0) { t = token(); }
-  return t.length === 0 ? {} : { "Authorization": "Bearer " + t };
-}
-
+/* ---------- status ---------- */
+const ROWS = [["app", "State"], ["engine", "Engine"], ["mute_pin", "Mute pin"], ["committed_seq", "Saved configuration"], ["dirty", "Unsaved changes"],
+  ["fault_count", "Faults"], ["underrun_blocks", "Input underruns"], ["resync_count", "Resyncs"], ["tx_timeouts", "Output timeouts"], ["admin_open", "Admin window"], ["fw", "Firmware"]];
 function renderStatus(s) {
-  setText("s_app", s.app);
-  setText("s_engine", s.engine);
-  setText("s_mute", s.mute_pin);
-  setText("s_seq", s.committed_seq);
-  setText("s_dirty", s.dirty ? "yes" : "no");
-  setText("s_fault", s.fault_count);
-  setText("s_underrun", s.underrun_blocks);
-  setText("s_resync", s.resync_count);
-  setText("s_tx", s.tx_timeouts);
-  setText("s_admin", s.admin_open ? "yes" : "no");
-  setText("s_fw", s.fw);
-  $("banner").style.display = (s.app === "FAULT") ? "block" : "none";
+  const st = STATES[s.app] || [String(s.app), "var(--mut)"];
+  $("pilltxt").textContent = st[0]; $("dot").style.background = st[1];
+  $("devsum").textContent = st[0];
+  $("devsub").textContent = "Firmware " + (s.fw || "?");
+  $("fault").style.display = s.app === "FAULT" ? "block" : "none";
+  const t = $("stat"); t.textContent = "";
+  for (const [k, n] of ROWS) {
+    let v = s[k];
+    if (typeof v === "boolean") { v = v ? "yes" : "no"; }
+    const tr = t.insertRow(); tr.insertCell().textContent = n; tr.cells[0].className = "k"; tr.insertCell().textContent = (v === undefined || v === null) ? "–" : String(v);
+  }
   $("commit").disabled = !s.dirty;
   $("offline").textContent = "";
 }
-
-function poll() {
-  fetch("/api/status", { cache: "no-store" })
-    .then(function (r) { return r.json(); })
-    .then(renderStatus)
-    .catch(function () { $("offline").textContent = "Device not reachable."; });
+async function poll() {
+  if (document.hidden) { return; }
+  try { renderStatus(await (await fetch("/api/status", { cache: "no-store" })).json()); }
+  catch (e) { $("pilltxt").textContent = "Not connected"; $("dot").style.background = "var(--bad)"; $("offline").textContent = "Device not reachable."; }
 }
 
-function loadUser() {
-  fetch("/api/user", { cache: "no-store" })
-    .then(function (r) { return r.json(); })
-    .then(function (u) {
-      var sel = $("src");
-      if (document.activeElement === sel) { return; }
-      sel.textContent = "";
-      (u.list || []).forEach(function (n) {
-        var o = document.createElement("option");
-        o.value = n; o.textContent = n;
-        sel.appendChild(o);
-      });
-      sel.value = u.src;
-      sel.disabled = false;
-    })
-    .catch(function () { $("src").disabled = true; });
-}
+/* ---------- configuration (advanced, home network only) ---------- */
+const MAX_BODY = 32768;
+async function errCode(r) { try { return (JSON.parse(await r.text()).err) || ""; } catch (e) { return ""; } }
+function say(msg, ok) { const m = $("cfgmsg"); m.textContent = msg; m.className = "msg " + (ok ? "o" : "e"); }
+function auth() { const t = $("token").value.trim(); return t ? { Authorization: "Bearer " + t } : {}; }
+$("token").value = sessionStorage.getItem("xover_token") || "";
+$("token").oninput = () => sessionStorage.setItem("xover_token", $("token").value.trim());
+$("file").onchange = () => { const f = $("file").files[0]; if (!f) { return; } if (f.size > MAX_BODY) { say(explain("E_TOO_LARGE")); return; }
+  f.text().then(t => { $("doc").value = t; say("Loaded " + f.name + ".", true); }); };
+$("apply").onclick = async () => {
+  const body = $("doc").value;
+  if (!body) { say("Pick or paste a configuration first."); return; }
+  if (body.length > MAX_BODY) { say(explain("E_TOO_LARGE")); return; }
+  try { const r = await fetch("/api/config", { method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, auth()), body });
+    if (r.ok) { say("Applied. Save to device to keep it after a restart.", true); poll(); } else { say(explain(await errCode(r))); } }
+  catch (e) { say("Device not reachable."); }
+};
+$("commit").onclick = async () => {
+  try { const r = await fetch("/api/config/commit", { method: "POST", headers: auth() });
+    if (r.ok) { const j = await r.json(); say("Saved as number " + j.seq + ".", true); poll(); } else { say(explain(await errCode(r))); } }
+  catch (e) { say("Device not reachable."); }
+};
+$("download").onclick = async () => {
+  try { const r = await fetch("/api/config", { cache: "no-store" });
+    if (!r.ok) { say(explain(await errCode(r))); return; }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(await r.blob()); a.download = "xover-active.json";
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href); }
+  catch (e) { say("Device not reachable."); }
+};
+if (onUserAp) { $("advap").style.display = "block"; $("advtok").style.display = "none"; $("advcfg").style.display = "none"; }
 
-function putSource() {
-  $("uerr").textContent = "";
-  fetch("/api/user", { method: "PUT", headers: { "Content-Type": "application/json" },
-                       body: JSON.stringify({ src: $("src").value }) })
-    .then(function (r) {
-      if (r.ok) { loadUser(); return; }
-      return readError(r).then(function (code) { $("uerr").textContent = explain(code); loadUser(); });
-    })
-    .catch(function () { $("uerr").textContent = "Request failed: device not reachable."; });
-}
-
-function readError(r) {
-  return r.text().then(function (body) {
-    var code = "";
-    try { code = JSON.parse(body).err || ""; } catch (e) { code = ""; }
-    return code;
-  });
-}
-
-function apply() {
-  showOk("");
-  var body = $("doc").value;
-  if (body.length === 0) { showError("Pick or paste a configuration first."); return; }
-  if (body.length > MAX_BODY) { showError(explain("E_TOO_LARGE")); return; }
-  var headers = authHeaders();
-  headers["Content-Type"] = "application/json";
-  fetch("/api/config", { method: "PUT", headers: headers, body: body })
-    .then(function (r) {
-      if (r.ok) { showOk("Applied. Commit to flash to keep it after reboot."); poll(); return; }
-      return readError(r).then(function (code) { showError(explain(code)); });
-    })
-    .catch(function () { showError("Request failed: device not reachable."); });
-}
-
-function commit() {
-  showOk("");
-  var headers = authHeaders();
-  fetch("/api/config/commit", { method: "POST", headers: headers })
-    .then(function (r) {
-      if (r.ok) { return r.json().then(function (j) { showOk("Committed as sequence " + j.seq + "."); poll(); }); }
-      return readError(r).then(function (code) { showError(explain(code)); });
-    })
-    .catch(function () { showError("Request failed: device not reachable."); });
-}
-
-function download() {
-  showOk("");
-  fetch("/api/config", { cache: "no-store" })
-    .then(function (r) {
-      if (r.ok) { return r.blob().then(saveBlob); }
-      return readError(r).then(function (code) { showError(explain(code)); });
-    })
-    .catch(function () { showError("Request failed: device not reachable."); });
-}
-
-function saveBlob(blob) {
-  var a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "xover-active.json";
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(a.href);
-}
-
-$("token").addEventListener("input", function () {
-  sessionStorage.setItem("xover_token", $("token").value.trim());
-});
-$("file").addEventListener("change", function () {
-  var f = $("file").files[0];
-  if (!f) { return; }
-  if (f.size > MAX_BODY) { showError(explain("E_TOO_LARGE")); return; }
-  var reader = new FileReader();
-  reader.onload = function () { $("doc").value = String(reader.result); showOk("Loaded " + f.name + "."); };
-  reader.readAsText(f);
-});
-$("src").addEventListener("change", putSource);
-$("apply").addEventListener("click", apply);
-$("commit").addEventListener("click", commit);
-$("download").addEventListener("click", download);
-
-$("token").value = token();
+/* ---------- start ---------- */
+applyTheme();
+drawVol();
+drawEq();
+syncDemo();
 poll();
 loadUser();
 setInterval(poll, 2000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { poll(); loadUser(); } });
 </script>
 </body>
 </html>

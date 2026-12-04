@@ -64,7 +64,14 @@ Facts this depends on:
      (public in `xoweb_req.h`, host-tested): station clients get the station routes, user AP
      clients get only the user routes while the user AP is up, and admin AP clients get 404. The
      user page is `http://192.168.4.1/`.
-   - The user AP serves only the user panel and `GET /api/status`. Config upload and commit stay
+   - Amendment 2026-12-04 (V2-09b, maintainer chose "app mode, no warning" over HTTPS): the
+     page can be added to the home screen as an app. Two GET-only routes are added to both
+     tables, `GET /manifest.json` (`XOWEB_ROUTE_MANIFEST`) and `GET /icon.png`
+     (`XOWEB_ROUTE_ICON`), with no token and no body. HTTPS was rejected: no public certificate
+     can be issued for 192.168.4.1 or a home-network address, a self-signed certificate shows a
+     full-page warning, and TLS costs about 40 KB of internal RAM. The page holds no password
+     field, so the browser shows no insecure-form warning.
+   - The user AP serves only the user panel (with its manifest and icon) and `GET /api/status`. Config upload and commit stay
      on the station server with the token.
    - Bounds (X3):
      - unknown keys or out-of-range values give `E_RANGE`, and nothing changes;

@@ -71,8 +71,6 @@ void xoweb_buf_give(void)
     (void)xSemaphoreGive(s_buf_mx);
 }
 
-extern const char index_html_start[] asm("_binary_index_html_start");
-
 typedef struct {
     int code;
     const char *line;
@@ -215,9 +213,6 @@ static bool recv_body(httpd_req_t *req)
 static esp_err_t do_route(httpd_req_t *req, xoweb_route_t route)
 {
     switch (route) {
-    case XOWEB_ROUTE_INDEX:
-        (void)httpd_resp_set_type(req, "text/html");
-        return httpd_resp_send(req, index_html_start, HTTPD_RESP_USE_STRLEN);
     case XOWEB_ROUTE_STATUS: {
         const size_t n = xoapp_status_json(s_buf, sizeof s_buf);
         return (n == 0U) ? send_err(req, "E_IO") : send_json(req, s_buf, n);
@@ -292,8 +287,11 @@ static esp_err_t handler(httpd_req_t *req)
     if (route == XOWEB_ROUTE_USER_GET || route == XOWEB_ROUTE_USER_PUT) {
         return xoweb_user_route(req, route); /* small stack buffers: the shared document buffer stays free */
     }
-    if (route == XOWEB_ROUTE_INDEX || route == XOWEB_ROUTE_CONFIG_COMMIT) {
-        return do_route(req, route); /* only these routes leave the shared document buffer alone */
+    if (route == XOWEB_ROUTE_INDEX || route == XOWEB_ROUTE_MANIFEST || route == XOWEB_ROUTE_ICON) {
+        return xoweb_send_asset(req, route); /* embedded constants: the shared document buffer stays free */
+    }
+    if (route == XOWEB_ROUTE_CONFIG_COMMIT) {
+        return do_route(req, route); /* commit leaves the shared document buffer alone */
     }
     if (xoweb_buf_take() == NULL) {
         return send_err(req, "E_BUSY"); /* the admin server holds the buffer */

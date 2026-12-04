@@ -58,10 +58,10 @@ static int test_admin_routes_never_on_user_ap(void)
 static int test_allowed_on_user_ap_predicate(void)
 {
     /* every route id: only index, status and the two user routes may be served on the user AP */
-    for (int r = (int)XOWEB_ROUTE_UNKNOWN; r <= (int)XOWEB_ROUTE_USER_PUT; r++) {
+    for (int r = (int)XOWEB_ROUTE_UNKNOWN; r <= (int)XOWEB_ROUTE_ICON; r++) {
         const xoweb_route_t id = (xoweb_route_t)r;
         const bool want = id == XOWEB_ROUTE_INDEX || id == XOWEB_ROUTE_STATUS || id == XOWEB_ROUTE_USER_GET ||
-                          id == XOWEB_ROUTE_USER_PUT;
+                          id == XOWEB_ROUTE_USER_PUT || id == XOWEB_ROUTE_MANIFEST || id == XOWEB_ROUTE_ICON;
         CHECK(xoweb_route_on_userap(id) == want);
     }
     CHECK(!xoweb_route_on_userap(XOWEB_ROUTE_ADMIN_PAGE));
@@ -69,6 +69,25 @@ static int test_allowed_on_user_ap_predicate(void)
     CHECK(!xoweb_route_on_userap(XOWEB_ROUTE_CONFIG_PUT));
     CHECK(!xoweb_route_on_userap(XOWEB_ROUTE_CONFIG_COMMIT));
     CHECK(!xoweb_route_on_userap(XOWEB_ROUTE_CONFIG_GET));
+    return 0;
+}
+
+/* V2-09b: the app manifest and icon are GET-only page assets on the station and user AP servers. */
+static int test_app_assets(void)
+{
+    CHECK(xoweb_route(XOWEB_M_GET, "/manifest.json", false) == XOWEB_ROUTE_MANIFEST);
+    CHECK(xoweb_route(XOWEB_M_GET, "/icon.png", false) == XOWEB_ROUTE_ICON);
+    CHECK(xoweb_route_userap(XOWEB_M_GET, "/manifest.json") == XOWEB_ROUTE_MANIFEST);
+    CHECK(xoweb_route_userap(XOWEB_M_GET, "/icon.png") == XOWEB_ROUTE_ICON);
+    CHECK(!xoweb_route_needs_token(XOWEB_ROUTE_MANIFEST) && !xoweb_route_needs_token(XOWEB_ROUTE_ICON));
+    CHECK(!xoweb_route_has_body(XOWEB_ROUTE_MANIFEST) && !xoweb_route_has_body(XOWEB_ROUTE_ICON));
+    CHECK(xoweb_route_userap(XOWEB_M_PUT, "/manifest.json") == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route_userap(XOWEB_M_POST, "/icon.png") == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route(XOWEB_M_PUT, "/icon.png", false) == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route_userap(XOWEB_M_GET, "/icon.png/../api/config") == XOWEB_ROUTE_UNKNOWN);
+    /* the admin server keeps its own table */
+    CHECK(xoweb_route(XOWEB_M_GET, "/manifest.json", true) == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route(XOWEB_M_GET, "/icon.png", true) == XOWEB_ROUTE_UNKNOWN);
     return 0;
 }
 
@@ -106,7 +125,7 @@ int main(void)
 {
     if (test_user_routes_on_both_servers() || test_no_token_for_user_routes() ||
         test_admin_routes_never_on_user_ap() || test_allowed_on_user_ap_predicate() ||
-        test_user_put_body_bounds() || test_port80_table_choice()) {
+        test_user_put_body_bounds() || test_port80_table_choice() || test_app_assets()) {
         return 1;
     }
     printf("PASS: test_route_userap\n");

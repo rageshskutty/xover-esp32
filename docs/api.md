@@ -464,6 +464,8 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 | method | path | token | body | success |
 |---|---|---|---|---|
 | GET | `/` | no | - | `index.html` |
+| GET | `/manifest.json` | no | - | web app manifest (`application/manifest+json`, cached 1 day) |
+| GET | `/icon.png` | no | - | 192x192 app icon (`image/png`, cached 1 day) |
 | GET | `/api/status` | no | - | status object |
 | GET | `/api/config` | no | - | active document, or `{"err":"E_NONE"}` 404 |
 | PUT | `/api/config` | yes | config document | `{"ok":true}` |
@@ -476,8 +478,12 @@ Anything else, including a wrong method or a trailing slash, is unknown.
 
 Port 80 serves both networks (ADR 0028 decision 4, amended by V2-06b). `xoweb_pick_table(on_sta, from_ap,
 userap_up)` picks the route table per request: station clients get the station routes above; clients of
-the user AP (WPA2 soft-AP) get only `/`, `/api/status`, `GET` and `PUT /api/user`, and only while the user
-AP is up; any other client (an admin AP client) gets `E_NONE`. The `/api/user` routes need no token.
+the user AP (WPA2 soft-AP) get only `/`, `/manifest.json`, `/icon.png`, `/api/status`, `GET` and
+`PUT /api/user`, and only while the user AP is up; any other client (an admin AP client) gets `E_NONE`. The `/api/user` routes need no token.
+`xoweb_route_t` gains `XOWEB_ROUTE_MANIFEST` and `XOWEB_ROUTE_ICON` (V2-09b, ADR 0028 amendment
+2026-12-04); `xoweb_route_on_userap` is true for both. They are embedded constants served without
+the shared document buffer. The page has no password input, so browsers show no insecure-password
+warning over HTTP.
 
 Errors are `{"err":"E_..."}` with status: `E_SCHEMA`, `E_RESOURCE`, `E_RANGE`,
 `E_UNSTABLE`, `E_EMPTY` 400; `E_AUTH`, `E_NOTOKEN` 401; `E_PROTECT` 422;
