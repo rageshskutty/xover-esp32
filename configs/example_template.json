@@ -1,0 +1,355 @@
+{
+  "v": 1,
+  "fs": 48000,
+  "inputs": [
+    "L",
+    "R"
+  ],
+  "pre": [
+    {
+      "channel": "L",
+      "filters": [
+        {
+          "type": "peq",
+          "f_hz": 63,
+          "q": 4,
+          "gain_db": -3
+        }
+      ]
+    },
+    {
+      "channel": "R",
+      "filters": [
+        {
+          "type": "peq",
+          "f_hz": 63,
+          "q": 4,
+          "gain_db": -3
+        }
+      ]
+    }
+  ],
+  "outputs": [
+    {
+      "id": "left_woofer",
+      "slot": 0,
+      "in": [
+        {
+          "channel": "L",
+          "weight": 1
+        }
+      ],
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "peq",
+          "f_hz": 350,
+          "q": 2,
+          "gain_db": -2
+        }
+      ],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "right_woofer",
+      "slot": 1,
+      "in": [
+        {
+          "channel": "R",
+          "weight": 1
+        }
+      ],
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "peq",
+          "f_hz": 350,
+          "q": 2,
+          "gain_db": -2
+        }
+      ],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 0
+    },
+    {
+      "id": "left_tweeter",
+      "slot": 2,
+      "in": [
+        {
+          "channel": "L",
+          "weight": 1
+        }
+      ],
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hshelf",
+          "f_hz": 8000,
+          "q": 0.7071,
+          "gain_db": -1.5
+        }
+      ],
+      "gain_db": -4,
+      "polarity": -1,
+      "delay_samples": 0
+    },
+    {
+      "id": "right_tweeter",
+      "slot": 3,
+      "in": [
+        {
+          "channel": "R",
+          "weight": 1
+        }
+      ],
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hp2",
+          "f_hz": 2200,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hshelf",
+          "f_hz": 8000,
+          "q": 0.7071,
+          "gain_db": -1.5
+        }
+      ],
+      "gain_db": -4,
+      "polarity": -1,
+      "delay_samples": 0
+    },
+    {
+      "id": "subwoofer",
+      "slot": 4,
+      "in": [
+        {
+          "channel": "L",
+          "weight": 0.5
+        },
+        {
+          "channel": "R",
+          "weight": 0.5
+        }
+      ],
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 20,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "notch",
+          "f_hz": 45,
+          "q": 8,
+          "gain_db": 0
+        }
+      ],
+      "gain_db": 0,
+      "polarity": 1,
+      "delay_samples": 24
+    }
+  ],
+  "protection": {
+    "outputs": [
+      {
+        "id": "left_woofer",
+        "weighting": {
+          "filters": []
+        },
+        "peak_threshold_dbfs": -6,
+        "release_ms": 150,
+        "ceiling_dbfs": -1,
+        "hold_ms": 20,
+        "thermal": [
+          {
+            "rms_threshold_dbfs": -12,
+            "rms_tau_ms": 250
+          },
+          {
+            "rms_threshold_dbfs": -18,
+            "rms_tau_ms": 5000
+          }
+        ]
+      },
+      {
+        "id": "right_woofer",
+        "weighting": {
+          "filters": []
+        },
+        "peak_threshold_dbfs": -6,
+        "release_ms": 150,
+        "ceiling_dbfs": -1,
+        "hold_ms": 20,
+        "thermal": [
+          {
+            "rms_threshold_dbfs": -12,
+            "rms_tau_ms": 250
+          },
+          {
+            "rms_threshold_dbfs": -18,
+            "rms_tau_ms": 5000
+          }
+        ]
+      },
+      {
+        "id": "left_tweeter",
+        "weighting": {
+          "filters": [
+            {
+              "type": "hp2",
+              "f_hz": 1000,
+              "q": 0.7071,
+              "gain_db": 0
+            }
+          ]
+        },
+        "peak_threshold_dbfs": -6,
+        "release_ms": 150,
+        "ceiling_dbfs": -1,
+        "hold_ms": 20,
+        "thermal": [
+          {
+            "rms_threshold_dbfs": -12,
+            "rms_tau_ms": 250
+          }
+        ]
+      },
+      {
+        "id": "right_tweeter",
+        "weighting": {
+          "filters": [
+            {
+              "type": "hp2",
+              "f_hz": 1000,
+              "q": 0.7071,
+              "gain_db": 0
+            }
+          ]
+        },
+        "peak_threshold_dbfs": -6,
+        "release_ms": 150,
+        "ceiling_dbfs": -1,
+        "hold_ms": 20,
+        "thermal": [
+          {
+            "rms_threshold_dbfs": -12,
+            "rms_tau_ms": 250
+          }
+        ]
+      },
+      {
+        "id": "subwoofer",
+        "weighting": {
+          "filters": []
+        },
+        "peak_threshold_dbfs": -6,
+        "release_ms": 150,
+        "ceiling_dbfs": -1,
+        "hold_ms": 20,
+        "thermal": [
+          {
+            "rms_threshold_dbfs": -12,
+            "rms_tau_ms": 250
+          },
+          {
+            "rms_threshold_dbfs": -18,
+            "rms_tau_ms": 5000
+          }
+        ],
+        "peak_gain_cap_db": 12
+      }
+    ]
+  },
+  "peak_gain_limit_db": 6,
+  "links": [
+    [
+      "left_woofer",
+      "right_woofer"
+    ],
+    [
+      "left_tweeter",
+      "right_tweeter"
+    ]
+  ]
+}

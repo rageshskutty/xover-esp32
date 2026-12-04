@@ -4,5 +4,6 @@ idf_component_register(
     REQUIRES esp_http_server
     PRIV_REQUIRES xoapp xonet adminwin xouserap xoaudit lwip log freertos
     EMBED_TXTFILES "../../../web/index.html" "../../../web/admin.html" "../../../web/manifest.json"
+                   "../../../web/config-template.jsonc"
     EMBED_FILES "../../../web/icon.png"
 )

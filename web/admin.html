@@ -6,6 +6,7 @@
 <style>
 body{font-family:sans-serif;margin:0;padding:1em;max-width:40em}
 h1{font-size:1.3em}
+h2{font-size:1.1em;margin-top:2em}
 .warn{border:2px solid #b00;background:#fee;padding:.8em;margin:1em 0}
 label{display:block;margin:.6em 0}
 input[type=password],input[type=file]{width:100%;box-sizing:border-box;margin-top:.3em}
@@ -28,6 +29,13 @@ button{margin-top:1em;padding:.5em 1em}
 <input type="file" id="file" accept="application/json,.json" disabled></label>
 <button id="send" type="button" disabled>Upload configuration</button>
 <p id="res" role="status"></p>
+<h2>Configuration template</h2>
+<p>Every configuration key with its meaning, type, unit, range and allowed values, around a complete
+example (2-way stereo plus a sub). The protection numbers in it are examples only, not recommended
+limits. Remove the <code>//</code> comment lines before uploading, or use the plain JSON download.</p>
+<p><a id="tpl" href="/admin/template.jsonc" download="xover-config-template.jsonc">Download documented template (.jsonc)</a></p>
+<button id="plain" type="button">Download as plain JSON</button>
+<p id="tplres" role="status"></p>
 </main>
 <script>
 (function () {
@@ -88,6 +96,32 @@ button{margin-top:1em;padding:.5em 1em}
       tok.value = "";
       show("Network error: the result is unknown. Reload the page and check the device before retrying.", "bad");
       send.disabled = false;
+    });
+  });
+
+  document.getElementById("plain").addEventListener("click", function () {
+    var out = document.getElementById("tplres");
+    out.className = "";
+    out.textContent = "";
+    fetch("/admin/template.jsonc").then(function (r) {
+      if (!r.ok) {
+        throw new Error(String(r.status));
+      }
+      return r.text();
+    }).then(function (text) {
+      var plain = text.split(/\r?\n/).filter(function (l) {
+        return l.trim().indexOf("//") !== 0;
+      }).join("\n");
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([plain], { type: "application/json" }));
+      a.download = "xover-config-template.json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+    }).catch(function () {
+      out.className = "bad";
+      out.textContent = "Template not available (is the admin window still open?).";
     });
   });
 

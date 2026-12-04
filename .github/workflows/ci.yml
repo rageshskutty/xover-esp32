@@ -113,6 +113,8 @@ jobs:
         run: python tools/test_protection_oracle.py
       - name: Test protection DSP reference model
         run: python tools/test_protection_dsp_ref.py
+      - name: Test configuration template generator
+        run: python tools/test_gen_config_template.py
 
   host-sanitizers:
     needs: plan
