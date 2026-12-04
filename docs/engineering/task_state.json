@@ -901,6 +901,14 @@
       "inferred": false,
       "tests": [],
       "model": "opus"
+    },
+    {
+      "id": "V2-28",
+      "title": "SETUP-RAM xover-connect joins need internal RAM",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
     }
   ],
   "deferred_tests": [],

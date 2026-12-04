@@ -182,3 +182,10 @@ bass harmonics stay in the backlog without a card.
 - `USERAP_ENABLED_DEFAULT false`; NVS `uap_on` absent means off; `userap on` keeps the old behaviour.
 - Test: `test_userap_plan` boots with the default and sees no network until the setup network opens,
   and none after it closes. Board: boot log shows no user AP; the BOOT gesture opens `xover-connect`.
+
+## V2-28 SETUP-RAM: xover-connect joins fail for lack of internal RAM
+- Board 2026-12-05: with `xover-connect` up, internal heap was 1163 bytes (largest block 576) and
+  every join failed with "m f auth" / "m f assoc rsp" (Wi-Fi management frame allocation).
+- Wi-Fi static TX buffers 8 -> 6, static RX 6 -> 4, block-ack window 6 -> 4 (sdkconfig.defaults).
+  Measured: 8003 bytes free, largest block 7680, with the setup network up.
+
