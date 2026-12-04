@@ -120,6 +120,12 @@ Facts this depends on:
    - Deferred (amendment 2026-12-03): the maintainer paused V2-07. The listener EQ draft in
      docs/requirements.md asks for a smaller range (proposed at most 6 dB cut and 3 dB boost)
      and an EQ page reached from a button. This decision is amended to match before V2-07 starts.
+   - Amendment 2026-12-05 (V2-07c, Q26 to Q29): ADR 0037 replaces the seven bands, their range and
+     their place in `pre`. The EQ is eight named characters (Punch added) plus Sub level and three
+     optional parametric bands, -6 to +3 dB in five steps, filtered by the engine on input channels
+     0 and 1 before the chain; the boosts are limited to +3 dB on the combined curve and the
+     pre-volume and Sub level ride on the listener volume ramps. The no-net-boost rule above is
+     kept and now also covers the Sub level. NVS `xover_app`/`user` stays the store (V2-07d).
 6. **Prompt audio.** Withdrawn (amendment 2026-12-03). The web page shows the selected
    source, so no spoken prompt, clip or LED source blink is needed.
 7. **No automatic detection in this version.** Two possible later paths:

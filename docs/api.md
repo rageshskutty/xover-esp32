@@ -119,6 +119,22 @@ Engine (`dspengine_t`, one instance for all six slots):
   chain and before the protection hook and ceiling clamp, so protection runs last (S5). The app maps
   `vol_db` with `10^(dB/20)` on core 0 and keeps it in NVS `xover_app`/`vol_db`, written once the
   volume has been still for 2 s.
+- `dspengine_set_eq(e, eq)` (V2-07c, ADR 0037, core 0, any state): listener EQ.
+  `dspengine_eq_t` holds `DSPENGINE_EQ_SECTIONS` (11) biquads for input channels 0 and 1, `prevol`
+  in (0, 1], `sub_lin` in [0, `DSPENGINE_EQ_SUB_MAX_LIN`] (+3 dB) and `sub_mask`; `prevol * sub_lin`
+  must be <= 1. `E_PARAM` for NULL, any value outside these, or a section not finite or not stable;
+  `E_BUSY` until the previous request is fully applied. The DSP task filters channels 0 and 1
+  before the chain and folds `prevol` and `sub_lin` into the per-slot volume ramps
+  (`vol * prevol * sub_lin` on sub slots, clamped to [0, 1]). A cascade change is a per-sample
+  crossfade over `DSPENGINE_EQ_FADE_FRAMES` (1000); a lower pre-volume ramps before it, a higher one
+  after it. MUTED and FAULT apply a request at once. Identity sections after `dspengine_init`.
+- `usereq_design(s, sub_mask, work, out, info)` (`usereq.h`, core 0, double): turns the listener
+  settings (eight characters at steps -2..2 = -6, -3, 0, +1.5, +3 dB; Sub level -3..2 = Off, -6,
+  -3, 0, +1.5, +3 dB; three bands 20 Hz to 20 kHz, Q 0.5 to 4, -6 to +3 dB in 0.5 dB steps) into a
+  `dspengine_eq_t`. Boosts are scaled together until the combined curve is <= +3 dB on the ADR 0017
+  grid; `prevol = -max(0, peak + max(0, sub_db))` dB, rounded down. `USEREQ_E_RANGE` for any
+  setting out of range (bands are checked even while off), all-or-nothing. `usereq_work_init` once
+  on the caller's 16 KB scratch.
 - `dspengine_request_activate` / `dspengine_request_stop`: atomic requests
   acted on at the end of a block; `E_PROTECT` if the chain uses a slot the
   hook does not cover, `E_BUSY` while a request is pending or in FAULT.
