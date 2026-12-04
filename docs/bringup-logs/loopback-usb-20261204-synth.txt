@@ -1,0 +1,101 @@
+ESP-ROM:esp32s3-20210327
+Build:Mar 27 2021
+rst:0x1 (POWERON),boot:0x8 (SPI_FAST_FLASH_BOOT)
+SPIWP:0xee
+mode:DIO, clock div:1
+load:0x3fce2820,len:0x13ec
+load:0x403c8700,len:0xccc
+load:0x403cb700,len:0x2edc
+entry 0x403c8918
+I (24) boot: ESP-IDF v5.5.6 2nd stage bootloader
+I (25) boot: compile time Dec  4 2026 11:30:33
+I (25) boot: chip revision: v0.2
+I (25) boot.esp32s3: Boot SPI Speed : 80MHz
+I (29) boot.esp32s3: SPI Mode       : DIO
+I (32) boot.esp32s3: SPI Flash Size : 16MB
+I (36) boot: Partition Table:
+I (39) boot: ## Label            Usage          Type ST Offset   Length
+I (45) boot:  0 nvs              WiFi data        01 02 00009000 00006000
+I (52) boot:  1 otadata          OTA data         01 00 0000f000 00002000
+I (58) boot:  2 phy_init         RF data          01 01 00011000 00001000
+I (65) boot:  3 ota_0            OTA app          00 10 00020000 00300000
+I (71) boot:  4 ota_1            OTA app          00 11 00320000 00300000
+I (78) boot:  5 xocfg_a          Unknown data     01 40 00620000 00010000
+I (84) boot:  6 xocfg_b          Unknown data     01 41 00630000 00010000
+I (91) boot:  7 storage          Unknown data     01 82 00640000 009c0000
+I (97) esp_image: segment 0: paddr=00020020 vaddr=3c030020 size=0f5ach ( 62892) map
+I (116) esp_image: segment 1: paddr=0002f5d4 vaddr=3fc96500 size=00a44h (  2628) load
+I (117) esp_image: segment 2: paddr=00030020 vaddr=42000020 size=2f5f4h (194036) map
+I (155) esp_image: segment 3: paddr=0005f61c vaddr=3fc96f44 size=02c8ch ( 11404) load
+I (157) esp_image: segment 4: paddr=000622b0 vaddr=40374000 size=12470h ( 74864) load
+I (175) esp_image: segment 5: paddr=00074728 vaddr=50000000 size=00020h (    32) load
+I (188) boot: Loaded app from partition at offset 0x20000
+I (194) octal_psram: vendor id    : 0x0d (AP)
+I (194) octal_psram: dev id       : 0x02 (generation 3)
+I (194) octal_psram: density      : 0x03 (64 Mbit)
+I (196) octal_psram: good-die     : 0x01 (Pass)
+I (201) octal_psram: Latency      : 0x01 (Fixed)
+I (205) octal_psram: VCC          : 0x01 (3V)
+I (209) octal_psram: SRF          : 0x01 (Fast Refresh)
+I (214) octal_psram: BurstType    : 0x01 (Hybrid Wrap)
+I (219) octal_psram: BurstLen     : 0x01 (32 Byte)
+I (223) octal_psram: Readlatency  : 0x02 (10 cycles@Fixed)
+I (229) octal_psram: DriveStrength: 0x00 (1/1)
+I (233) MSPI Timing: Enter psram timing tuning
+I (238) esp_psram: Found 8MB PSRAM device
+I (241) esp_psram: Speed: 80MHz
+I (244) cpu_start: Multicore app
+I (679) esp_psram: SPI SRAM memory test OK
+I (688) cpu_start: GPIO 44 and 43 are used as console UART I/O pins
+I (693) cpu_start: Pro cpu start user code
+I (693) cpu_start: cpu freq: 240000000 Hz
+I (695) app_init: Application information:
+I (699) app_init: Project name:     xover_esp32
+I (703) app_init: App version:      2964ee5-dirty
+I (707) app_init: Compile time:     Dec  4 2026 11:30:28
+I (712) app_init: ELF file SHA256:  1f11e1ff6...
+I (717) app_init: ESP-IDF:          v5.5.6
+I (721) efuse_init: Min chip rev:     v0.0
+I (724) efuse_init: Max chip rev:     v0.99
+I (728) efuse_init: Chip rev:         v0.2
+I (732) heap_init: Initializing. RAM available for dynamic allocation:
+I (739) heap_init: At 3FCC2D00 len 00026A10 (154 KiB): RAM
+I (744) heap_init: At 3FCE9710 len 00005724 (21 KiB): RAM
+I (749) heap_init: At 3FCF0000 len 00008000 (32 KiB): DRAM
+I (754) heap_init: At 600FE000 len 00001FE8 (7 KiB): RTCRAM
+I (759) esp_psram: Adding pool of 8192K of PSRAM memory to heap allocator
+I (767) spi_flash: detected chip: boya
+I (769) spi_flash: flash io: dio
+I (772) sleep_gpio: Configure to isolate all GPIO pins in sleep state
+I (779) sleep_gpio: Enable automatic switching of GPIO sleep configuration
+I (785) coexist: coex firmware version: 99f7a27
+I (789) coexist: coexist rom version e7ae62f
+I (794) main_task: Started on CPU0
+I (810) esp_psram: Reserving pool of 32K of internal memory for DMA/internal allocations
+I (810) main_task: Calling app_main()
+I (810) xover: bringup mode: LOOPBACK-USB (outputs muted, USB speaker through internal loopback)
+I (818) lbusb: outputs muted (S2), DACs not driven, USB stream scaled by -30.1 dB (S3)
+W (827) i2s_common: the rx channel on I2S0 is switched from master to slave for full-duplex mode
+W (835) i2s_tdm: the mclk/bclk ratio 3 is too small for the full-duplex rx slave (min 4), data might be sampled incorrectly, please increase mclk_multiple
+W (849) i2s_common: the rx channel on I2S1 is switched from master to slave for full-duplex mode
+I (934) xousb: USB speaker: UAC1 48 kHz stereo 24-bit, async feedback, FIFO level 294 frames
+I (1274) xousb: host connected
+I (1274) xousb: stream stop
+I (1285) xousb: stream stop
+I (1345) lbusb: LOOPBACK-USB ready: play to "XOVER speaker" (48 kHz 24-bit, host volume 100 %)
+I (4936) xousb: stream start
+I (9845) lbusb: LOOPBACK-USB progress usb_frames=232777 rx_frames=229931 streaming=1 usb_silent=174720
+I (14845) lbusb: LOOPBACK-USB progress usb_frames=472777 rx_frames=469931 streaming=1 usb_silent=174720
+I (19845) lbusb: LOOPBACK-USB progress usb_frames=712777 rx_frames=709931 streaming=1 usb_silent=174720
+I (24845) lbusb: LOOPBACK-USB progress usb_frames=952777 rx_frames=949931 streaming=1 usb_silent=174720
+I (25049) xousb: stream stop
+[player] stream frames=960000 (20.0 s) hashed=959998 peak=7476354
+[player] played to 'Speakers (XOVER speaker)'
+[player] {"usb_crc": "5dc4fe73", "usb_frames": 959998, "scaled_crc": "5b87d6fd", "scaled_frames": 959998, "device": "Speakers (XOVER speaker)"}
+I (26095) lbusb: LOOPBACK-USB taps usb_frames=959998 usb_crc=5dc4fe73 usb_peak=7476354 scaled_frames=959998 scaled_crc=5b87d6fd rx_frames=959998 rx_crc=5b87d6fd rx_peak=233637 rx_clipped=0 maxdiff=0 over=1024
+I (26102) lbusb: LOOPBACK-USB stats blocks=18563 underrun=0 resync=0 tx_timeouts=0 faults=0 dropped=0 usb_silent=224896 usb_dropped=42 host_vol_db256=0 host_mute=0
+I (26116) lbusb: LOOPBACK-USB RESULT PASS usb_crc=5dc4fe73 scaled_crc=5b87d6fd rx_crc=5b87d6fd frames=959998
+LOOPBACK-USB check ok   board: scaled tap == rx tap
+LOOPBACK-USB check ok   usb_crc 5dc4fe73 == file 5dc4fe73
+LOOPBACK-USB check ok   scaled_crc 5b87d6fd == file>>5 5b87d6fd
+LOOPBACK-USB check ok   rx_crc 5b87d6fd == file>>5 5b87d6fd
