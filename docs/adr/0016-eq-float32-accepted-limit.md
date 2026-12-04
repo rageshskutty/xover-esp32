@@ -1,6 +1,6 @@
 # ADR 0016: EQ block float32 coefficient accuracy, accepted limit for the first release
 
-- Status: Proposed (maintainer chose to accept the limit on 2026-11-24; it is Accepted when this ADR is merged)
+- Status: Accepted (maintainer, 2026-12-04; the limit was chosen on 2026-11-24)
 - Date: 2026-11-24
 - Task: review correction plan H5 / Step 8 (card T31)
 - Relates to: ADR 0005 (G2 gate, "known limit" paragraph)

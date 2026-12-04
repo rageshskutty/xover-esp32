@@ -60,8 +60,8 @@ Non-goals for v1: FIR, 96 kHz, feedback graphs, Bluetooth/AirPlay input.
   (heap_caps MALLOC_CAP_INTERNAL), allocated once at graph build, never PSRAM.
 - R4 Parse, validate, design filters and build graphs on core 0, never in the
   DSP task. Filter design runs in double precision there.
-- R5 Every RT function has a WCET budget in docs/design.md section 8, checked
-  by the timing assertions from task T09.
+- R5 Every RT function has a WCET budget in docs/design.md section 8. Budgets
+  stay UNVERIFIED until an on-target timing measurement checks them.
 - R6 NaN or Inf at the output: mute, count a fault, never pass it to the DAC.
 
 ### Quality
@@ -77,7 +77,7 @@ Non-goals for v1: FIR, 96 kHz, feedback graphs, Bluetooth/AirPlay input.
 - C6 Every number in a PR (time, error, percentage) comes from a command output
   pasted into the PR under "Evidence".
 - C7 Docs change in the same PR as the code they describe.
-- C8 No dead code, no commented-out code, no TODO without a task id: TODO(T09).
+- C8 No dead code, no commented-out code, no TODO without a task id, for example TODO(V2-17).
 
 ### Honest reporting
 - V1 Label every result HOST-VERIFIED (you ran it), HW-VERIFIED (a human ran it,
