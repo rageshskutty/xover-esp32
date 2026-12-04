@@ -31,18 +31,20 @@ CONFIG_BT_CTRL_RUN_IN_FLASH_ONLY=y
 # Internal RAM budget (ADR 0029 amendment, measured on the board 2026-12-03). With PSRAM on, IDF
 # defaults to 16 static RX and 16 static TX Wi-Fi buffers in internal RAM; together with the 46 KB
 # I2S DMA that left no stack for the audio input task and no beacon buffer for the soft-AP (panic).
-# Few clients and low throughput are enough here: 6 static RX, dynamic TX (PSRAM first).
+# Few clients and low throughput are enough here: 4 static RX (V2-28), dynamic TX (PSRAM first).
 # V2-08c: 10 static RX still left too little for the station to associate once the USB console
 # also runs (management frame allocation failed); the block-ack window follows the RX count.
-CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=6
-CONFIG_ESP_WIFI_RX_BA_WIN=6
+CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
+CONFIG_ESP_WIFI_RX_BA_WIN=4
 # V2-08d: IDF puts every malloc below 16 KB in internal RAM first, even with PSRAM. On the board that
 # fragmented internal RAM until the web server task (10 KB stack) could not start. Ordinary core-0
 # allocations go to PSRAM; drivers and the DSP path request internal or DMA memory explicitly (R3).
 CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL=512
 # V2-08d: 16 static TX buffers hold about 26 KB of internal RAM from Wi-Fi start (PSRAM forces static).
 # 8 leave room for the web server task next to the user AP (docs/bringup-log.md, V2-08d).
-CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=8
+# V2-28: 6 TX and 4 RX. With 8 and 6, opening xover-connect left 1163 bytes of internal heap and
+# every join failed ("m f auth"); with 6 and 4 it leaves 7983 bytes.
+CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=6
 CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER=y
 CONFIG_ESP_WIFI_DYNAMIC_TX_BUFFER_NUM=32
 # Wi-Fi and lwIP code in flash instead of IRAM: frees internal SRAM for the heap; only peak Wi-Fi
