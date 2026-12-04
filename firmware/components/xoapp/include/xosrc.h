@@ -11,6 +11,7 @@
 
 #define XOSRC_NAME_MAX 32U   /* X3: strings <= 32 chars */
 #define XOSRC_ID_AUX   0U
+#define XOSRC_ID_USB   1U   /* V2-10a USB speaker (ADR 0031) */
 
 typedef enum { XOSRC_OK = 0, XOSRC_E_PARAM, XOSRC_E_RANGE, XOSRC_E_IO } xosrc_err_t;
 
@@ -35,7 +36,10 @@ typedef struct {
     bool have_current;
 } xosrc_t;
 
-const xosrc_entry_t *xosrc_default_table(size_t *n);   /* one entry: aux */
+/* aux (always available) and usb (available only after xosrc_set_usb_available(true)). */
+const xosrc_entry_t *xosrc_default_table(size_t *n);
+/* V2-10a: marks the usb entry available (the USB speaker started). Call before xosrc_restore. */
+void xosrc_set_usb_available(bool on);
 
 xosrc_err_t xosrc_init(xosrc_t *s, const xosrc_entry_t *table, size_t n, const xosrc_hooks_t *hooks);
 /* Boot: the stored id if it is in the table and available, else the first available source.

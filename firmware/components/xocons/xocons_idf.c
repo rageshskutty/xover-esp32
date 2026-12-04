@@ -1,9 +1,15 @@
-/* ADR 0023 D10: USB Serial/JTAG console task. Core 0. Parsing is xocons_parse.c. */
+/* ADR 0023 D10: console task. Core 0. Parsing is xocons_parse.c.
+ * V2-10a (ADR 0031): with CONFIG_XOVER_USB_AUDIO the USB PHY belongs to the USB speaker, so the
+ * console runs on UART0 (the boot-log port) instead of USB Serial/JTAG. */
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
+#if CONFIG_XOVER_USB_AUDIO
+#include "driver/uart.h"
+#else
 #include "driver/usb_serial_jtag.h"
+#endif
 #include "esp_err.h"
 #include "esp_system.h"
 #include "freertos/FreeRTOS.h"
@@ -37,9 +43,47 @@ __attribute__((weak)) void xoapp_reload_token(void) {}
 
 static xocons_status_fn s_status;
 
+#if CONFIG_XOVER_USB_AUDIO
+#define CONS_UART UART_NUM_0
+
+static esp_err_t cons_port_install(void)
+{
+    return uart_driver_install(CONS_UART, (int)CONS_BUF_BYTES, (int)CONS_BUF_BYTES, 0, NULL, 0);
+}
+
+static int cons_port_read(uint8_t *c)
+{
+    return uart_read_bytes(CONS_UART, c, 1U, pdMS_TO_TICKS(CONS_READ_MS));
+}
+
+static void cons_port_write(const void *p, size_t n)
+{
+    (void)uart_write_bytes(CONS_UART, p, n);
+}
+#else
+static esp_err_t cons_port_install(void)
+{
+    usb_serial_jtag_driver_config_t cfg = {
+        .tx_buffer_size = CONS_BUF_BYTES,
+        .rx_buffer_size = CONS_BUF_BYTES,
+    };
+    return usb_serial_jtag_driver_install(&cfg);
+}
+
+static int cons_port_read(uint8_t *c)
+{
+    return usb_serial_jtag_read_bytes(c, 1U, pdMS_TO_TICKS(CONS_READ_MS));
+}
+
+static void cons_port_write(const void *p, size_t n)
+{
+    (void)usb_serial_jtag_write_bytes(p, n, pdMS_TO_TICKS(CONS_WRITE_MS));
+}
+#endif
+
 static void cons_write(const char *s)
 {
-    (void)usb_serial_jtag_write_bytes(s, strlen(s), pdMS_TO_TICKS(CONS_WRITE_MS));
+    cons_port_write(s, strlen(s));
 }
 
 static void cons_reply(const char *s)
@@ -269,7 +313,7 @@ static void cons_task(void *arg)
     uint8_t c;
 
     for (;;) {
-        if (usb_serial_jtag_read_bytes(&c, 1U, pdMS_TO_TICKS(CONS_READ_MS)) != 1) {
+        if (cons_port_read(&c) != 1) {
             continue;
         }
         if (c == (uint8_t)'\r' || c == (uint8_t)'\n') {
@@ -294,7 +338,7 @@ static void cons_task(void *arg)
         line[len++] = (char)c;
         if (c >= 0x20U && c < 0x7FU) {
             const char echo = cons_line_is_secret(line, len) ? CONS_SECRET_ECHO : (char)c;
-            (void)usb_serial_jtag_write_bytes(&echo, 1U, pdMS_TO_TICKS(CONS_WRITE_MS));
+            cons_port_write(&echo, 1U);
         }
     }
 }
@@ -305,11 +349,7 @@ esp_err_t xocons_start(xocons_status_fn status)
         return ESP_ERR_INVALID_ARG;
     }
     s_status = status;
-    usb_serial_jtag_driver_config_t cfg = {
-        .tx_buffer_size = CONS_BUF_BYTES,
-        .rx_buffer_size = CONS_BUF_BYTES,
-    };
-    const esp_err_t e = usb_serial_jtag_driver_install(&cfg);
+    const esp_err_t e = cons_port_install();
     if (e != ESP_OK) {
         return e;
     }

@@ -7,8 +7,22 @@ static bool aux_available(void)
     return true;   /* the PCM1808 AUX ADC is always fitted (ADR 0020) */
 }
 
+/* Set once at boot on core 0, before the source is restored and before any reader (V2-10a). */
+static bool s_usb_available;
+
+static bool usb_available(void)
+{
+    return s_usb_available;
+}
+
+void xosrc_set_usb_available(bool on)
+{
+    s_usb_available = on;
+}
+
 static const xosrc_entry_t DEFAULT_TABLE[] = {
     { XOSRC_ID_AUX, "aux", aux_available },
+    { XOSRC_ID_USB, "usb", usb_available },
 };
 
 const xosrc_entry_t *xosrc_default_table(size_t *n)

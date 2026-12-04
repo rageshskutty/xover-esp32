@@ -27,6 +27,9 @@ static audiosrc_ring_t s_ring;
 /* Dropped-frame counter (producer increments; anyone may read). */
 static atomic_uint_fast32_t s_dropped;
 
+/* V2-10a: other input pulled in place of the PCM1808 samples (NULL: PCM1808). */
+static _Atomic(audiosrc_pull_fn) s_pull;
+
 _Static_assert(AUDIOSRC_RING_CAPACITY >= AUDIOSRC_RING_MIN_CAPACITY, "audiosrc ring capacity too small");
 
 /* ---- Producer task state ------------------------------------------ */
@@ -155,6 +158,10 @@ static void audiosrc_producer_task(void *arg)
         if (carry != 0U) {
             s_rx_slots[0] = s_rx_slots[2U * frames];
         }
+        const audiosrc_pull_fn pull = atomic_load_explicit(&s_pull, memory_order_acquire);
+        if (pull != NULL) {
+            (void)pull(s_frame_scratch, frames);
+        }
 
         const size_t written = audiosrc_ring_write(&s_ring, s_frame_scratch, frames);
         if (written < frames) {
@@ -260,6 +267,11 @@ esp_err_t audiosrc_deinit(void)
         s_producer_exit = NULL;
     }
     return ESP_OK;
+}
+
+void audiosrc_set_pull(audiosrc_pull_fn fn)
+{
+    atomic_store_explicit(&s_pull, fn, memory_order_release);
 }
 
 size_t audiosrc_read(audiosrc_frame_t *frames, size_t max_frames)
