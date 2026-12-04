@@ -3,6 +3,7 @@
 
 Outputs, next to this script:
   schematic.svg  circuit diagram, net-label style (no crossing connections)
+  circuit.svg    circuit diagram with drawn wires, checked for crossings
   placement.svg  top (component) side: sockets, pin 1, parts, hole grid
   wiring.svg     top side with every wire drawn as a numbered air-wire
   bottom.svg     solder side, mirrored left-right, as you see it when soldering
@@ -754,6 +755,222 @@ def draw_schematic(cv):
 
 
 # ---------------------------------------------------------------------------
+# Wired circuit diagram: every signal is a drawn line and no two lines cross.
+# Three modules that all share the same nets cannot be wired without crossings
+# (that graph contains K3,3), so chains are drawn pad to pad as they are built:
+# a pin with a line on both sides of a module is one pad, one wire in, one out.
+# Power uses symbols, not lines. check_wired() proves the "no crossing" claim.
+# ---------------------------------------------------------------------------
+WD_PITCH, WD_ROW0 = 14.0, 220.0
+
+
+def wd_row(k):
+    return WD_ROW0 + WD_PITCH * k
+
+
+# (row, pin) of each module; DAC0 and DAC1 share one order, DAC2 puts I2C and MUTE on top.
+WD_DAC01 = [(-2, "VIN"), (-1, "GND"), (0, "MCK"), (1, "BCK"), (2, "WSEL"), (3, "DIN"), (4, "SDA"),
+            (5, "SCL"), (6, "MUTE"), (7, "MOD1"), (8, "MOD2"), (9, "A1"), (10, "A2")]
+WD_DAC2 = [(-5, "VIN"), (-4, "GND"), (-3, "SDA"), (-2, "SCL"), (-1, "MUTE"), (0, "MCK"), (1, "BCK"),
+           (2, "WSEL"), (3, "DIN"), (4, "MOD1"), (5, "MOD2"), (6, "A1"), (7, "A2")]
+WD_ADC = [(10, "VDD"), (11, "VCC"), (12, "GND"), (13, "LRCK"), (14, "BCK"), (15, "SCKI"), (16, "DOUT"),
+          (17, "MD0"), (18, "MD1"), (19, "FMT")]
+WD_ESP_L = [(-2, "3V3 (A2)"), (0, "IO4 (A4)"), (1, "IO5 (A5)"), (2, "IO6 (A6)"), (3, "IO7 (A7)"),
+            (4, "IO15 (A8)"), (5, "IO16 (A9)"), (6, "IO17 (A10)"), (8, "5Vin (A21)"), (9, "GND (A22)")]
+WD_ESP_R = [(-2, "GND (B1)"), (0, "IO1 (B4)"), (1, "IO2 (B5)"), (2, "IO42 (B6)"), (3, "IO41 (B7)"),
+            (4, "IO40 (B8)"), (5, "IO21 (B18)"), (9, "GND (B21)")]
+WD_BOX = {  # name: (x0, x1, rows, title, sub)
+    "DAC0": (80.0, 136.0, WD_DAC01, "DAC0 0x4C", "lane 0, slots 0-1"),
+    "DAC1": (196.0, 252.0, WD_DAC01, "DAC1 0x4D", "lane 0, slots 2-3"),
+    "ESP": (340.0, 460.0, WD_ESP_L + WD_ESP_R, "ESP32-S3 dev board", "I2S0 and I2S1 both master"),
+    "DAC2": (620.0, 676.0, WD_DAC2, "DAC2 0x4E", "lane 1, plain I2S"),
+    "ADC": (620.0, 676.0, WD_ADC, "PCM1808 ADC", "clock slave of I2S1"),
+}
+WD_TOP = {"SDA": (60.0, 112.0, 724.0), "SCL": (50.0, 102.0, 736.0), "MUTE": (40.0, 92.0, 748.0)}
+WD_L1 = {"WS1": (2, 690.0, 13), "BCLK1": (1, 700.0, 14), "MCLK1": (0, 710.0, 15)}
+WD_ADC_X = 560.0  # ADC DOUT runs down here, right of the LED parts
+WD_R9_X = 68.0
+
+
+def wd_box_rect(name):
+    x0, x1, rows = WD_BOX[name][:3]
+    ks = [k for k, _ in rows]
+    return x0, wd_row(min(ks)) - 10.0, x1, wd_row(max(ks)) + 10.0
+
+
+def wd_wires():
+    """(net, polyline) for every signal line of the wired diagram."""
+    w = []
+    d0, d1, esp, d2 = WD_BOX["DAC0"], WD_BOX["DAC1"], WD_BOX["ESP"], WD_BOX["DAC2"]
+    lane0 = ("MCLK0", "BCLK0", "WS0", "DOUT0", "SDA", "SCL", "MUTE")
+    for k, net in enumerate(lane0):
+        y = wd_row(k)
+        w.append((net, [(esp[0], y), (d1[1], y)]))   # ESP32 left header -> DAC1
+        w.append((net, [(d1[0], y), (d0[1], y)]))    # DAC1 -> DAC0
+    for net, (xv, ytop, xr) in WD_TOP.items():    # DAC0 -> around the top -> DAC2
+        y0 = wd_row(lane0.index(net))
+        y2 = wd_row([k for k, n in WD_DAC2 if n == net][0])
+        w.append((net, [(d0[0], y0), (xv, y0), (xv, ytop), (xr, ytop), (xr, y2), (d2[1], y2)]))
+    w.append(("MUTE", [(WD_R9_X, wd_row(6)), (WD_R9_X, wd_row(9))]))  # R9 to GND
+    for k, net in enumerate(("MCLK1", "BCLK1", "WS1", "DOUT2")):
+        w.append((net, [(esp[1], wd_row(k)), (d2[0], wd_row(k))]))
+    for net, (k, xv, ka) in WD_L1.items():        # DAC2 -> PCM1808
+        w.append((net, [(d2[1], wd_row(k)), (xv, wd_row(k)), (xv, wd_row(ka)), (d2[1], wd_row(ka))]))
+    w.append(("ADC_DOUT", [(esp[1], wd_row(4)), (WD_ADC_X, wd_row(4)), (WD_ADC_X, wd_row(16)),
+                           (WD_BOX["ADC"][0], wd_row(16))]))
+    w.append(("LED", [(esp[1], wd_row(5)), (535.0, wd_row(5))]))
+    return w
+
+
+def wd_symbols():
+    """(kind, x, y, dx, dy, label) power symbols and open pads; dx, dy = stub direction."""
+    s = []
+    d0, d1, esp, d2, adc = (WD_BOX[n] for n in ("DAC0", "DAC1", "ESP", "DAC2", "ADC"))
+    for box, side, straps in ((d0, 1, ["MOD2"]), (d1, 1, ["MOD2", "A1"])):
+        x = box[1]
+        for k, pin in WD_DAC01:
+            if pin == "VIN" or pin in straps:
+                s.append(("3V3", x, wd_row(k), side, 0, "3V3"))
+            elif pin == "GND":
+                s.append(("GND", x, wd_row(k), side, 0, ""))
+            elif pin in ("MOD1", "A1", "A2"):
+                s.append(("open", x, wd_row(k), side, 0, "open"))
+    for k, pin in WD_DAC2:
+        if pin in ("VIN", "MOD2", "A2"):
+            s.append(("3V3", d2[0], wd_row(k), -1, 0, "3V3"))
+        elif pin == "GND":
+            s.append(("GND", d2[0], wd_row(k), -1, 0, ""))
+        elif pin in ("MOD1", "A1"):
+            s.append(("open", d2[0], wd_row(k), -1, 0, "open"))
+    for k, pin in WD_ADC:
+        if pin == "VDD":
+            s.append(("3V3", adc[0], wd_row(k), -1, 0, "3V3"))
+        elif pin == "VCC":
+            s.append(("5V", adc[0], wd_row(k), -1, 0, "5V"))
+        elif pin in ("GND", "MD0", "MD1", "FMT"):
+            s.append(("GND", adc[0], wd_row(k), -1, 0, ""))
+    s.append(("3V3", esp[0], wd_row(-2), -1, 0, "3V3"))
+    s.append(("5V", esp[0], wd_row(8), -1, 0, "5V"))
+    s.append(("GND", esp[0], wd_row(9), -1, 0, ""))
+    s.append(("GND", esp[1], wd_row(-2), 1, 0, ""))
+    s.append(("GND", esp[1], wd_row(9), 1, 0, ""))
+    s.append(("GND", 535.0, wd_row(5), 1, 0, ""))           # D1 cathode
+    s.append(("GND", WD_R9_X, wd_row(9), 0, 1, ""))         # R9 bottom
+    return s
+
+
+WD_STUB = 10.0
+
+
+def check_wired():
+    """No two lines of different nets touch, and no line runs through a module box."""
+    segs, ends = [], {}
+    for net, pts in wd_wires():
+        ends[pts[0]], ends[pts[-1]] = net, net
+        for a, b in zip(pts, pts[1:]):
+            if a[0] != b[0] and a[1] != b[1]:
+                raise SystemExit("wired diagram: %s segment %s-%s is not straight" % (net, a, b))
+            segs.append((net, a, b))
+    for i, (kind, x, y, dx, dy, lab) in enumerate(wd_symbols()):
+        if kind != "open":
+            owner = ends.get((x, y), "sym%d" % i)  # a symbol on a wire end belongs to that wire
+            segs.append((owner, (x, y), (x + dx * (WD_STUB + 6), y + dy * (WD_STUB + 6))))
+
+    def span(a, b):
+        return min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])
+    for i in range(len(segs)):
+        for j in range(i + 1, len(segs)):
+            if segs[i][0] == segs[j][0]:
+                continue
+            ax0, ay0, ax1, ay1 = span(segs[i][1], segs[i][2])
+            bx0, by0, bx1, by1 = span(segs[j][1], segs[j][2])
+            if ax0 <= bx1 and bx0 <= ax1 and ay0 <= by1 and by0 <= ay1:
+                raise SystemExit("wired diagram: %s and %s cross or touch" % (segs[i][0], segs[j][0]))
+    for name in WD_BOX:
+        rx0, ry0, rx1, ry1 = wd_box_rect(name)
+        for net, a, b in segs:
+            x0, y0, x1, y1 = span(a, b)
+            if x0 < rx1 and rx0 < x1 and y0 < ry1 and ry0 < y1:
+                raise SystemExit("wired diagram: %s runs through %s" % (net, name))
+    return len(segs)
+
+
+def wd_res_h(cv, xc, y, ref, val):
+    cv.rect(xc - 13, y - 3.5, 26, 7, stroke=(0, 0, 0), fill=(1, 1, 1), width=0.8)
+    cv.text(xc, y - 5.5, "%s %s" % (ref, val), 5.5, DARK, "middle")
+
+
+def draw_wired(cv):
+    cv.text(MARG, MARG + 4, "Circuit diagram with wires (no line crosses another)", 13, (0.1, 0.2, 0.45), bold=True)
+    cv.text(MARG, MARG + 17, "Every signal is a drawn line; make_perfboard.py checks that no two lines cross or touch. "
+            "Power uses symbols. A pin with a line on both sides of a module is one pad (wire in, wire out).", 7.5, DARK)
+    cv.text(MARG, MARG + 27, "Sources: firmware/main/board_config.h (ADR 0035 pins), docs/hw-pinmap.md, "
+            "docs/hardware/shield-wiring.md. Status: PROPOSED, UNVERIFIED.", 7.5, DARK)
+    blue = (0.1, 0.2, 0.45)
+    for name, (x0, x1, rows, title, sub) in WD_BOX.items():
+        rx0, ry0, rx1, ry1 = wd_box_rect(name)
+        cv.rect(rx0, ry0, rx1 - rx0, ry1 - ry0, stroke=blue, fill=(0.95, 0.96, 1.0), width=1.2)
+        cv.text((rx0 + rx1) / 2, ry0 - 11, title, 8.5, blue, "middle", bold=True)
+        cv.text((rx0 + rx1) / 2, ry0 - 3, sub, 5.8, DARK, "middle")
+        if name == "ESP":
+            for k, lab in WD_ESP_L:
+                cv.text(rx0 + 4, wd_row(k) + 2.3, lab, 6.5, (0, 0, 0))
+            for k, lab in WD_ESP_R:
+                cv.text(rx1 - 4, wd_row(k) + 2.3, lab, 6.5, (0, 0, 0), "end")
+        else:
+            for k, lab in rows:
+                cv.text((rx0 + rx1) / 2, wd_row(k) + 2.3, lab, 6.5, (0, 0, 0), "middle")
+    for net, pts in wd_wires():
+        c = NET_COLOUR[net][1]
+        cv.line(pts, c, 1.0, [3, 1.5] if net in LANE1 else None)
+        for q in (pts[0], pts[-1]):
+            cv.circle(q[0], q[1], 1.5, None, c)
+    for kind, x, y, dx, dy, lab in wd_symbols():
+        if kind == "open":
+            cv.text(x + dx * 4, y + 2.3, lab, 5.5, (0.5, 0.5, 0.5), "start" if dx > 0 else "end")
+            continue
+        c = NET_COLOUR["GND" if kind == "GND" else kind][1]
+        ex, ey = x + dx * WD_STUB, y + dy * WD_STUB
+        cv.line([(x, y), (ex, ey)], c, 0.9)
+        px, py = -dy, dx  # bar direction, perpendicular to the stub
+        if kind == "GND":
+            for n, half in enumerate((4.5, 3.0, 1.5)):
+                bx, by = ex + dx * 2.2 * n, ey + dy * 2.2 * n
+                cv.line([(bx - px * half, by - py * half), (bx + px * half, by + py * half)], c, 0.9)
+        else:
+            cv.line([(ex - px * 4, ey - py * 4), (ex + px * 4, ey + py * 4)], c, 1.2)
+            cv.text(ex + dx * 3, ey + 2.3, lab, 6, c, "start" if dx > 0 else "end", bold=True)
+    for k, ref in enumerate(("R1", "R2", "R3", "R4")):
+        wd_res_h(cv, 296.0, wd_row(k), ref, "33R")
+    for k, ref in enumerate(("R10", "R11", "R12", "R5")):
+        wd_res_h(cv, 500.0, wd_row(k), ref, "33R")
+    wd_res_h(cv, 488.0, wd_row(5), "R13", "470R")
+    wd_res_h(cv, 590.0, wd_row(16), "R6", "33R opt")
+    y9 = (wd_row(6) + wd_row(9)) / 2
+    cv.rect(WD_R9_X - 3.5, y9 - 11, 7, 22, stroke=(0, 0, 0), fill=(1, 1, 1), width=0.8)
+    cv.text(WD_R9_X - 6, y9 + 2, "R9 470R", 5.5, DARK, "end")
+    cv.circle(WD_R9_X, wd_row(6), 1.8, None, NET_COLOUR["MUTE"][1])
+    ly, lx = wd_row(5), 515.0  # D1, anode toward R13
+    red = (0.6, 0, 0)
+    cv.line([(lx - 5, ly - 5), (lx - 5, ly + 5), (lx + 4, ly), (lx - 5, ly - 5)], red, 0.9)
+    cv.line([(lx + 4, ly - 5), (lx + 4, ly + 5)], red, 0.9)
+    cv.text(lx, ly - 7, "D1", 5.5, red, "middle")
+    adc = wd_box_rect("ADC")
+    cv.text(adc[2] + 4, wd_row(18) + 2.3, "<- AUX L/R in", 6, DARK)
+    notes = [
+        "I2S0 (lane 0, TDM, 4 slots) and I2S1 (lane 1, plain I2S) are both clock masters (ADR 0018). The DACs and the",
+        "PCM1808 are clock slaves; the PCM1808 data comes back into I2S1 RX on IO40.",
+        "On the board the SDA, SCL and MUTE run to DAC2 starts at DAC1 (wiring table); it is the same net as drawn here.",
+        "R9 holds MUTE low at boot (AGENTS S2); on the board it sits at the ESP32 pin. R6 is optional, at the ADC.",
+        "Power: 3V3 = ESP32 3V3 pin, 5V = ESP32 5Vin pin (PCM1808 VCC only), GND = star at left header pin 22.",
+        "DAC Lout, AGND, Rout and jacks: line out to a scope or line-in only (not wired here).",
+    ]
+    for i, n in enumerate(notes):
+        cv.text(40, 425 + i * 11, n, 6.8, DARK)
+    cv.text(40, 425 + len(notes) * 11 + 4, "dashed = lane 1 (I2S1) net", 6.8, DARK)
+
+
+# ---------------------------------------------------------------------------
 # Tables shared by README.md and the PDF
 # ---------------------------------------------------------------------------
 def wiring_rows():
@@ -1006,6 +1223,8 @@ def build_pdf(path):
 
     f.new_page()
     draw_schematic(f.cv)
+    f.new_page()
+    draw_wired(f.cv)
     f.y = PH
     board_page(f, "placement", "1. Placement, component side (sockets, pin 1, parts)")
     board_page(f, "wiring", "2. Wiring, component side view (wires are on the solder side; numbers = wiring table)")
@@ -1080,6 +1299,7 @@ def build_md(path, npages):
     s.extend("- " + x for x in SAFETY)
     s.append("\n## Drawings\n")
     s.append("Circuit diagram (net-label style: same label = same wire; no crossing lines):\n\n![schematic](schematic.svg)\n")
+    s.append("Circuit diagram with wires (no line crosses another; checked by the script):\n\n![circuit](circuit.svg)\n")
     s.append("Placement (component side):\n\n![placement](placement.svg)\n")
     s.append("Wiring (component-side view; numbers = wire # below):\n\n![wiring](wiring.svg)\n")
     s.append("Solder side, mirrored left-right:\n\n![bottom](bottom.svg)\n")
@@ -1138,6 +1358,7 @@ def check_layout():
 
 def main():
     check_layout()
+    print("wired diagram: %d line segments, none cross" % check_wired())
     for view, name in (("placement", "placement.svg"), ("wiring", "wiring.svg"), ("bottom", "bottom.svg")):
         p = 14.0
         cv = Canvas(W * p + 60, H * p + 70)
@@ -1148,10 +1369,14 @@ def main():
     draw_schematic(cv)
     with open(os.path.join(HERE, "schematic.svg"), "w", encoding="utf-8", newline="\n") as fh:
         fh.write(cv.svg())
+    cv = Canvas(PW, PH)
+    draw_wired(cv)
+    with open(os.path.join(HERE, "circuit.svg"), "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(cv.svg())
     n = build_pdf(os.path.join(HERE, "xover-perfboard.pdf"))
     build_md(os.path.join(HERE, "README.md"), n)
     print("MUTE idle (calculated): " + ", ".join("%d DAC %.3f V" % (k, mute_volts(k)) for k in (1, 2, 3)))
-    print("wrote placement.svg wiring.svg bottom.svg README.md xover-perfboard.pdf (%d pages)" % n)
+    print("wrote circuit.svg placement.svg wiring.svg bottom.svg README.md xover-perfboard.pdf (%d pages)" % n)
 
 
 if __name__ == "__main__":
