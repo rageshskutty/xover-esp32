@@ -32,25 +32,31 @@ but they cannot be used on this module. The RGB LED data pin is not labelled
 | Lane 0 (I2S0) BCLK | 5 | 5 | same |
 | Lane 0 (I2S0) WS (frame sync) | 6 | 6 | same |
 | Lane 0 (I2S0) DOUT ("DOUT0") | 7 | 7 | same |
-| Lane 1 (I2S1) MCLK ("MCLK1") | 13 | not recorded | approved by the maintainer 2026-12-01 (ADR 0018) |
-| Lane 1 (I2S1) BCLK ("BCLK1") | 11 | not recorded | same |
-| Lane 1 (I2S1) WS ("WS1") | 12 | not recorded | same |
-| Lane 1 (I2S1) DOUT ("DOUT2") | 15 | not recorded | same; next header pin after GPIO7 |
-| PCM1808 ADC data in (I2S1 RX) | 16 | not recorded | same (task T42) |
-| I2C SDA | 8 | 12 | Arduino default for the S3 |
-| I2C SCL | 9 | 17 | Arduino default for the S3 |
-| DAC mute (low = muted) | 10 | 18 | plain GPIO, one line to all three DACs |
+| Lane 1 (I2S1) MCLK ("MCLK1") | 1 | not recorded | right header, approved by the maintainer 2026-12-04 (ADR 0035) |
+| Lane 1 (I2S1) BCLK ("BCLK1") | 2 | not recorded | same |
+| Lane 1 (I2S1) WS ("WS1") | 42 | not recorded | same; default pad-JTAG TMS, JTAG runs over USB instead |
+| Lane 1 (I2S1) DOUT ("DOUT2") | 41 | not recorded | same; default pad-JTAG TDI |
+| PCM1808 ADC data in (I2S1 RX) | 40 | not recorded | same; default pad-JTAG TDO (task T42) |
+| I2C SDA | 15 | not recorded | left header, right after lane 0 (ADR 0035) |
+| I2C SCL | 16 | not recorded | same |
+| DAC mute (low = muted) | 17 | not recorded | same; one line to all three DACs |
 | Admin button | 0 (BOOT key) | 27 | strapping pin, read only after boot |
 | Admin LED | 21 | 23 | plain GPIO; add a 470 ohm series resistor |
 
 Avoided: 0 (except the button), 3, 45, 46 strapping; 19, 20 native USB;
-35 to 37 PSRAM; 43, 44 console; 38 and 48 possible RGB LED; 39 to 42 JTAG.
-GPIO3 and GPIO46 sit between 8 and 9 on the left header, so check the labels
-when wiring I2C.
+35 to 37 PSRAM; 43, 44 console; 38 and 48 possible RGB LED; 39 pad JTAG (TCK).
+GPIO40 to 42 carry lane 1 since ADR 0035, so pad JTAG is not available; debug
+over the USB-JTAG on GPIO19/20.
+
+Header split (ADR 0035): the left header carries lane 0, I2C and MUTE as one run
+of seven consecutive pins (GPIO4, 5, 6, 7, 15, 16, 17), so DAC0 and DAC1 sit to the
+left of the ESP32. The right header carries lane 1 and the ADC data as five
+consecutive pins (GPIO1, 2, 42, 41, 40), so DAC2 and the PCM1808 sit to the
+right. I2C and MUTE reach DAC2 over one run across the top of the board.
 
 The lane 0 and lane 1 GPIO numbers are the values in
 `firmware/main/board_config.h` (`XOVER_PIN_I2S_*`, `XOVER_PIN_I2S1_*`,
-`XOVER_PIN_PCM1808_DOUT`). The module pin numbers of GPIO11 to 16 are not
+`XOVER_PIN_PCM1808_DOUT`). The module pin numbers of these GPIOs are not
 recorded in this repo; take them from the WROOM-1 datasheet pin table, not from
 this map. UNVERIFIED: no wiring check is recorded in `docs/bringup-log.md`.
 
@@ -73,13 +79,13 @@ shield netlist, with the ADC, is `docs/hardware/shield-wiring.md`.
 | GPIO5 (BCLK, lane 0) | BCK | BCK | | 33 ohm series resistor at the ESP32 end |
 | GPIO6 (WS, lane 0) | WSEL | WSEL | | 33 ohm series resistor at the ESP32 end |
 | GPIO7 (DOUT0, lane 0) | DIN | DIN | | 33 ohm series resistor at the ESP32 end |
-| GPIO13 (MCLK1, lane 1) | | | MCK | 33 ohm series resistor at the ESP32 end; also the PCM1808 SCKI |
-| GPIO11 (BCLK1, lane 1) | | | BCK | 33 ohm series resistor at the ESP32 end; also the PCM1808 BCK |
-| GPIO12 (WS1, lane 1) | | | WSEL | 33 ohm series resistor at the ESP32 end; also the PCM1808 LRCK |
-| GPIO15 (DOUT2, lane 1) | | | DIN | 33 ohm series resistor at the ESP32 end |
-| GPIO8 | SDA | SDA | SDA | no external pull-up (section 6) |
-| GPIO9 | SCL | SCL | SCL | no external pull-up (section 6) |
-| GPIO10 | MUTE | MUTE | MUTE | 470 ohm pull-down to GND (section 6) |
+| GPIO1 (MCLK1, lane 1) | | | MCK | 33 ohm series resistor at the ESP32 end; also the PCM1808 SCKI |
+| GPIO2 (BCLK1, lane 1) | | | BCK | 33 ohm series resistor at the ESP32 end; also the PCM1808 BCK |
+| GPIO42 (WS1, lane 1) | | | WSEL | 33 ohm series resistor at the ESP32 end; also the PCM1808 LRCK |
+| GPIO41 (DOUT2, lane 1) | | | DIN | 33 ohm series resistor at the ESP32 end |
+| GPIO15 | SDA | SDA | SDA | no external pull-up (section 6) |
+| GPIO16 | SCL | SCL | SCL | no external pull-up (section 6) |
+| GPIO17 | MUTE | MUTE | MUTE | 470 ohm pull-down to GND (section 6) |
 | 3V3 | VIN | VIN | VIN | feed all boards from the 3V3 pin |
 | GND | GND | GND | GND | star ground; use both GND pads for the audio side |
 
@@ -164,16 +170,16 @@ Read from the Adafruit Eagle schematic/netlist in `adafruit/Adafruit-PCM5122-I2S
 | Item | Finding | What to do |
 |---|---|---|
 | I2C pull-ups | each DAC board pulls SDA and SCL up to its 3.3 V (about 10 kohm; three boards in parallel are about 3.3 kohm) | add none; do not enable the ESP32 internal pull-ups; start at 100 kHz, try 400 kHz after a scope check |
-| I2S lines | Two lanes over hookup wires (section 4): MCLK 18.432 MHz on both, BCK 6.144 MHz on lane 0 (two DAC loads) and 3.072 MHz on lane 1 (DAC2 and the PCM1808) | 33 ohm series resistor at the ESP32 end of MCLK, BCLK, WS and DOUT on each lane (GPIO4 to 7 and GPIO11, 12, 13, 15); keep wires short, with a ground wire beside each clock; tune on a scope |
-| MUTE | Each board has a 10 kΩ pull-up from 3.3 V to MUTE (Adafruit schematic R1, gate G$4); MUTE connects directly to XSMT pin 25 with no inverter. XSMT is active-low: low = mute, high = unmute. | Keep the proposed 470 Ω pull-down from GPIO10 to GND for muted-at-boot behaviour; with three 10 kΩ pull-ups in parallel (about 3.33 kΩ), the shared line is about 0.41 V. GPIO10 high must override this pull-down to unmute; verify the actual high level/current on the assembled system before releasing the safety gate. |
-| MUTE note | The schematic's text annotation “LOW = Mute Off / HIGH = Mute On” is incorrect. The TI datasheet, Adafruit guide and schematic netlist agree: MUTE is directly connected to active-low XSMT, with an onboard 10 kΩ pull-up. | Do not reverse the project's polarity or swap the 470 Ω pull-down. Verify the assembled idle voltage and that GPIO10 low mutes / high unmutes; if the measurement disagrees, stop and inspect the board revision/wiring rather than assuming an inverter. |
+| I2S lines | Two lanes over hookup wires (section 4): MCLK 18.432 MHz on both, BCK 6.144 MHz on lane 0 (two DAC loads) and 3.072 MHz on lane 1 (DAC2 and the PCM1808) | 33 ohm series resistor at the ESP32 end of MCLK, BCLK, WS and DOUT on each lane (GPIO4 to 7 and GPIO1, 2, 42, 41); keep wires short, with a ground wire beside each clock; tune on a scope |
+| MUTE | Each board has a 10 kΩ pull-up from 3.3 V to MUTE (Adafruit schematic R1, gate G$4); MUTE connects directly to XSMT pin 25 with no inverter. XSMT is active-low: low = mute, high = unmute. | Keep the proposed 470 Ω pull-down from GPIO17 to GND for muted-at-boot behaviour; with three 10 kΩ pull-ups in parallel (about 3.33 kΩ), the shared line is about 0.41 V. GPIO17 high must override this pull-down to unmute; verify the actual high level/current on the assembled system before releasing the safety gate. |
+| MUTE note | The schematic's text annotation “LOW = Mute Off / HIGH = Mute On” is incorrect. The TI datasheet, Adafruit guide and schematic netlist agree: MUTE is directly connected to active-low XSMT, with an onboard 10 kΩ pull-up. | Do not reverse the project's polarity or swap the 470 Ω pull-down. Verify the assembled idle voltage and that GPIO17 low mutes / high unmutes; if the measurement disagrees, stop and inspect the board revision/wiring rather than assuming an inverter. |
 | Strap pins | MOD1, MOD2, A1 and A2 are pulled to ground on the board | tie to 3V3 only where section 3 says |
 | Admin LED | plain LED on GPIO21 | 470 ohm series resistor to the LED, then GND |
 
 The DAC mute is not the amplifier mute. The hardware requirements of ADR 0014
 section 5 (amplifier mute, DC blocking, fuse) still apply.
 
-### 6.1 End-to-end ESP32 GPIO10 to PCM5122 mute interface
+### 6.1 End-to-end ESP32 GPIO17 to PCM5122 mute interface
 
 This is the proposed project-level wiring, combining the Adafruit breakout
 circuit with the external shared-line component shown in this pin map. It is
@@ -182,7 +188,7 @@ not a measured hardware record.
 **Connection topology**
 
 ```text
-ESP32-S3 GPIO10 (XOVER_PIN_DAC_MUTE_N)
+ESP32-S3 GPIO17 (XOVER_PIN_DAC_MUTE_N)
                  |
                  +-------------------- shared MUTE net ----------------------+
                  |                         |                 |                |
@@ -198,24 +204,24 @@ ESP32-S3 GPIO10 (XOVER_PIN_DAC_MUTE_N)
 - The Adafruit PCB schematic/netlist proves, per board, that JP3 MUTE pad 7
   connects directly to PCM5122 U1 XSMT pin 25 (no inverter or series resistor
   shown), and R1 resistor-pack gate G$4 is a 10 kΩ pull-up from 3.3 V to MUTE.
-- The project pin map proposes one shared MUTE line from ESP32 GPIO10 to all
+- The project pin map proposes one shared MUTE line from ESP32 GPIO17 to all
   three MUTE pads, with one external 470 Ω resistor from that shared line to
   GND. The 470 Ω component is an external project component, not populated on
   the Adafruit breakout. No GPIO-side buffer, transistor or level shifter is
   specified in this proposed topology.
 - The three 10 kΩ pull-ups are in parallel: effective pull-up is about
-  3.33 kΩ. With GPIO10 high-impedance and the 470 Ω pull-down fitted, the
+  3.33 kΩ. With GPIO17 high-impedance and the 470 Ω pull-down fitted, the
   divider predicts approximately 0.41 V on the shared line:
   3.3 V × 470 / (3333 + 470) ≈ 0.408 V.
-- With GPIO10 actively driven high, the GPIO must source approximately
+- With GPIO17 actively driven high, the GPIO must source approximately
   3.3 V / 470 Ω ≈ 7.0 mA through the external pull-down (plus any other
   current). This is a first-order estimate, not a measured current or a
-  GPIO drive-strength approval. Verify the actual GPIO10 high voltage/current
+  GPIO drive-strength approval. Verify the actual GPIO17 high voltage/current
   against the ESP32-S3 and development-board limits before relying on it.
 
 **End-to-end logic (expected; bench confirmation still required)**
 
-| GPIO10 state | Shared MUTE / XSMT voltage | PCM5122 state |
+| GPIO17 state | Shared MUTE / XSMT voltage | PCM5122 state |
 |---|---|---|
 | LOW | LOW | Muted |
 | HIGH | HIGH (must be verified under the 470 Ω load) | Unmuted |
@@ -228,8 +234,8 @@ initialization. Keep amplifier/speaker outputs disconnected during first-tone
 and mute tests.
 
 **Verification required before marking HW-VERIFIED:** confirm continuity from
-GPIO10 to all three MUTE pads, confirm exactly one 470 Ω pull-down to GND,
-measure the shared-line voltage with GPIO10 high-impedance, then test GPIO10
+GPIO17 to all three MUTE pads, confirm exactly one 470 Ω pull-down to GND,
+measure the shared-line voltage with GPIO17 high-impedance, then test GPIO17
 LOW and HIGH while observing both the MUTE pad voltage and DAC output mute
 behaviour. Record instrument, setup, values and result in
 `docs/bringup-log.md`. If the measured circuit differs from this topology,
@@ -237,9 +243,9 @@ stop and update the human-owned pin map before changing firmware.
 
 ## 7. Checks for the first bring-up (human)
 
-1. Multimeter: assembled MUTE idle voltage and GPIO10 low/high levels, SDA/SCL pull-up voltage, strap pad levels, 3V3 at each VIN.
+1. Multimeter: assembled MUTE idle voltage and GPIO17 low/high levels, SDA/SCL pull-up voltage, strap pad levels, 3V3 at each VIN.
 2. I2C scan finds 0x4C, 0x4D and 0x4E and nothing else.
-3. Scope (section 4): MCLK = 18.432 MHz on GPIO4 and GPIO13; lane 0 BCK (GPIO5) = 6.144 MHz with a sync pulse one BCK wide; lane 1 BCK (GPIO11) = 3.072 MHz; WS = 48 kHz on GPIO6 and GPIO12.
+3. Scope (section 4): MCLK = 18.432 MHz on GPIO4 and GPIO1; lane 0 BCK (GPIO5) = 6.144 MHz with a sync pulse one BCK wide; lane 1 BCK (GPIO2) = 3.072 MHz; WS = 48 kHz on GPIO6 and GPIO42.
 4. Six distinct tones, one per output (four lane 0 slots, two lane 1 channels), at no more than -30 dBFS with amplifiers and speakers disconnected (gate G1).
 5. Record results in `docs/bringup-log.md`.
 

@@ -8,6 +8,8 @@ files.
 
 > **Update 2026-12-03 (T33):** ADR 0018 was accepted on 2026-12-01 with D-LANE1 = L1-B, and GATE-DOUT2 is closed. Lane 1 is an I2S1 master on its own pins (MCLK1 GPIO13, BCLK1 GPIO11, WS1 GPIO12, DOUT2 GPIO15), and the PCM1808 aux ADC is a slave of lane 1 at 64 BCK with only its data on `GPIO16`. GPIO17 and GPIO18 are released. Sections 2 and 3 below are updated to that. Sections 4 (ADC as master), 4a and 7 are kept as HISTORICAL analysis of the ADR 0015 plan; each is marked. The pins are in `firmware/main/board_config.h`; nothing here is HW-VERIFIED.
 
+> **Update 2026-12-04 (ADR 0035):** the maintainer split the pins by header side. Left header: lane 0 (GPIO4-7), then I2C SDA GPIO15, SCL GPIO16 and MUTE GPIO17, seven consecutive pins. Right header: lane 1 MCLK1 GPIO1, BCLK1 GPIO2, WS1 GPIO42, DOUT2 GPIO41 and the ADC data GPIO40, five consecutive pins. GPIO8 to 13 are released. Sections 2, 3 and 6 below show the new map; pad JTAG (GPIO39-42) is given up, USB-JTAG stays.
+
 Sources: photo of the bring-up board (seller photo, ESP32-S3-WROOM-1 N16R8,
 two USB-C ports), supplied 2026-11-28 (PHOTO-OBSERVED); ESP32-S3-WROOM-1
 datasheet Figure 8-1 (module schematic) and Figure 9-1 (peripheral schematic),
@@ -31,19 +33,19 @@ GPIO26 to 32 (flash) are not on the header at all.
 | GPIO | Status | Reason |
 |---|---|---|
 | 0 | in use | admin button (BOOT); strapping |
-| 4, 5, 6, 7 | in use | I2S0 MCLK, BCLK, WS, DOUT (lane 0) |
-| 11, 12, 13, 15 | in use | I2S1 BCLK1, WS1, MCLK1, DOUT2 (lane 1, ADR 0018) |
-| 16 | in use | PCM1808 data into I2S1 RX (ADR 0018, T42) |
-| 8, 9 | in use | I2C SDA, SCL |
-| 10 | in use | DAC mute |
+| 4, 5, 6, 7 | in use | I2S0 MCLK, BCLK, WS, DOUT (lane 0), left header |
+| 15, 16 | in use | I2C SDA, SCL, left header (ADR 0035) |
+| 17 | in use | DAC mute, left header (ADR 0035) |
+| 1, 2, 42, 41 | in use | I2S1 MCLK1, BCLK1, WS1, DOUT2 (lane 1), right header (ADR 0035) |
+| 40 | in use | PCM1808 data into I2S1 RX (T42), right header (ADR 0035) |
 | 21 | in use | admin LED |
 | 3, 45, 46 | excluded | strapping (Figure 8-1 note: on PSRAM modules GPIO45 does not change VDD_SPI) |
 | 19, 20 | excluded | native USB D-, D+ (Figure 9-1, JP3 USB OTG) |
 | 35, 36, 37 | excluded | octal PSRAM |
 | 43, 44 | excluded | UART0 console (TXD0, RXD0, Figure 9-1 JP1) |
 | 38, 48 | excluded | possible RGB LED data; the board does not label it |
-| 39, 40, 41, 42 | excluded for now | default JTAG pins (Figure 9-1 JP2: TCK, TDO, TDI, TMS) |
-| 1, 2, 14, 17, 18, 47 | free | plain GPIO |
+| 39 | free, avoided | default JTAG TCK (Figure 9-1 JP2); 40-42 now carry lane 1, so pad JTAG is given up |
+| 8, 9, 10, 11, 12, 13, 14, 18, 47 | free | plain GPIO (8-13 released by ADR 0035) |
 
 GPIO47: the note under Figure 9-1 puts IO47 and IO48 in the 1.8 V domain only
 for the -N16R16V modules. The photo shows N16R8, so 47 should be 3.3 V. Confirm
@@ -51,8 +53,9 @@ the module marking before using it.
 
 ## 3. Assignment (ADR 0018, in `board_config.h`)
 
-The pins below were approved by the maintainer on 2026-12-01 (ADR 0018) and are
-the values in `firmware/main/board_config.h`. UNVERIFIED on hardware.
+The lanes were approved by the maintainer on 2026-12-01 (ADR 0018) and the pins
+moved by header side on 2026-12-04 (ADR 0035); these are the values in
+`firmware/main/board_config.h`. UNVERIFIED on hardware.
 
 | Signal | ESP32 direction | GPIO | Connects to | Status |
 |---|---|---:|---|---|
@@ -60,18 +63,22 @@ the values in `firmware/main/board_config.h`. UNVERIFIED on hardware.
 | Lane 0 BCLK | out | 5 | DAC0, DAC1 BCK | in `board_config.h` |
 | Lane 0 WS | out | 6 | DAC0, DAC1 WSEL | in `board_config.h` |
 | Lane 0 DOUT0 | out | 7 | DAC0 and DAC1 DIN | in `board_config.h` |
-| Lane 1 MCLK1 | out | 13 | DAC2 MCK, PCM1808 SCKI | in `board_config.h` |
-| Lane 1 BCLK1 | out | 11 | DAC2 BCK, PCM1808 BCK | in `board_config.h` |
-| Lane 1 WS1 | out | 12 | DAC2 WSEL, PCM1808 LRCK | in `board_config.h` |
-| Lane 1 DOUT2 | out | 15 | DAC2 DIN only | in `board_config.h` |
-| ADC DOUT | in | 16 | PCM1808 DOUT | in `board_config.h` (T42) |
-| Left free | | 1, 2, 14, 17, 18, 47 | | spare |
+| I2C SDA | in/out | 15 | DAC0, DAC1, DAC2 SDA | in `board_config.h` |
+| I2C SCL | out | 16 | DAC0, DAC1, DAC2 SCL | in `board_config.h` |
+| MUTE | out | 17 | DAC0, DAC1, DAC2 MUTE | in `board_config.h` |
+| Lane 1 MCLK1 | out | 1 | DAC2 MCK, PCM1808 SCKI | in `board_config.h` |
+| Lane 1 BCLK1 | out | 2 | DAC2 BCK, PCM1808 BCK | in `board_config.h` |
+| Lane 1 WS1 | out | 42 | DAC2 WSEL, PCM1808 LRCK | in `board_config.h` |
+| Lane 1 DOUT2 | out | 41 | DAC2 DIN only | in `board_config.h` |
+| ADC DOUT | in | 40 | PCM1808 DOUT | in `board_config.h` (T42) |
+| Left free | | 8-14, 18, 47 | | spare |
 
 Lane 0 is I2S0, TDM, 4 slots x 32 bit = 128 BCK: DAC0 in slots 0 and 1 and DAC1
 in slots 2 and 3. Lane 1 is I2S1, plain I2S, 2 slots x 32 bit = 64 BCK: DAC2
-only. Both lanes use MCLK = 384 x fS = 18.432 MHz (ADR 0018 decision 3). GPIO15
-was picked for position: it is the next header pin after GPIO7, so the I2S
-wires form one bundle. GPIO11, 12 and 13 follow GPIO10 on the left header.
+only. Both lanes use MCLK = 384 x fS = 18.432 MHz (ADR 0018 decision 3). Pins
+are picked for position (ADR 0035): lane 0, I2C and MUTE are seven consecutive
+left-header pins toward DAC0 and DAC1; lane 1 and the ADC data are five
+consecutive right-header pins toward DAC2 and the PCM1808.
 
 ## 4. PCM1808 ADC: what the datasheet forces (TI SLES177B)
 
@@ -125,14 +132,14 @@ The numbers below are engineering estimates, not datasheet values, except the
   in the wire, a wire acts as lumped up to about 3 / 6 / 5.5 = 9 cm. Keep each
   branch at about 10 cm or less, route each lane as one bundle with a ground wire
   in it, and keep the 33 ohm series resistor at the ESP32 end.
-- Place the three DAC boards and the ADC board next to the left header block,
-  so the bundle is the same short length to every board.
+- ADR 0035: place DAC0 and DAC1 next to the left header and DAC2 and the ADC
+  next to the right header, so each lane bundle stays short.
 - I2C (SDA, SCL) at 100 kHz is not critical: the limit is the 400 pF bus
   capacitance of the I2C specification, which a few 30 cm wires do not reach.
 
 ## 6. I2C bus for the DAC configuration
 
-Already assigned and unchanged: SDA GPIO8, SCL GPIO9, 100 kHz (400 kHz after a
+SDA GPIO15, SCL GPIO16 (ADR 0035; GPIO8/9 before), 100 kHz (400 kHz after a
 scope check), addresses 0x4C, 0x4D, 0x4E set by the A1 and A2 straps. The DAC
 boards carry the pull-ups (`board_config.h`). I2C is mandatory, because the
 PCM5122 does TDM only in software control (`docs/hw-pinmap.md` section 3), so

@@ -6,6 +6,11 @@
  * DAC1. Lane 1 is a 2-slot I2S bus for DAC2. The wiring table and the sources
  * are in docs/hw-pinmap.md.
  *
+ * Header split (ADR 0035, maintainer 2026-12-04): lane 0, I2C and MUTE are on the
+ * left header (one bundle, GPIO4-7 then 15-17); lane 1 and the ADC data are on
+ * the right header (GPIO1, 2, 42, 41, 40), so DAC0/DAC1 sit left of the ESP32
+ * and DAC2/PCM1808 right of it.
+ *
  * Status: PROPOSED from datasheets, UNVERIFIED until a human records the
  * wiring check in docs/bringup-log.md. This file is a CODEOWNERS path.
  */
@@ -18,24 +23,26 @@
 #define XOVER_PIN_I2S_WS 6
 #define XOVER_PIN_I2S_DOUT 7
 
-/* Lane 1 I2S master (ADR 0018, L1-B). Pins approved by the maintainer on 2026-12-01.
- * DOUT is "DOUT2" in ADR 0018. The ADC data pin is XOVER_PIN_PCM1808_DOUT (T42). */
-#define XOVER_PIN_I2S1_MCLK 13
-#define XOVER_PIN_I2S1_BCLK 11
-#define XOVER_PIN_I2S1_WS 12
-#define XOVER_PIN_I2S1_DOUT 15
+/* Lane 1 I2S master (ADR 0018, L1-B), on the right header (ADR 0035, maintainer 2026-12-04).
+ * DOUT is "DOUT2" in ADR 0018. The ADC data pin is XOVER_PIN_PCM1808_DOUT (T42).
+ * GPIO40-42 are the default pad-JTAG pins; this board debugs over USB-JTAG (GPIO19/20). */
+#define XOVER_PIN_I2S1_MCLK 1
+#define XOVER_PIN_I2S1_BCLK 2
+#define XOVER_PIN_I2S1_WS 42
+#define XOVER_PIN_I2S1_DOUT 41
 
 /* PCM1808 aux ADC data out, into ESP32 I2S1 RX (T42, GPIO number). The ADC is
  * an I2S slave on the lane 1 BCLK/WS/MCLK. PROPOSED, UNVERIFIED. */
-#define XOVER_PIN_PCM1808_DOUT 16
+#define XOVER_PIN_PCM1808_DOUT 40
 
-/* I2C control bus for the DAC registers. The DAC boards carry the pull-ups. */
-#define XOVER_PIN_I2C_SDA 8
-#define XOVER_PIN_I2C_SCL 9
+/* I2C control bus for the DAC registers. The DAC boards carry the pull-ups.
+ * Left header, right after lane 0 (ADR 0035). */
+#define XOVER_PIN_I2C_SDA 15
+#define XOVER_PIN_I2C_SCL 16
 #define XOVER_I2C_FREQ_HZ 100000 /* bring-up value; try 400000 after a scope check */
 
-/* DAC mute, active low (low = muted). Needs the external pull-down. */
-#define XOVER_PIN_DAC_MUTE_N 10
+/* DAC mute, active low (low = muted). Needs the external pull-down (ADR 0035: left header). */
+#define XOVER_PIN_DAC_MUTE_N 17
 
 /* Admin window (ADR 0014 P3). The BOOT key is read only after boot has finished. */
 #define XOVER_PIN_ADMIN_BUTTON 0

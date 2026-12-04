@@ -193,6 +193,8 @@ The visible breakout pad set has no pads labelled GPIO1–GPIO6. Do not plan a P
 
 ### 10.1 Proposed DAC signal to ESP32-S3 signal path
 
+> **Update 2026-12-04 (ADR 0035):** I2C moved to GPIO15 (SDA) and GPIO16 (SCL), MUTE to GPIO17, lane 1 to GPIO1, 2, 42, 41 and the ADC data to GPIO40. The routing analysis below still holds (any GPIO through the matrix); the GPIO numbers in it are the pre-ADR 0035 ones. `docs/hw-pinmap.md` has the current map.
+
 The current proposal in `docs/hw-pinmap.md` / `firmware/main/board_config.h` assigns GPIO4–7 to lane 0 (I2S0, DAC0 and DAC1) and GPIO13, 11, 12 and 15 to lane 1 (I2S1, DAC2; ADR 0018). The table below covers lane 0 only; the I2S1 signal numbers from Table 6.11-1 are not recorded in this note. TRM Chapter 6, Table 6.11-1 (printed pages 483–484) identifies the I2S0 output signals available through the GPIO matrix. These are peripheral signal names, not fixed GPIO numbers.
 
 | Project signal | ESP32-S3 GPIO proposal | I2S0 peripheral output in TRM Table 6.11-1 | Adafruit pad | TI PCM5122 pin |
