@@ -165,22 +165,20 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
   a file written to it is applied on eject with the same validation and the same protection lock
   (S4) as a network upload. Card to be detailed before it opens.
 
-## V2-07 USER-EQ: user volume and seven-band EQ
-- **Decisions 2026-12-04 (questions.md):** Q26 range -6/+3 dB in five steps; Q28 plain fixed filters first; Q29 Sub level Off..+3 dB; Q30 styles as previewed, Night manual and without a volume change (schedule is V2-19); Q31 loudness is V2-18. Q27 (2026-12-05): the nine named controls plus an "Advanced" panel with three parametric bands (20 Hz to 20 kHz, Q 0.5 to 4, -6 to +3 dB in 0.5 dB steps, off by default), in the same user layer and compensation. The Create and Tests lists below predate these decisions and are revised when the card opens.
-- **Deferred (maintainer, 2026-12-03):** not started. It waits until the listener EQ draft in docs/requirements.md is agreed (EQ button opening its own page, bands named in words, small range). The card is revised to match before it opens.
-- **Sonnet, depends on V2-06. Branch `task/V2-07-user-eq`. Est. 250 LOC.**
-- **Read only:** ADR 0028 decision 5; `dspchain` (pre stage, `dspchain_design_filter`); `dspengine` (swap and ramps); ADR 0026 (prime).
+## V2-07 USER-EQ: listener EQ (split into V2-07c and V2-07d)
+- **Decisions 2026-12-04 (questions.md):** Q26 range -6/+3 dB in five steps; Q28 plain fixed filters first; Q29 Sub level Off..+3 dB; Q30 styles as previewed, Night manual and without a volume change (schedule is V2-19); Q31 loudness is V2-18. Q27 (2026-12-05): the nine named controls plus an "Advanced" panel with three parametric bands (20 Hz to 20 kHz, Q 0.5 to 4, -6 to +3 dB in 0.5 dB steps, off by default), in the same user layer and compensation.
+- **Split 2026-12-05 (C1, reviewable size):** V2-07c is the DSP side (design on core 0, engine stage on core 1); V2-07d is the app side (`/api/user`, NVS, the EQ page). V2-07d depends on V2-07c.
+
+## V2-07c USER-EQ-DSP: listener EQ design and engine stage
+- **Opus. Branch `task/V2-07-listener-eq`. ADR 0037 (header change, C5); ADR 0028 decision 5 amended.**
 - **Create / change:**
-  - the user layer: volume and the seven bands of ADR 0028 decision 5 (`rumble`, `body`, `boxiness`, `mids`, `presence`, `sibilance`, `air`);
-  - boost compensation from the combined response peak, so the net gain is never above 0 dB;
-  - the band sliders in the user panel, with the band name, range and typical use;
-  - the WCET budget for 14 biquads in design.md section 8;
-  - design on core 0, atomic swap, ramps;
-  - NVS `xover_app`/`user`.
-- **Tests (host, golden against scipy, C2):**
-  - each band's response at its bounds (shelves and peaks);
-  - overlapping boosts (for example `body` and `boxiness` both at +6 dB) still give a combined peak <= 0 dB;
-  - the combined user layer peak gain is <= 0 dB at every grid point for every allowed setting;
-  - a volume step ramps for >= 5 ms down and >= 20 ms up;
-  - protection still runs after the user layer, and a violating chain is still rejected (S6).
-- **Rules:** S5, S6, S7, R1, R2, R4, C2, V3.
+  - `usereq` component (core 0, double): eight fixed character filters (Rumble low shelf 40 Hz, Punch 60 Hz, Body 150 Hz, Boxiness 350 Hz, Mids 900 Hz, Presence 2.5 kHz, Sibilance 6.5 kHz, Air high shelf 10 kHz), five steps -6, -3, 0, +1.5, +3 dB; Sub level Off, -6, -3, 0, +1.5, +3 dB; three parametric bands; the neighbour limit (boosts scaled until the combined curve is <= +3 dB on the protection grid) and the pre-volume `-max(0, peak + max(0, sub))`;
+  - `dspengine_set_eq`: 11 sections on input channels 0 and 1 before the chain, the pre-volume and Sub level folded into the per-slot listener volume ramps, coefficient changes faded over DSPENGINE_EQ_FADE_FRAMES and ordered so the level is never above the flat level at either end of a change;
+  - WCET entry in design.md section 8 (UNVERIFIED until measured on the board).
+- **Tests (host):** each filter equals its `dspblocks` designer; scipy golden values; a seeded sweep of settings never peaks above +3 dB and never above 0 dB after the pre-volume; flat settings give identity sections; engine: flat passthrough, EQ applied on channels 0 and 1 only, ramp down before a boost, Sub Off ramps the sub slots to 0, invalid input rejected, protection still runs last and an unprotected chain is still rejected (S6).
+- **Rules:** S5, S6, S7, R1 to R5, C2, C5.
+
+## V2-07d USER-EQ-APP: EQ settings, storage and page
+- **Sonnet, depends on V2-07c. Branch `task/V2-07d-eq-page`.**
+- **Create / change:** EQ fields in `/api/user` (bounded, X3); NVS `xover_app`/`user` saved when the listener leaves the EQ page; which outputs are subs (an optional output field, ADR needed); the EQ page with styles, the nine controls and the Advanced panel; retry of `dspengine_set_eq` while busy; `usereq_work_t` (16 KB) in PSRAM, because internal RAM is short (V2-07c board boot: 8155 bytes of internal heap free after the user AP, 11499 before V2-07c).
+- **Tests (host):** parse and bounds of the EQ fields, NVS round trip, styles map to the documented steps.

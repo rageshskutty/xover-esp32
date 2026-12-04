@@ -808,8 +808,24 @@
     },
     {
       "id": "V2-07",
-      "title": "USER-EQ listener EQ: nine named controls and an advanced three-band parametric panel (Q26-Q31)",
-      "state": "open",
+      "title": "USER-EQ listener EQ: nine named controls and an advanced three-band parametric panel (Q26-Q31); split into V2-07c and V2-07d",
+      "state": "superseded",
+      "inferred": false,
+      "tests": [],
+      "model": "sonnet"
+    },
+    {
+      "id": "V2-07c",
+      "title": "USER-EQ-DSP listener EQ design (usereq) and engine stage (ADR 0037)",
+      "state": "review",
+      "inferred": false,
+      "tests": ["test_usereq", "test_dspengine_eq"],
+      "model": "opus"
+    },
+    {
+      "id": "V2-07d",
+      "title": "USER-EQ-APP EQ fields in /api/user, NVS and the EQ page (after V2-07c)",
+      "state": "blocked",
       "inferred": false,
       "tests": [],
       "model": "sonnet"

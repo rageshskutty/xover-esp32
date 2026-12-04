@@ -275,6 +275,7 @@ fresh validation; this is provisional and requires human safety review.
 | Allowed blocking calls in RT | I2S write and documented ring read |
 | `dspengine_process` PRIME (ADR 0026) | adds one compare of `prime_left` per block; a PRIME block skips the clamp and system gain, so its cost is at most a RUN block |
 | `dspengine_process` volume (V2-07v) | one atomic load per block, six slot gains of 64 multiplies each (with the ramp, one add and compare per sample); budget 15 us per block, UNVERIFIED on target |
+| `dspengine_process` listener EQ (V2-07c, ADR 0037) | flat: one flag test per block, no filtering. Non-flat: 2 channels x 11 biquads x 64 frames; during a 1000-frame crossfade twice that plus one multiply-add per sample. Budget 80 us per block steady, 160 us during a crossfade; UNVERIFIED on target |
 | `dspprot_process` (ADR 0021) | budget 200 us per 64-frame block for 6 slots with 4 weighting filters each; UNVERIFIED, to be measured by the T40/bench timing assertions |
 
 The 96-section cap and timing targets are not measured feasibility claims.

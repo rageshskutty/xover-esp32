@@ -76,10 +76,12 @@
   ramps and mute.
 - No network/API path may modify protected data.
 
-## Listener EQ (draft, not implemented)
+## Listener EQ (draft; DSP side built in V2-07c)
 
-Status: draft from the maintainer, 2026-12-03, revised the same day into a character model. Not
-built yet; V2-07 waits until this is agreed. The listener EQ is a taste control for anyone on the
+Status: draft from the maintainer, 2026-12-03, revised the same day into a character model.
+Agreed through Q26 to Q31 (docs/questions.md). V2-07c builds the design and the engine stage with
+plain fixed filters (ADR 0037); styles, the page and storage follow in V2-07d; adaptive shapes and
+helpers come later (Q28). The listener EQ is a taste control for anyone on the
 user page. It is not speaker tuning: the crossover, room correction and protection stay with the
 admin.
 
