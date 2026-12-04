@@ -30,7 +30,8 @@ OUTPUT_GAIN_DB = (-60.0, 12.0)
 WEIGHT_LIMIT = 4.0
 GAIN_TYPES = ("peq", "lshelf", "hshelf")
 FILTER_TYPES = ("lp1", "hp1", "lp2", "hp2", "peq", "lshelf", "hshelf",
-                "ap1", "ap2", "notch")
+                "ap1", "ap2", "notch", "lt")
+LT_KEYS = ("fp_hz", "qp")  # ADR 0036: lt only, required there
 PEAK_GAIN_CAP_DB = 18.0
 GD_MAX_MS = 10.0  # (576 - 96) / 48 kHz, ADR 0014 section 3
 PEAK_GAIN_STEPS = math.floor(96.0 * math.log2((FS_HZ / 2.0) / F_MIN_HZ))
@@ -135,9 +136,24 @@ def _peq(f, q, gain_db, fs):
                 [b1, (1.0 - alpha / amp) / a0])
 
 
-def _shelf(kind, f, gain_db, fs):
+def lt_coefficients(f0, q0, fp, qp, fs):
+    """Double-precision lt row [b0,b1,b2,1,a1,a2] (ADR 0036): each polynomial
+    (1 - z^-1)^2 + (k/Q)(1 - z^-2) + k^2 (1 + z^-1)^2 prewarped at its own corner."""
+    def poly(f, q):
+        k = math.tan(math.pi * f / fs)
+        return [1.0 + k / q + k * k, 2.0 * (k * k - 1.0), 1.0 - k / q + k * k]
+    n, d = poly(f0, q0), poly(fp, qp)
+    return np.asarray([x / d[0] for x in n] + [1.0, d[1] / d[0], d[2] / d[0]])
+
+
+def _lt(f0, q0, fp, qp, fs):
+    row = lt_coefficients(f0, q0, fp, qp, fs)
+    return _row(list(row[:3]), list(row[4:]), split_denominator=True)
+
+
+def _shelf(kind, f, q, gain_db, fs):
     w, amp = 2.0 * math.pi * f / fs, 10.0 ** (gain_db / 40.0)
-    c, s = math.cos(w), math.sin(w) * math.sqrt(2.0 * amp)
+    c, s = math.cos(w), math.sin(w) * math.sqrt(amp) / q
     sign = 1.0 if kind == "lshelf" else -1.0
     b0 = amp * ((amp + 1.0) - sign * (amp - 1.0) * c + s)
     b1 = sign * 2.0 * amp * ((amp - 1.0) - sign * (amp + 1.0) * c)
@@ -180,12 +196,25 @@ def design_filter(filt, fs_hz):
         raise ValueError(f"gain_db must be finite and in {list(FILTER_GAIN_DB)}")
     if kind not in GAIN_TYPES and gain != 0.0:
         raise ValueError(f"gain_db is not defined for filter type {kind}")
+    if kind != "lt":
+        if any(key in filt for key in LT_KEYS):
+            raise ValueError("fp_hz and qp are only for lt")
+    else:
+        try:
+            fp, qp = (float(filt[key]) for key in LT_KEYS)
+        except (KeyError, TypeError) as exc:
+            raise ValueError("filter lt needs numeric fp_hz and qp") from exc
+        if not (math.isfinite(fp) and F_MIN_HZ <= fp < f_max):
+            raise ValueError(f"fp_hz must be finite and in [{F_MIN_HZ:g}, {f_max:g})")
+        if not (math.isfinite(qp) and Q_RANGE[0] <= qp <= Q_RANGE[1]):
+            raise ValueError(f"qp must be finite and in [{Q_RANGE[0]:g}, {Q_RANGE[1]:g}]")
+        return _lt(f, q, fp, qp, fs_hz)
     if kind in ("lp1", "hp1", "lp2", "hp2"):
         return _lp_hp(kind, f, q, fs_hz)
     if kind == "peq":
         return _peq(f, q, gain, fs_hz)
     if kind in ("lshelf", "hshelf"):
-        return _shelf(kind, f, gain, fs_hz)
+        return _shelf(kind, f, q, gain, fs_hz)
     return _notch_allpass(kind, f, q, fs_hz)
 
 
@@ -201,8 +230,14 @@ def filter_response(filters, frequencies_hz, fs_hz=FS_HZ):
     return h
 
 
+def _check_weighting(filters):
+    if any(isinstance(item, dict) and item.get("type") == "lt" for item in filters):
+        raise ValueError("lt is not allowed in protection weighting")
+
+
 def weighting_group_delay_ms(filters, f_hz=20.0, fs_hz=FS_HZ):
     """Sum of section group delays (scipy.signal.group_delay) at f_hz, in ms."""
+    _check_weighting(filters)
     total = 0.0
     for item in filters:
         row = design_filter(item, fs_hz)
@@ -252,6 +287,7 @@ def evaluate_config(config, frequencies_hz):
         record = records.get(out["id"])
         weighting = None
         if record is not None:
+            _check_weighting(record["weighting"]["filters"])
             weighting = _to_db(np.abs(filter_response(record["weighting"]["filters"], f)))
         report[out["id"]] = {"bound_db": conservative_bound_db(weights, mags),
                              "weighting_db": weighting}

@@ -127,6 +127,29 @@ dsp_err_t dsp_design_shelf(dsp_shelf_t shape, double f, double gain_db, double f
     return dsp_check_stable(out);
 }
 
+dsp_err_t dsp_design_shelf_q(dsp_shelf_t shape, double f, double q, double gain_db, double fs, dsp_sos_t *out)
+{
+    if (!out || fs <= 0.0) return DSP_E_PARAM;
+    if (shape != DSP_SHELF_LOW && shape != DSP_SHELF_HIGH) return DSP_E_PARAM;
+    if (f < 10.0 || f > 0.45 * fs || q < 0.1 || q > 20.0 || gain_db < -24.0 || gain_db > 12.0) return DSP_E_RANGE;
+    /* RBJ cookbook with Q: 2 sqrt(A) alpha = sqrt(A) sin(w0) / Q. */
+    double w0 = 2.0 * M_PI * f / fs, A = pow(10.0, gain_db / 40.0), c = cos(w0), s = sin(w0) * sqrt(A) / q;
+    double b0, b1, b2, a0, a1, a2;
+    if (shape == DSP_SHELF_LOW) {
+        b0 = A * ((A + 1.0) - (A - 1.0) * c + s); b1 = 2.0 * A * ((A - 1.0) - (A + 1.0) * c);
+        b2 = A * ((A + 1.0) - (A - 1.0) * c - s); a0 = (A + 1.0) + (A - 1.0) * c + s;
+        a1 = -2.0 * ((A - 1.0) + (A + 1.0) * c); a2 = (A + 1.0) + (A - 1.0) * c - s;
+    } else {
+        b0 = A * ((A + 1.0) + (A - 1.0) * c + s); b1 = -2.0 * A * ((A - 1.0) + (A + 1.0) * c);
+        b2 = A * ((A + 1.0) + (A - 1.0) * c - s); a0 = (A + 1.0) - (A - 1.0) * c + s;
+        a1 = 2.0 * ((A - 1.0) - (A + 1.0) * c); a2 = (A + 1.0) - (A - 1.0) * c - s;
+    }
+    out->b0 = (float)(b0 / a0); out->b1 = (float)(b1 / a0); out->b2 = (float)(b2 / a0);
+    out->a1 = (float)(a1 / a0); out->a2 = (float)(a2 / a0);
+    out->da1 = 0.0f; out->da2 = 0.0f; /* EQ blocks stay plain float32 */
+    return dsp_check_stable(out);
+}
+
 dsp_err_t dsp_design_allpass(double f, double q, double fs, dsp_sos_t *out)
 {
     if (!out || fs <= 0.0) return DSP_E_PARAM;

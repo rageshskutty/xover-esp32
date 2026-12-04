@@ -212,6 +212,48 @@ static void test_edges(void)
           cfg.pre[0].f[0].type == DSPCHAIN_F_PEQ && cfg.pre[0].f[0].gain_db == -24.0, "pre values");
     CHECK(cfg.out[0].slot == 4 && cfg.out[0].polarity == -1 && cfg.out[0].delay_samples == 10 &&
           cfg.out[0].gain_db == -60.0 && cfg.out[0].filters[0].type == DSPCHAIN_F_NOTCH, "out values");
+    /* V2-15 (ADR 0036): lt carries fp_hz and qp; nothing else may. */
+    const char *lt_fmt = "{\"v\":1,\"fs\":48000,\"inputs\":[\"L\"],\"outputs\":[{\"id\":\"s\",\"slot\":0,"
+        "\"in\":[{\"channel\":\"L\",\"weight\":1}],\"filters\":[%s],"
+        "\"gain_db\":0,\"polarity\":1,\"delay_samples\":0}]}";
+    static const struct { const char *filt; dspchain_cfg_err_t want; const char *what; } lt_cases[] = {
+        { "{\"type\":\"lt\",\"f_hz\":45,\"q\":0.9,\"gain_db\":0,\"fp_hz\":30,\"qp\":0.6}",
+          DSPCHAIN_CFG_OK, "lt accepted" },
+        { "{\"type\":\"lt\",\"f_hz\":45,\"q\":0.9,\"gain_db\":0,\"fp_hz\":30}",
+          DSPCHAIN_CFG_E_SCHEMA, "lt without qp" },
+        { "{\"type\":\"lt\",\"f_hz\":45,\"q\":0.9,\"gain_db\":0,\"qp\":0.6}",
+          DSPCHAIN_CFG_E_SCHEMA, "lt without fp_hz" },
+        { "{\"type\":\"lt\",\"f_hz\":45,\"q\":0.9,\"gain_db\":0,\"fp_hz\":19.99,\"qp\":0.6}",
+          DSPCHAIN_CFG_E_SCHEMA, "lt fp_hz below 20" },
+        { "{\"type\":\"lt\",\"f_hz\":45,\"q\":0.9,\"gain_db\":0,\"fp_hz\":21600,\"qp\":0.6}",
+          DSPCHAIN_CFG_E_SCHEMA, "lt fp_hz at 21600" },
+        { "{\"type\":\"lt\",\"f_hz\":45,\"q\":0.9,\"gain_db\":0,\"fp_hz\":30,\"qp\":20.5}",
+          DSPCHAIN_CFG_E_SCHEMA, "lt qp above 20" },
+        { "{\"type\":\"lt\",\"f_hz\":45,\"q\":0.9,\"gain_db\":0,\"fp_hz\":30,\"qp\":0.6,\"fp_hz\":31}",
+          DSPCHAIN_CFG_E_SCHEMA, "lt duplicate fp_hz" },
+        { "{\"type\":\"peq\",\"f_hz\":45,\"q\":0.9,\"gain_db\":-3,\"fp_hz\":30,\"qp\":0.6}",
+          DSPCHAIN_CFG_E_SCHEMA, "target fields on peq" },
+        { "{\"type\":\"hp2\",\"f_hz\":45,\"q\":0.9,\"gain_db\":0,\"qp\":0.6}",
+          DSPCHAIN_CFG_E_SCHEMA, "qp on hp2" },
+    };
+    for (size_t i = 0; i < sizeof lt_cases / sizeof lt_cases[0]; i++) {
+        char body[512];
+        (void)snprintf(body, sizeof body, lt_fmt, lt_cases[i].filt);
+        CHECK(parse_str(body, &cfg) == lt_cases[i].want, "%s", lt_cases[i].what);
+    }
+    {
+        char body[512];
+        (void)snprintf(body, sizeof body, lt_fmt, lt_cases[0].filt);
+        CHECK(parse_str(body, &cfg) == DSPCHAIN_CFG_OK &&
+              cfg.out[0].filters[0].type == DSPCHAIN_F_LT &&
+              cfg.out[0].filters[0].f_hz == 45.0 && cfg.out[0].filters[0].q == 0.9 &&
+              cfg.out[0].filters[0].fp_hz == 30.0 && cfg.out[0].filters[0].qp == 0.6, "lt values");
+        (void)snprintf(body, sizeof body, lt_fmt,
+                       "{\"type\":\"hp2\",\"f_hz\":45,\"q\":0.9,\"gain_db\":0}");
+        CHECK(parse_str(body, &cfg) == DSPCHAIN_CFG_OK &&
+              cfg.out[0].filters[0].fp_hz == 0.0 && cfg.out[0].filters[0].qp == 0.0,
+              "target fields zero on other types");
+    }
     CHECK(strcmp(dspchain_cfg_err_str(DSPCHAIN_CFG_E_RESOURCE), "E_RESOURCE") == 0, "err str");
     CHECK(strcmp(dspchain_cfg_err_str((dspchain_cfg_err_t)99), "E_UNKNOWN") == 0, "err str unknown");
 }

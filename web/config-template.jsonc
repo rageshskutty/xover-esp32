@@ -21,6 +21,7 @@
 // channels within one output mix are unique.
 // - At most 96 filters in total over pre, output filters and protection weighting.
 // - gain_db of a filter is 0 unless the type is peq, lshelf or hshelf.
+// - fp_hz and qp appear on lt filters only, and lt is not allowed in protection weighting.
 // - Protection records cover the configured outputs exactly, one per output id.
 // - With two thermal stages, rms_tau_ms strictly increases.
 // - Weighting group delay at 20 Hz is at most 10 ms.
@@ -30,7 +31,11 @@
 //
 // RECIPES
 // - Butterworth 2nd order: one lp2 or hp2 with q 0.7071.
-// - Linkwitz-Riley 4th order: two identical lp2 (or hp2) with q 0.7071.
+// - Linkwitz-Riley 4th order (LR4): two identical lp2 (or hp2) in a row with q 0.7071. LR8:
+// four. Butterworth 4th order: q 0.5412 then 1.3066.
+// - Sealed box bass extension: hp2 + hp2 at q 0.7071 below fp (subsonic), then lt with the
+// measured box f0 and Q in f_hz and q and the target in fp_hz and qp
+// (configs/example_sealed_lt.json).
 // - Mono sub from stereo: in = L weight 0.5 and R weight 0.5.
 // - Time alignment: delay_samples = distance difference in cm x 48000 / 34300.
 // - More examples: configs/example_2way_sub.json (2.1), configs/example_lr4_lowpass.json,
@@ -60,17 +65,21 @@
       "filters": [
         {
           // type (required): Filter shape. lp1/hp1: 1st-order low/high pass. lp2/hp2: 2nd-order
-          // low/high pass (q 0.7071 = Butterworth; two identical lp2/hp2 at q 0.7071 =
-          // Linkwitz-Riley 4th order). peq: peaking EQ. lshelf/hshelf: low/high shelf. ap1/ap2:
-          // 1st/2nd-order all pass (phase only). notch: band reject.
+          // low/high pass (q 0.7071 = Butterworth). There is no ready-made Linkwitz-Riley type:
+          // LR4 is two identical lp2 (or hp2) in a row at q 0.7071, LR8 is four. peq: peaking
+          // EQ. lshelf/hshelf: low/high shelf. ap1/ap2: 1st/2nd-order all pass (phase only).
+          // notch: band reject. lt: Linkwitz transform for a sealed box, moves the box
+          // resonance (f_hz, q) to a target (fp_hz, qp).
           // Schema: one of "lp1", "hp1", "lp2", "hp2", "peq", "lshelf", "hshelf", "ap1", "ap2",
-          // "notch".
+          // "notch", "lt".
           "type": "peq",
-          // f_hz (required): Corner, centre or shelf frequency.
+          // f_hz (required): Corner, centre or shelf frequency. For lt: the box resonance f0
+          // (measured in the box).
           // Schema: number; unit Hz; range [20, 21600).
           "f_hz": 63,
           // q (required): Quality factor (bandwidth). Ignored by lp1, hp1 and ap1, but still
-          // required and range-checked.
+          // required and range-checked. Shelves: slope, 0.7071 is the classic shape, higher is
+          // steeper with a small overshoot. For lt: the box Q (Qtc).
           // Schema: number; range [0.1, 20].
           "q": 4,
           // gain_db (required): Gain at f_hz. Must be exactly 0 unless type is peq, lshelf or
@@ -294,6 +303,28 @@
           "f_hz": 20,
           "q": 0.7071,
           "gain_db": 0
+        },
+        {
+          "type": "hp2",
+          "f_hz": 20,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lt",
+          "f_hz": 45,
+          "q": 0.9,
+          "gain_db": 0,
+          // fp_hz (optional): lt only (required there, rejected on every other type): target
+          // resonance fp. Below the box f0 the lt boosts the bass by up to (f0/fp)^2, so always
+          // put a subsonic high pass (for example two hp2 at q 0.7071) below fp. The example
+          // values are placeholders, not a measured box.
+          // Schema: number; unit Hz; range [20, 21600).
+          "fp_hz": 30,
+          // qp (optional): lt only (required there, rejected on every other type): target Q,
+          // for example 0.5 to 0.7071.
+          // Schema: number; range [0.1, 20].
+          "qp": 0.6
         },
         {
           "type": "lp2",

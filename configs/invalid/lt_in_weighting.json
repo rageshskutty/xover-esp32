@@ -1,0 +1,26 @@
+{
+  "v": 1,
+  "fs": 48000,
+  "inputs": ["L"],
+  "outputs": [{
+    "id": "o",
+    "slot": 0,
+    "in": [{"channel": "L", "weight": 1}],
+    "filters": [
+      {"type": "hp2", "f_hz": 20, "q": 0.7071, "gain_db": 0}
+    ],
+    "gain_db": 0,
+    "polarity": 1,
+    "delay_samples": 0
+  }],
+  "protection": {"outputs": [{
+    "id": "o",
+    "weighting": {"filters": [{"type": "lt", "f_hz": 50, "q": 0.9, "gain_db": 0, "fp_hz": 30, "qp": 0.7071}]},
+    "peak_threshold_dbfs": -6,
+    "hold_ms": 20,
+    "thermal": [{"rms_threshold_dbfs": -12, "rms_tau_ms": 250}],
+    "release_ms": 150,
+    "ceiling_dbfs": -1
+  }]},
+  "_expect": "E_SCHEMA"
+}

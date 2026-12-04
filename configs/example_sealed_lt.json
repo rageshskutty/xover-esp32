@@ -1,0 +1,61 @@
+{
+  "v": 1,
+  "fs": 48000,
+  "inputs": [
+    "L",
+    "R"
+  ],
+  "outputs": [
+    {
+      "id": "sealed_sub",
+      "slot": 0,
+      "in": [
+        {
+          "channel": "L",
+          "weight": 0.5
+        },
+        {
+          "channel": "R",
+          "weight": 0.5
+        }
+      ],
+      "filters": [
+        {
+          "type": "hp2",
+          "f_hz": 20,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "hp2",
+          "f_hz": 20,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lt",
+          "f_hz": 45,
+          "q": 0.9,
+          "gain_db": 0,
+          "fp_hz": 30,
+          "qp": 0.6
+        },
+        {
+          "type": "lp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        },
+        {
+          "type": "lp2",
+          "f_hz": 80,
+          "q": 0.7071,
+          "gain_db": 0
+        }
+      ],
+      "gain_db": -9,
+      "polarity": 1,
+      "delay_samples": 0
+    }
+  ]
+}
