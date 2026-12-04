@@ -138,6 +138,22 @@ typedef enum {
  * XOVER_LIMITER_LOOKAHEAD_SAMPLES (576). */
 #define DSPENGINE_PRIME_MAX_FRAMES  4800U
 
+/* Listener EQ (V2-07c, ADR 0037): one cascade on input channels 0 (L) and 1 (R) before the chain,
+ * designed on core 0 by usereq. */
+#define DSPENGINE_EQ_SECTIONS       11U
+#define DSPENGINE_EQ_CHANNELS       2U
+/* Crossfade of an EQ change from the old to the new cascade, per sample, about 20.8 ms at 48 kHz
+ * (S7). */
+#define DSPENGINE_EQ_FADE_FRAMES    1000U
+#define DSPENGINE_EQ_SUB_MAX_LIN    1.4125376f  /* +3 dB, Q29 */
+
+typedef struct {
+    dsp_sos_t sos[DSPENGINE_EQ_SECTIONS]; /* each stable; identity is b0 = 1, the rest 0 */
+    float prevol;      /* (0, 1]: pre-volume, every slot */
+    float sub_lin;     /* [0, DSPENGINE_EQ_SUB_MAX_LIN]: Sub level on sub_mask; prevol * sub_lin <= 1 */
+    uint32_t sub_mask; /* slots that get sub_lin, bits < DSPCHAIN_NUM_SLOTS */
+} dspengine_eq_t;
+
 /* Fields are private. One engine instance serves all six slots so that mute,
  * ramp and fault act on both lanes in the same block. */
 typedef struct dspengine {
@@ -154,6 +170,20 @@ typedef struct dspengine {
     _Atomic(uint32_t) vol_bits;   /* requested listener volume, float bits; core 0 writes */
     uint32_t vol_applied;         /* DSP task only: the bits the vol ramps were last aimed at */
     dsp_gain_t vol[DSPCHAIN_NUM_SLOTS];
+    dspengine_eq_t eq_mail;       /* core 0 writes it only while eq_req is 0; the DSP task's target */
+    _Atomic(uint32_t) eq_req;     /* 1: eq_mail holds a request that is not fully applied yet */
+    /* DSP task only from here to the hook: the listener EQ (ADR 0037) */
+    dsp_sos_t eq_cur[DSPENGINE_EQ_SECTIONS];
+    dsp_state_t eq_st[DSPENGINE_EQ_CHANNELS][DSPENGINE_EQ_SECTIONS];
+    dsp_state_t eq_st_to[DSPENGINE_EQ_CHANNELS][DSPENGINE_EQ_SECTIONS];
+    float eq_buf[DSPENGINE_EQ_CHANNELS][DSPCHAIN_BLOCK_FRAMES];
+    float eq_buf_to[DSPCHAIN_BLOCK_FRAMES];
+    uint32_t eq_phase;            /* idle, waiting for the volume ramps, or crossfading */
+    uint32_t eq_fade_done;        /* frames of the crossfade done */
+    bool eq_flat;                 /* eq_cur is all identity: the filter pass is skipped */
+    float eq_prevol;              /* applied in the volume targets */
+    float eq_sub_lin;
+    uint32_t eq_sub_mask;
     dspengine_protect_fn hook;
     void *hook_ctx;
     uint32_t protected_mask;
@@ -186,6 +216,22 @@ dspchain_err_t dspengine_request_stop(dspengine_t *e);
  * over DSPENGINE_VOL_RAMP_FRAMES from wherever the gain is (S7). E_PARAM: e NULL, lin NaN or
  * outside [0, 1]. */
 dspchain_err_t dspengine_set_volume(dspengine_t *e, float lin);
+/* Listener EQ (V2-07c, ADR 0037). Any state; dspengine_init sets identity sections, prevol 1,
+ * sub_lin 1 and sub_mask 0. The DSP task takes the request at a block start when no EQ change is in
+ * progress. In MUTED and FAULT it applies at once. Otherwise it runs in this order, so the level is
+ * never above the flat level at either end of the change:
+ * - if the new prevol is lower, the per-slot volume ramps go first (DSPENGINE_VOL_RAMP_FRAMES), then
+ *   the old cascade crossfades to the new one (DSPENGINE_EQ_FADE_FRAMES, per sample, the new cascade
+ *   starting from the old one's state);
+ * - otherwise the crossfade goes first, then the volume ramps.
+ * A crossfade is a sum of the two responses weighted (1 - t) and t, so its level is never above the
+ * larger of the two.
+ * The per-slot volume target is vol * prevol * (slot in sub_mask ? sub_lin : 1), clamped to [0, 1].
+ * Applied before the chain and the hook, so protection still runs last (S5).
+ * E_PARAM: NULL, prevol not in (0, 1], sub_lin not in [0, DSPENGINE_EQ_SUB_MAX_LIN],
+ * prevol * sub_lin > 1, sub_mask bits >= DSPCHAIN_NUM_SLOTS, or a section not finite or not stable.
+ * E_BUSY: the previous request is not taken yet, or a change is still in progress. */
+dspchain_err_t dspengine_set_eq(dspengine_t *e, const dspengine_eq_t *eq);
 const dspchain_t *dspengine_take_retired(dspengine_t *e); /* atomic exchange */
 dspchain_err_t dspengine_clear_fault(dspengine_t *e);    /* E_STATE unless FAULT */
 dspengine_state_t dspengine_state(const dspengine_t *e);

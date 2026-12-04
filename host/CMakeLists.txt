@@ -688,3 +688,24 @@ if(NOT MSVC)
     target_link_libraries(test_dspengine_prime PRIVATE audiosrc_tone xocfg dspfeed dspprot dspchain m)
     add_test(NAME test_dspengine_prime COMMAND test_dspengine_prime)
 endif()
+
+add_library(usereq STATIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/usereq/usereq.c
+)
+target_include_directories(usereq PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/usereq/include
+)
+target_link_libraries(usereq PUBLIC dspprot dspchain dspblocks)
+if(NOT MSVC)
+    target_link_libraries(usereq PUBLIC m)
+endif()
+add_executable(test_usereq tests/test_usereq.c)
+target_link_libraries(test_usereq PRIVATE usereq)
+add_test(NAME test_usereq COMMAND test_usereq)
+
+add_executable(test_dspengine_eq tests/test_dspengine_eq.c)
+target_link_libraries(test_dspengine_eq PRIVATE dspchain)
+if(NOT MSVC)
+    target_link_libraries(test_dspengine_eq PRIVATE m)
+endif()
+add_test(NAME test_dspengine_eq COMMAND test_dspengine_eq)

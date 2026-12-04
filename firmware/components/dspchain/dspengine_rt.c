@@ -15,20 +15,218 @@ static uint32_t vol_to_bits(float lin)
     return w.u;
 }
 
+/* Listener EQ phases (ADR 0037), DSP task only. */
+#define EQ_IDLE      0U
+#define EQ_WAIT_VOL  1U  /* the volume ramps run to the lower pre-volume before the crossfade */
+#define EQ_FADE      2U
+
+/* Volume target of slot s: listener volume * pre-volume * Sub level on the sub slots, in [0, 1]. */
+static float slot_target(const dspengine_t *e, uint32_t s)
+{
+    vol_word_t w;
+    w.u = e->vol_applied;
+    float g = w.f * e->eq_prevol;
+    if ((e->eq_sub_mask & (1U << s)) != 0U) {
+        g *= e->eq_sub_lin;
+    }
+    if (!(g >= 0.0f)) {
+        g = 0.0f;
+    }
+    if (g > 1.0f) {
+        g = 1.0f;
+    }
+    return g;
+}
+
+static void retarget_volume(dspengine_t *e)
+{
+    for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
+        dsp_gain_set_target(&e->vol[s], slot_target(e, s), DSPENGINE_VOL_RAMP_FRAMES);
+    }
+}
+
 /* RT: aims the volume ramps at the requested value when it changed, then applies them. */
 static void apply_volume(dspengine_t *e, float *const out[DSPCHAIN_NUM_SLOTS], size_t n_frames)
 {
     const uint32_t req = atomic_load(&e->vol_bits);
     if (req != e->vol_applied) {
-        vol_word_t w;
-        w.u = req;
-        for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
-            dsp_gain_set_target(&e->vol[s], w.f, DSPENGINE_VOL_RAMP_FRAMES);
-        }
         e->vol_applied = req;
+        retarget_volume(e);
     }
     for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
         dsp_gain_process(&e->vol[s], out[s], out[s], n_frames);
+    }
+}
+
+static bool sos_is_identity(const dsp_sos_t *s)
+{
+    return s->b0 == 1.0f && s->b1 == 0.0f && s->b2 == 0.0f && s->a1 == 0.0f && s->a2 == 0.0f &&
+           s->da1 == 0.0f && s->da2 == 0.0f;
+}
+
+static bool sos_equal(const dsp_sos_t *a, const dsp_sos_t *b)
+{
+    return a->b0 == b->b0 && a->b1 == b->b1 && a->b2 == b->b2 && a->a1 == b->a1 && a->a2 == b->a2 &&
+           a->da1 == b->da1 && a->da2 == b->da2;
+}
+
+static bool eq_cur_is_identity(const dspengine_t *e)
+{
+    for (uint32_t i = 0U; i < DSPENGINE_EQ_SECTIONS; ++i) {
+        if (!sos_is_identity(&e->eq_cur[i])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static void eq_clear_state(dspengine_t *e)
+{
+    for (uint32_t c = 0U; c < DSPENGINE_EQ_CHANNELS; ++c) {
+        for (uint32_t i = 0U; i < DSPENGINE_EQ_SECTIONS; ++i) {
+            e->eq_st[c][i].z1 = 0.0f;
+            e->eq_st[c][i].z2 = 0.0f;
+            e->eq_st_to[c][i].z1 = 0.0f;
+            e->eq_st_to[c][i].z2 = 0.0f;
+        }
+    }
+}
+
+/* The request in eq_mail is the target of a change. eq_req stays 1 until the change is complete,
+ * so core 0 does not write the mailbox before then. */
+/* Last step of a change: the new cascade and gains are in place, the next request may come. */
+static void eq_finish(dspengine_t *e)
+{
+    for (uint32_t i = 0U; i < DSPENGINE_EQ_SECTIONS; ++i) {
+        e->eq_cur[i] = e->eq_mail.sos[i];
+    }
+    e->eq_flat = eq_cur_is_identity(e);
+    if (e->eq_prevol != e->eq_mail.prevol || e->eq_sub_lin != e->eq_mail.sub_lin ||
+        e->eq_sub_mask != e->eq_mail.sub_mask) {
+        e->eq_prevol = e->eq_mail.prevol;
+        e->eq_sub_lin = e->eq_mail.sub_lin;
+        e->eq_sub_mask = e->eq_mail.sub_mask;
+        retarget_volume(e);
+    }
+    e->eq_phase = EQ_IDLE;
+    atomic_store(&e->eq_req, (uint32_t)0U);
+}
+
+/* Crossfade from eq_cur to the request in eq_mail; the new cascade starts from the old one's state. Skipped when
+ * the cascade does not change (Sub level or pre-volume only). */
+static void eq_start_fade(dspengine_t *e)
+{
+    bool same = true;
+    for (uint32_t i = 0U; i < DSPENGINE_EQ_SECTIONS; ++i) {
+        same = same && sos_equal(&e->eq_cur[i], &e->eq_mail.sos[i]);
+    }
+    if (same) {
+        eq_finish(e);
+        return;
+    }
+    for (uint32_t c = 0U; c < DSPENGINE_EQ_CHANNELS; ++c) {
+        for (uint32_t i = 0U; i < DSPENGINE_EQ_SECTIONS; ++i) {
+            e->eq_st_to[c][i] = e->eq_st[c][i];
+        }
+    }
+    e->eq_fade_done = 0U;
+    e->eq_flat = false;
+    e->eq_phase = EQ_FADE;
+}
+
+/* MUTED and FAULT: nothing is playing, so a request (or one still in progress) applies at once. */
+static void eq_inactive(dspengine_t *e)
+{
+    if (e->eq_phase == EQ_IDLE) {
+        if (atomic_load(&e->eq_req) == 0U) {
+            return;
+        }
+    }
+    for (uint32_t i = 0U; i < DSPENGINE_EQ_SECTIONS; ++i) {
+        e->eq_cur[i] = e->eq_mail.sos[i];
+    }
+    eq_clear_state(e);
+    e->eq_flat = eq_cur_is_identity(e);
+    e->eq_prevol = e->eq_mail.prevol;
+    e->eq_sub_lin = e->eq_mail.sub_lin;
+    e->eq_sub_mask = e->eq_mail.sub_mask;
+    e->vol_applied = atomic_load(&e->vol_bits);
+    for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
+        dsp_gain_init(&e->vol[s], slot_target(e, s));
+    }
+    e->eq_phase = EQ_IDLE;
+    atomic_store(&e->eq_req, (uint32_t)0U);
+}
+
+/* Block start while the chain runs: takes a request and moves the change on. A lower pre-volume
+ * ramps first, so neither end of the change is above the flat level. */
+static void eq_active(dspengine_t *e)
+{
+    if (e->eq_phase == EQ_IDLE && atomic_load(&e->eq_req) != 0U) {
+        if (e->eq_mail.prevol < e->eq_prevol) {
+            e->eq_prevol = e->eq_mail.prevol;
+            e->eq_sub_lin = e->eq_mail.sub_lin;
+            e->eq_sub_mask = e->eq_mail.sub_mask;
+            retarget_volume(e);
+            e->eq_phase = EQ_WAIT_VOL;
+        } else {
+            eq_start_fade(e);
+        }
+    }
+    /* a crossfade that ended in the last block: the volume moves only from this block on */
+    if (e->eq_phase == EQ_FADE && e->eq_fade_done >= DSPENGINE_EQ_FADE_FRAMES) {
+        for (uint32_t c = 0U; c < DSPENGINE_EQ_CHANNELS; ++c) {
+            for (uint32_t i = 0U; i < DSPENGINE_EQ_SECTIONS; ++i) {
+                e->eq_st[c][i] = e->eq_st_to[c][i];
+            }
+        }
+        eq_finish(e);
+    }
+    if (e->eq_phase == EQ_WAIT_VOL) {
+        bool done = true;
+        for (uint32_t s = 0U; s < DSPCHAIN_NUM_SLOTS; ++s) {
+            done = done && (e->vol[s].current == e->vol[s].target);
+        }
+        if (done) {
+            eq_start_fade(e);
+        }
+    }
+}
+
+/* Filters input channels 0 and 1 into eq_buf and points eq_in at them; other channels pass. */
+static void eq_filter(dspengine_t *e, const float *const in[DSPCHAIN_MAX_INPUTS],
+                      const float *eq_in[DSPCHAIN_MAX_INPUTS], size_t n_frames)
+{
+    const float inv = 1.0f / (float)DSPENGINE_EQ_FADE_FRAMES;
+    for (uint32_t c = 0U; c < DSPCHAIN_MAX_INPUTS; ++c) {
+        eq_in[c] = in[c];
+    }
+    if (e->eq_phase != EQ_FADE && e->eq_flat) {
+        return;
+    }
+    for (uint32_t c = 0U; c < DSPENGINE_EQ_CHANNELS; ++c) {
+        if (in[c] == NULL) {
+            continue;
+        }
+        float *a = e->eq_buf[c];
+        dsp_sos_process(e->eq_cur, e->eq_st[c], DSPENGINE_EQ_SECTIONS, in[c], a, n_frames);
+        if (e->eq_phase == EQ_FADE) {
+            float *b = e->eq_buf_to;
+            dsp_sos_process(e->eq_mail.sos, e->eq_st_to[c], DSPENGINE_EQ_SECTIONS, in[c], b, n_frames);
+            for (size_t i = 0U; i < n_frames; ++i) {
+                const uint32_t k = e->eq_fade_done + (uint32_t)i + 1U;
+                if (k >= DSPENGINE_EQ_FADE_FRAMES) {
+                    a[i] = b[i];
+                } else {
+                    const float t = (float)k * inv;
+                    a[i] = a[i] + t * (b[i] - a[i]);
+                }
+            }
+        }
+        eq_in[c] = a;
+    }
+    if (e->eq_phase == EQ_FADE && e->eq_fade_done < DSPENGINE_EQ_FADE_FRAMES) {
+        e->eq_fade_done += (uint32_t)n_frames;
     }
 }
 
@@ -109,6 +307,23 @@ void dspengine_init(dspengine_t *e)
     }
     atomic_store(&e->vol_bits, vol_to_bits(1.0f));
     e->vol_applied = vol_to_bits(1.0f);
+
+    for (uint32_t i = 0U; i < DSPENGINE_EQ_SECTIONS; ++i) {
+        const dsp_sos_t id = {1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+        e->eq_cur[i] = id;
+        e->eq_mail.sos[i] = id;
+    }
+    e->eq_mail.prevol = 1.0f;
+    e->eq_mail.sub_lin = 1.0f;
+    e->eq_mail.sub_mask = 0U;
+    atomic_store(&e->eq_req, (uint32_t)0U);
+    eq_clear_state(e);
+    e->eq_phase = EQ_IDLE;
+    e->eq_fade_done = 0U;
+    e->eq_flat = true;
+    e->eq_prevol = 1.0f;
+    e->eq_sub_lin = 1.0f;
+    e->eq_sub_mask = 0U;
 
     e->hook = NULL;
     e->hook_ctx = NULL;
@@ -270,6 +485,7 @@ void dspengine_process(dspengine_t *e,
     const dspchain_t *p = NULL;
     const dspchain_t *old = NULL;
     const dspchain_t *ch;
+    const float *eq_in[DSPCHAIN_MAX_INPUTS];
     dspchain_err_t rc;
 
     if (e == NULL || out == NULL || n_frames == 0U ||
@@ -288,11 +504,13 @@ void dspengine_process(dspengine_t *e,
     st = atomic_load(&e->state);
 
     if (st == (uint32_t)DSPENGINE_FAULT) {
+        eq_inactive(e);
         zero_all_outputs(out, n_frames);
         return;
     }
 
     if (st == (uint32_t)DSPENGINE_MUTED) {
+        eq_inactive(e);
         p = atomic_exchange(&e->pending, NULL);
 
         if (p != NULL &&
@@ -325,8 +543,12 @@ void dspengine_process(dspengine_t *e,
         goto fault_path;
     }
 
+    /* listener EQ on input channels 0 and 1, before the chain (ADR 0037) */
+    eq_active(e);
+    eq_filter(e, in, eq_in, n_frames);
+
     /* engine owns mutable chain state while active */
-    rc = dspchain_process((dspchain_t *)ch, in, out, n_frames);
+    rc = dspchain_process((dspchain_t *)ch, eq_in, out, n_frames);
     if (rc != DSPCHAIN_OK) {
         goto fault_path;
     }
@@ -410,6 +632,7 @@ fault_path:
     }
     atomic_store(&e->stop_req, (uint32_t)0U);
     e->prime_left = 0U;
+    eq_clear_state(e);
     atomic_fetch_add(&e->fault_count, (uint32_t)1U);
     atomic_store(&e->state, (uint32_t)DSPENGINE_FAULT);
 }
@@ -420,6 +643,38 @@ dspchain_err_t dspengine_set_volume(dspengine_t *e, float lin)
         return DSPCHAIN_E_PARAM;
     }
     atomic_store(&e->vol_bits, vol_to_bits(lin));
+    return DSPCHAIN_OK;
+}
+
+static bool sos_finite(const dsp_sos_t *s)
+{
+    return !dsp_is_nan_or_inf(s->b0) && !dsp_is_nan_or_inf(s->b1) && !dsp_is_nan_or_inf(s->b2) &&
+           !dsp_is_nan_or_inf(s->a1) && !dsp_is_nan_or_inf(s->a2) &&
+           !dsp_is_nan_or_inf(s->da1) && !dsp_is_nan_or_inf(s->da2);
+}
+
+/* Core 0. */
+dspchain_err_t dspengine_set_eq(dspengine_t *e, const dspengine_eq_t *eq)
+{
+    if (e == NULL || eq == NULL) {
+        return DSPCHAIN_E_PARAM;
+    }
+    if (!(eq->prevol > 0.0f && eq->prevol <= 1.0f) ||
+        !(eq->sub_lin >= 0.0f && eq->sub_lin <= DSPENGINE_EQ_SUB_MAX_LIN) ||
+        eq->prevol * eq->sub_lin > 1.0f ||
+        (eq->sub_mask >> DSPCHAIN_NUM_SLOTS) != 0U) {
+        return DSPCHAIN_E_PARAM;
+    }
+    for (uint32_t i = 0U; i < DSPENGINE_EQ_SECTIONS; ++i) {
+        if (!sos_finite(&eq->sos[i]) || dsp_check_stable(&eq->sos[i]) != DSP_OK) {
+            return DSPCHAIN_E_PARAM;
+        }
+    }
+    if (atomic_load(&e->eq_req) != 0U) {
+        return DSPCHAIN_E_BUSY;
+    }
+    e->eq_mail = *eq;
+    atomic_store(&e->eq_req, (uint32_t)1U);
     return DSPCHAIN_OK;
 }
 
