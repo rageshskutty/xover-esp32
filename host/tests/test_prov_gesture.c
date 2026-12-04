@@ -18,6 +18,7 @@ typedef struct {
     uint32_t now;
     unsigned events;
     unsigned opened; /* admin window open transitions */
+    unsigned portals; /* setup network requests (ADR 0034) */
 } rig_t;
 
 /* One glue poll: gesture first, then the admin machine with the consumed press hidden. */
@@ -31,6 +32,9 @@ static void poll(rig_t *r, bool pressed)
     }
     if (prov_gesture_take_event(&r->pg)) {
         r->events++;
+    }
+    if (prov_gesture_take_portal(&r->pg)) {
+        r->portals++;
     }
     r->now += STEP_MS;
 }
@@ -50,6 +54,7 @@ static void rig_init(rig_t *r, uint32_t start)
     r->now = start;
     r->events = 0U;
     r->opened = 0U;
+    r->portals = 0U;
     adminwin_boot_finished(&r->aw, r->now);
     run(r, false, 100U); /* button released after boot */
 }
@@ -179,6 +184,7 @@ static void test_debounce_like_admin(void)
     r.now = 0U;
     r.events = 0U;
     r.opened = 0U;
+    r.portals = 0U;
     adminwin_boot_finished(&r.aw, 0U);
     run(&r, true, 2100U); /* held from reset: never counts */
     run(&r, false, 500U);
@@ -194,6 +200,34 @@ static void test_debounce_like_admin(void)
     CHECK(r.events == 1U);
 }
 
+/* ADR 0034: hold 2 s, release, no second press for 3 s -> one setup request, no admin window,
+ * no provisioning event. Every other path asks for no setup network. */
+static void test_portal_request(void)
+{
+    rig_t r;
+    rig_init(&r, 1000U);
+    run(&r, true, 2100U);
+    run(&r, false, PROV_GESTURE_GAP_MS - 100U);
+    CHECK(r.portals == 0U);
+    run(&r, false, 200U);
+    CHECK(r.portals == 1U && r.events == 0U && r.opened == 0U);
+    run(&r, false, 10000U);
+    CHECK(r.portals == 1U); /* one-shot */
+    /* the full provisioning gesture asks for no setup network */
+    run(&r, true, 2100U);
+    run(&r, false, 500U);
+    run(&r, true, 2100U);
+    run(&r, false, 5000U);
+    CHECK(r.events == 1U && r.portals == 1U);
+    /* a short press, and the 5 s admin hold, ask for none either */
+    run(&r, true, 500U);
+    run(&r, false, 5000U);
+    run(&r, true, 5100U);
+    run(&r, false, 5000U);
+    CHECK(r.portals == 1U && r.opened == 1U);
+    CHECK(!prov_gesture_take_portal(NULL));
+}
+
 int main(void)
 {
     test_full_gesture(1000U);
@@ -205,12 +239,19 @@ int main(void)
     test_admin_after_cancel();
     test_wrap();
     test_debounce_like_admin();
+    test_portal_request();
     CHECK(prov_gesture_led_level(PROV_GESTURE_LED_STEADY, 12345U));
     CHECK(prov_gesture_led_level(PROV_GESTURE_LED_ARMED, 50U));
     CHECK(!prov_gesture_led_level(PROV_GESTURE_LED_ARMED, 150U));
     CHECK(prov_gesture_led_level(PROV_GESTURE_LED_ARMED, 250U));
     CHECK(!prov_gesture_led_level(PROV_GESTURE_LED_ARMED, 700U));
     CHECK(!prov_gesture_led_level(PROV_GESTURE_LED_OFF, 0U));
+    /* ADR 0034 status LED: fast blink in setup (it wins over connected), steady when connected, else off */
+    CHECK(prov_gesture_status_level(true, false, 0U));
+    CHECK(!prov_gesture_status_level(true, true, PROV_GESTURE_SETUP_BLINK_MS));
+    CHECK(prov_gesture_status_level(true, true, 2U * PROV_GESTURE_SETUP_BLINK_MS));
+    CHECK(prov_gesture_status_level(false, true, PROV_GESTURE_SETUP_BLINK_MS));
+    CHECK(!prov_gesture_status_level(false, false, 0U));
     if (g_fail != 0) {
         printf("test_prov_gesture: %d failure(s)\n", g_fail);
         return 1;

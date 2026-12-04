@@ -147,6 +147,9 @@ int main(void)
     CHECK(parse_ok("userap show", strlen("userap show"), &r) && r.cmd == XOCONS_CMD_USERAP_SHOW);
     CHECK(parse_ok("userap off", strlen("userap off"), &r) && r.cmd == XOCONS_CMD_USERAP_OFF);
     CHECK(parse_ok("userap on", strlen("userap on"), &r) && r.cmd == XOCONS_CMD_USERAP_ON);
+    /* V2-13: userap setup opens the setup network (ADR 0034); no argument */
+    CHECK(parse_ok("userap setup", strlen("userap setup"), &r) && r.cmd == XOCONS_CMD_USERAP_SETUP);
+    CHECK(expect_err("userap setup now", strlen("userap setup now"), XOCONS_E_ARGS));
     CHECK(expect_err("userap set short", strlen("userap set short"), XOCONS_E_ARGS));
     CHECK(expect_err("userap set", strlen("userap set"), XOCONS_E_ARGS));
     CHECK(expect_err("userap set a b", strlen("userap set a b"), XOCONS_E_ARGS));

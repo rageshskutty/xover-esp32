@@ -318,3 +318,11 @@ commit and must obey a human-approved endurance budget.
 The only radio besides the station and the admin AP is BLE in the separate provisioning boot mode
 (ADR 0027, docs/api.md "BLE provisioning"): it never runs with audio, outputs stay muted, and it can
 write only the station SSID and password.
+
+The setup network `xover-connect` (ADR 0034, V2-13) is an open, visible soft-AP for one client. It opens
+only when no station network is stored, when the stored one has not been joined for 2 minutes (once per
+outage), or on a local request (button gesture or console), and closes after 5 minutes, 3 s after a save,
+or when the admin window opens. Its clients get only the setup page, the scan list and `PUT /api/setup`,
+which can write only the station SSID and password; DNS answers only its own clients. It never touches
+protection, config or audio. The password crosses the air unencrypted while it is up; the WPA2 user AP
+with the setup code (V2-12) remains the locked-down path.

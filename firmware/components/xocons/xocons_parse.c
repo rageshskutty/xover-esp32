@@ -165,6 +165,9 @@ static xocons_err_t parse_userap(const words_t *w, xocons_req_t *out)
     if (word_eq(w, 1U, "on")) {
         return fixed(w, 2U, XOCONS_CMD_USERAP_ON, out);
     }
+    if (word_eq(w, 1U, "setup")) {
+        return fixed(w, 2U, XOCONS_CMD_USERAP_SETUP, out);
+    }
     return XOCONS_E_UNKNOWN;
 }
 
@@ -262,6 +265,7 @@ const char *xocons_help_text(void)
            "userap show\n"
            "userap off\n"
            "userap on\n"
+           "userap setup\n"
            "prov start\n"
            "prov pop\n"
            "reboot\n";

@@ -27,6 +27,9 @@ typedef struct {
  * 8..64 bytes) and "code" (10 characters); lengths after JSON unescaping, no embedded NUL. Any other
  * shape -> XOWEB_WIFI_E_SCHEMA and *out is wiped. */
 xoweb_wifi_err_t xoweb_wifi_parse(const char *body, xoweb_wifi_req_t *out);
+/* V2-13 (ADR 0034): the PUT /api/setup body of the open setup network. Same rules, but exactly the two
+ * keys "ssid" and "pass" (no setup code); out->code stays empty. */
+xoweb_wifi_err_t xoweb_wifi_parse_setup(const char *body, xoweb_wifi_req_t *out);
 /* Constant-time compare of two XOWEB_WIFI_CODE_LEN-character codes. NULL or a wrong length -> false. */
 bool xoweb_wifi_code_eq(const char *given, const char *expected);
 /* True once fails reached XOWEB_WIFI_FAIL_MAX: the route then refuses every request until reboot. */

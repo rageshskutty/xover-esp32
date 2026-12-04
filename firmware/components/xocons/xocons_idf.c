@@ -286,6 +286,9 @@ static void cons_handle_line(const char *line, size_t len)
     case XOCONS_CMD_USERAP_ON:
         cons_reply_esp(xouserap_set_enabled(true), "OK");
         break;
+    case XOCONS_CMD_USERAP_SETUP:
+        cons_reply_esp(xouserap_portal_request(), "OK");
+        break;
     case XOCONS_CMD_PROV_START:
         cons_prov_start();
         break;

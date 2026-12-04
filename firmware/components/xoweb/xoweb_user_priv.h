@@ -10,3 +10,6 @@ esp_err_t xoweb_user_route(httpd_req_t *req, xoweb_route_t route);
 esp_err_t xoweb_send_asset(httpd_req_t *req, xoweb_route_t route);
 /* A port 80 request from a user AP client: user AP table only (page assets, status, /api/user), else 404. */
 esp_err_t xoweb_user_ap_route(httpd_req_t *req);
+/* A port 80 request from a setup network client (V2-13, ADR 0034): setup table only (page, scan list, save);
+ * any other GET is answered 302 to the page so phones show it, anything else 404. */
+esp_err_t xoweb_portal_route(httpd_req_t *req);

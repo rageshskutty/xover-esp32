@@ -74,6 +74,7 @@ line is one command, at most 160 bytes. Commands on main (`xocons_help_text`):
 | `userap set <pass>` | sets the user access point passphrase (8 to 63 characters, no spaces) |
 | `userap show` | prints the user access point name, passphrase and state |
 | `userap off` / `userap on` | turns the user access point off or on (remembered) |
+| `userap setup` | opens the setup network `xover-connect` for 5 minutes (section 6.0) |
 | `prov start` | reboots into the Bluetooth Wi-Fi provisioning mode (section 4a) |
 | `prov pop` | prints the provisioning proof of possession (a secret; do not share it) |
 | `reboot` | restarts the device |
@@ -180,7 +181,27 @@ source. On your home network `http://xover.local/` works too; if your phone does
 not find that name (some older Android phones, guest networks), use the device
 address from your router's list of connected devices.
 
-**Home Wi-Fi from the page (no app).** While your phone or laptop is on `xover-XXXX`,
+**Connect the speaker to your home Wi-Fi (easiest).** When the speaker has no home
+Wi-Fi saved, or cannot reach the saved one for about 2 minutes, it opens an open
+network called **`xover-connect`** by itself, and its light blinks fast. You can also
+open it at any time: hold the BOOT button for 2 seconds, let go, and wait 3 seconds
+without pressing (the light double-blinks while it waits; then it blinks fast). Do
+not hold BOOT while powering on. Then:
+
+1. On your phone or laptop, join **`xover-connect`** (no password).
+2. The setup page opens by itself. If it does not, open `http://192.168.4.1/`.
+3. Tap your home network in the list (or type its name), type its password, tap **Save**.
+
+The setup network closes and the speaker joins your home Wi-Fi without a restart.
+Its light stays on steadily once it is connected. If the light starts blinking fast
+again after about 2 minutes, the password was wrong: join `xover-connect` again.
+Only 2.4 GHz networks work. The setup network takes one device at a time, closes
+after 5 minutes, and is open, so your password crosses the air unencrypted during
+that time; for a locked-down setup use the card below or the console. While it is
+up, the `xover-XXXX` network is off. Audio is not interrupted. Not yet verified on
+hardware.
+
+**Home Wi-Fi from the page (with the setup code).** While your phone or laptop is on `xover-XXXX`,
 the page shows a **Home Wi-Fi** card. Enter your home network name, its password
 and the 10-character setup code (console `prov pop`, the same code as the
 Bluetooth setup), then **Join this network**. The device stores the network and

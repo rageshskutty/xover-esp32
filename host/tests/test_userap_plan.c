@@ -12,7 +12,8 @@ typedef struct {
     userap_hand_t h;
     bool user_radio;    /* the user AP is really up */
     bool admin_radio;   /* the admin AP is really up */
-    bool both_seen;     /* user and admin AP were ever up together */
+    bool portal_radio;  /* the setup network is really up (ADR 0034) */
+    bool both_seen;     /* two of the three were ever up together */
     unsigned starts, stops;
     bool fail_start;
 } sim_t;
@@ -29,13 +30,21 @@ static void drain(sim_t *s)
             s->user_radio = false;
             s->stops++;
             userap_hand_done(&s->h, a, true);
+        } else if (a == USERAP_ACT_STOP_PORTAL) {
+            s->portal_radio = false;
+            userap_hand_done(&s->h, a, true);
+        } else if (a == USERAP_ACT_START_PORTAL) {
+            const bool ok = !s->fail_start;
+            s->portal_radio = ok;
+            userap_hand_done(&s->h, a, ok);
         } else {
             const bool ok = !s->fail_start;
             s->user_radio = ok;
             s->starts++;
             userap_hand_done(&s->h, a, ok);
         }
-        s->both_seen = s->both_seen || (s->user_radio && s->admin_radio);
+        s->both_seen = s->both_seen || (s->user_radio && s->admin_radio) ||
+                       (s->user_radio && s->portal_radio) || (s->portal_radio && s->admin_radio);
     }
 }
 
@@ -46,7 +55,7 @@ static void window_open(sim_t *s)
     if (userap_hand_admin_ap_allowed(&s->h)) {   /* adminwin starts its AP only if this holds */
         s->admin_radio = true;
     }
-    s->both_seen = s->both_seen || (s->user_radio && s->admin_radio);
+    s->both_seen = s->both_seen || (s->user_radio && s->admin_radio) || (s->portal_radio && s->admin_radio);
 }
 
 static void window_close(sim_t *s)
@@ -174,6 +183,85 @@ static int test_exhaustive_sequences(void)
     return 0;
 }
 
+static void ev(sim_t *s, userap_ev_t e)
+{
+    userap_hand_event(&s->h, e);
+    drain(s);
+}
+
+/* ADR 0034: the setup network replaces the user AP and gives way to the admin window. */
+static int test_portal_handover(void)
+{
+    sim_t s;
+    sim_init(&s, true);
+    ev(&s, USERAP_EV_PORTAL_OPEN);
+    CHECK(s.portal_radio && !s.user_radio && !s.both_seen);
+    CHECK(!userap_hand_admin_ap_allowed(&s.h));
+    ev(&s, USERAP_EV_PORTAL_CLOSE);
+    CHECK(!s.portal_radio && s.user_radio);
+    /* the window ends the setup network; after the window the user AP comes back, not the setup */
+    ev(&s, USERAP_EV_PORTAL_OPEN);
+    window_open(&s);
+    CHECK(!s.portal_radio && !s.user_radio && s.admin_radio && !s.both_seen);
+    window_close(&s);
+    CHECK(!s.portal_radio && s.user_radio);
+    /* no setup network while the window is open */
+    window_open(&s);
+    ev(&s, USERAP_EV_PORTAL_OPEN);
+    CHECK(!s.portal_radio && s.admin_radio);
+    window_close(&s);
+    CHECK(!s.portal_radio && s.user_radio);
+    /* user AP off: the setup network still opens, and nothing is up after it */
+    sim_init(&s, false);
+    ev(&s, USERAP_EV_PORTAL_OPEN);
+    CHECK(s.portal_radio && !s.user_radio);
+    ev(&s, USERAP_EV_PORTAL_CLOSE);
+    CHECK(!s.portal_radio && !s.user_radio);
+    /* a failed start drops the request and brings the user AP back */
+    sim_init(&s, true);
+    userap_hand_event(&s.h, USERAP_EV_PORTAL_OPEN);
+    CHECK(userap_hand_next(&s.h) == USERAP_ACT_STOP_USER);
+    userap_hand_done(&s.h, USERAP_ACT_STOP_USER, true);
+    s.user_radio = false;
+    CHECK(userap_hand_next(&s.h) == USERAP_ACT_START_PORTAL);
+    userap_hand_done(&s.h, USERAP_ACT_START_PORTAL, false);
+    CHECK(!s.h.portal && !s.h.portal_up);
+    drain(&s);
+    CHECK(s.user_radio && !s.portal_radio);
+    return 0;
+}
+
+static int test_portal_exhaustive(void)
+{
+    /* every sequence of 5 events from all six: never two APs up, and the end state follows the rank */
+    static const userap_ev_t evs[] = { USERAP_EV_WINDOW_OPEN, USERAP_EV_WINDOW_CLOSED, USERAP_EV_ENABLE,
+                                       USERAP_EV_DISABLE, USERAP_EV_PORTAL_OPEN, USERAP_EV_PORTAL_CLOSE };
+    for (unsigned en = 0U; en < 2U; en++) {
+        for (unsigned code = 0U; code < 7776U; code++) {
+            sim_t s;
+            unsigned c = code;
+            sim_init(&s, en != 0U);
+            for (unsigned k = 0U; k < 5U; k++) {
+                const userap_ev_t e = evs[c % 6U];
+                c /= 6U;
+                if (e == USERAP_EV_WINDOW_OPEN) {
+                    window_open(&s);
+                } else if (e == USERAP_EV_WINDOW_CLOSED) {
+                    window_close(&s);
+                } else {
+                    ev(&s, e);
+                }
+                CHECK(!s.both_seen);
+                CHECK(s.h.window || s.portal_radio == s.h.portal);
+            }
+            window_close(&s);
+            CHECK(s.portal_radio == s.h.portal);
+            CHECK(s.user_radio == (s.h.enabled && !s.h.portal));
+        }
+    }
+    return 0;
+}
+
 static int test_pass_and_ssid(void)
 {
     char p63[64];
@@ -213,7 +301,8 @@ static int test_pass_and_ssid(void)
 int main(void)
 {
     if (test_boot_and_toggle() || test_never_both() || test_back_after_every_close_reason() ||
-        test_start_failure() || test_exhaustive_sequences() || test_pass_and_ssid()) {
+        test_start_failure() || test_exhaustive_sequences() || test_portal_handover() ||
+        test_portal_exhaustive() || test_pass_and_ssid()) {
         return 1;
     }
     printf("PASS: test_userap_plan\n");

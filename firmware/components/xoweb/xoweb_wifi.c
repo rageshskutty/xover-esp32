@@ -5,7 +5,8 @@
 
 #include "cJSON.h"
 
-#define KEY_COUNT 3
+#define KEY_COUNT       3
+#define KEY_COUNT_SETUP 2
 
 /* Copies a JSON string member of 1..max (or 0 if allow_empty) bytes into out; false on any other shape. */
 static bool take_str(const cJSON *obj, const char *key, char *out, size_t max, size_t min_set, bool allow_empty)
@@ -32,7 +33,7 @@ static bool has_nul_escape(const char *body)
     return strstr(body, "\\u0000") != NULL;
 }
 
-xoweb_wifi_err_t xoweb_wifi_parse(const char *body, xoweb_wifi_req_t *out)
+static xoweb_wifi_err_t parse(const char *body, xoweb_wifi_req_t *out, bool with_code)
 {
     if (out == NULL) {
         return XOWEB_WIFI_E_SCHEMA;
@@ -42,11 +43,11 @@ xoweb_wifi_err_t xoweb_wifi_parse(const char *body, xoweb_wifi_req_t *out)
         return XOWEB_WIFI_E_SCHEMA;
     }
     cJSON *root = cJSON_Parse(body);
-    bool ok = cJSON_IsObject(root) && cJSON_GetArraySize(root) == KEY_COUNT;
-    /* three members and all three names present means no unknown and no duplicate key */
+    bool ok = cJSON_IsObject(root) && cJSON_GetArraySize(root) == (with_code ? KEY_COUNT : KEY_COUNT_SETUP);
+    /* as many members as names, and every name present, means no unknown and no duplicate key */
     ok = ok && take_str(root, "ssid", out->ssid, XOWEB_WIFI_SSID_MAX, 1U, false);
     ok = ok && take_str(root, "pass", out->pass, XOWEB_WIFI_PASS_MAX, XOWEB_WIFI_PASS_MIN, true);
-    ok = ok && take_str(root, "code", out->code, XOWEB_WIFI_CODE_LEN, XOWEB_WIFI_CODE_LEN, false);
+    ok = ok && (!with_code || take_str(root, "code", out->code, XOWEB_WIFI_CODE_LEN, XOWEB_WIFI_CODE_LEN, false));
     if (root != NULL) {
         /* cJSON holds a copy of the password: overwrite it before the memory goes back to the heap */
         const cJSON *p = cJSON_GetObjectItemCaseSensitive(root, "pass");
@@ -60,6 +61,16 @@ xoweb_wifi_err_t xoweb_wifi_parse(const char *body, xoweb_wifi_req_t *out)
         return XOWEB_WIFI_E_SCHEMA;
     }
     return XOWEB_WIFI_OK;
+}
+
+xoweb_wifi_err_t xoweb_wifi_parse(const char *body, xoweb_wifi_req_t *out)
+{
+    return parse(body, out, true);
+}
+
+xoweb_wifi_err_t xoweb_wifi_parse_setup(const char *body, xoweb_wifi_req_t *out)
+{
+    return parse(body, out, false);
 }
 
 bool xoweb_wifi_code_eq(const char *given, const char *expected)

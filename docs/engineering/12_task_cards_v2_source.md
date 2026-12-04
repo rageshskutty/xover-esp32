@@ -135,6 +135,29 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
   path: rejected bodies and wrong codes store nothing), X2 (no secret logged or returned, buffers
   wiped), X3 (512-byte body, strict keys; the 64-character password is the ADR 0033 deviation), C5.
 
+## V2-13 Open setup network `xover-connect` (captive page)
+- **Maintainer, 2026-12-04:** "This current setup is difficult"; accepted ("Ok") an open setup
+  network whose page opens by itself, without the user AP passphrase or a setup code.
+- **Opus. Branch `task/V2-13-setup-portal`. ADR 0034.**
+- **Create / change:**
+  - `portal_plan.c/.h` (pure, xouserap): when the setup network opens and closes, the DNS answer,
+    the scan list (merge, sort, JSON);
+  - `userap_plan`: the setup network in the soft-AP hand-over (admin window > setup > user AP);
+  - `xouserap_idf.c`: the setup task (triggers, DNS on UDP 53, scan, close after save, join);
+  - `xonet_ap_start_setup` (open, visible, 1 client, APSTA, station retries held);
+  - xoweb: the portal route table (`GET /`, `GET /api/scan`, `PUT /api/setup`, other GETs `302`),
+    `xoweb_wifi_parse_setup`; `web/setup.html`;
+  - `prov_gesture`: hold 2 s, release, wait 3 s opens the setup network; `adminwin`: LED fast blink
+    in setup, steady when the station is connected; console `userap setup`;
+  - docs/api.md, docs/user-guide.md, docs/design.md.
+- **Tests:** `test_portal_plan` (triggers, timeouts, re-arm; DNS answers and rejected queries;
+  scan merge and JSON escaping), `test_userap_plan` (setup in the hand-over), `test_route_userap`
+  (portal table, pick table), `test_xoweb_wifi` (setup body), `test_prov_gesture` (portal event),
+  `test_xocons_parse`. Target build with `-Werror`. On the board UNVERIFIED unless run.
+- **Rules:** S2, S4, S7 untouched (no audio, output or protection path; the setup table serves no
+  configuration route), S6 (rejected bodies store nothing), X2 (password never logged), X3 (512-byte
+  body, strict keys, bounded DNS parse), C5 (ADR 0034).
+
 ## V2-10b USB config drive
 - **Maintainer, 2026-12-04:** "can we copy the json to the file system using usb if i connect it
   to laptop and configure esp32"; to follow V2-10a.

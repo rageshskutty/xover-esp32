@@ -13,7 +13,8 @@ typedef enum { XOWEB_ROUTE_UNKNOWN = 0, XOWEB_ROUTE_INDEX, XOWEB_ROUTE_STATUS, X
                XOWEB_ROUTE_CONFIG_PUT, XOWEB_ROUTE_CONFIG_COMMIT, XOWEB_ROUTE_RESPONSE,
                XOWEB_ROUTE_ADMIN_PAGE, XOWEB_ROUTE_ADMIN_CONFIG_PUT, XOWEB_ROUTE_USER_GET,
                XOWEB_ROUTE_USER_PUT, XOWEB_ROUTE_MANIFEST, XOWEB_ROUTE_ICON,
-               XOWEB_ROUTE_WIFI_GET, XOWEB_ROUTE_WIFI_PUT } xoweb_route_t;
+               XOWEB_ROUTE_WIFI_GET, XOWEB_ROUTE_WIFI_PUT, XOWEB_ROUTE_PORTAL_PAGE, XOWEB_ROUTE_PORTAL_SCAN,
+               XOWEB_ROUTE_PORTAL_SETUP } xoweb_route_t;
 typedef enum { XOWEB_BODY_OK = 0, XOWEB_BODY_E_TOO_LARGE, XOWEB_BODY_E_MEDIA, XOWEB_BODY_E_EMPTY } xoweb_body_err_t;
 
 /* Path compare ignores everything from the first '?'. NULL uri -> UNKNOWN. */
@@ -23,9 +24,13 @@ xoweb_route_t xoweb_route(xoweb_method_t m, const char *uri, bool admin_server);
  * never in it. */
 xoweb_route_t xoweb_route_userap(xoweb_method_t m, const char *uri);
 bool xoweb_route_on_userap(xoweb_route_t r); /* INDEX, STATUS, USER_GET, USER_PUT, MANIFEST, ICON, WIFI_GET, WIFI_PUT */
+/* Setup network table (V2-13, ADR 0034): GET / (PORTAL_PAGE), GET /api/scan (PORTAL_SCAN), PUT /api/setup
+ * (PORTAL_SETUP); anything else UNKNOWN (the glue answers a GET with a 302 to the page). No other route,
+ * so a setup client never reaches the configuration, /api/user, /api/wifi or the admin routes. */
+xoweb_route_t xoweb_route_portal(xoweb_method_t m, const char *uri);
 bool xoweb_route_needs_token(xoweb_route_t r); /* CONFIG_PUT, CONFIG_COMMIT, ADMIN_CONFIG_PUT; the user routes need none */
-bool xoweb_route_has_body(xoweb_route_t r);    /* CONFIG_PUT, ADMIN_CONFIG_PUT, USER_PUT, WIFI_PUT */
-/* Body routes: content_len 0 -> E_EMPTY, > 32768 (USER_PUT: > 256, WIFI_PUT: > 512) -> E_TOO_LARGE, content_type not
+bool xoweb_route_has_body(xoweb_route_t r);    /* CONFIG_PUT, ADMIN_CONFIG_PUT, USER_PUT, WIFI_PUT, PORTAL_SETUP */
+/* Body routes: content_len 0 -> E_EMPTY, > 32768 (USER_PUT: > 256, WIFI_PUT and PORTAL_SETUP: > 512) -> E_TOO_LARGE, content_type not
  * "application/json" (case-insensitive, optional ";..." suffix, NULL counts as wrong) -> E_MEDIA.
  * Non-body routes: content_len > 0 -> E_TOO_LARGE, type ignored. */
 xoweb_body_err_t xoweb_check_body(xoweb_route_t r, size_t content_len, const char *content_type);
@@ -35,9 +40,10 @@ int xoweb_http_status(const char *err_name);
 size_t xoweb_err_body(const char *err_name, char *out, size_t cap);
 bool xoweb_request_on_sta(uint32_t local_ip, uint32_t sta_ip); /* sta_ip != 0 && local == sta */
 /* Port 80 serves both interfaces (ADR 0028 amendment): which route table a request may use. */
-typedef enum { XOWEB_TABLE_NONE = 0, XOWEB_TABLE_STA, XOWEB_TABLE_USERAP } xoweb_table_t;
-/* on_sta -> STA; else a soft-AP client while the user AP is up -> USERAP; else NONE (admin AP clients too). */
-xoweb_table_t xoweb_pick_table(bool on_sta, bool from_ap, bool userap_up);
+typedef enum { XOWEB_TABLE_NONE = 0, XOWEB_TABLE_STA, XOWEB_TABLE_USERAP, XOWEB_TABLE_PORTAL } xoweb_table_t;
+/* on_sta -> STA; else a soft-AP client while the setup network is up -> PORTAL (ADR 0034), while the
+ * user AP is up -> USERAP; else NONE (admin AP clients too). */
+xoweb_table_t xoweb_pick_table(bool on_sta, bool from_ap, bool userap_up, bool portal_up);
 /* "?id=<[A-Za-z0-9_-]{1,31}>" with no other parameter -> true and id copied (NUL). */
 bool xoweb_query_id(const char *uri, char *id, size_t cap);
 

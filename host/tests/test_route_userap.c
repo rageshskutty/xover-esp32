@@ -58,7 +58,7 @@ static int test_admin_routes_never_on_user_ap(void)
 static int test_allowed_on_user_ap_predicate(void)
 {
     /* every route id: only index, status and the two user routes may be served on the user AP */
-    for (int r = (int)XOWEB_ROUTE_UNKNOWN; r <= (int)XOWEB_ROUTE_WIFI_PUT; r++) {
+    for (int r = (int)XOWEB_ROUTE_UNKNOWN; r <= (int)XOWEB_ROUTE_PORTAL_SETUP; r++) {
         const xoweb_route_t id = (xoweb_route_t)r;
         const bool want = id == XOWEB_ROUTE_INDEX || id == XOWEB_ROUTE_STATUS || id == XOWEB_ROUTE_USER_GET ||
                           id == XOWEB_ROUTE_USER_PUT || id == XOWEB_ROUTE_MANIFEST || id == XOWEB_ROUTE_ICON ||
@@ -134,12 +134,56 @@ static int test_wifi_routes(void)
  * the soft-AP (user AP down), its clients get nothing on port 80. */
 static int test_port80_table_choice(void)
 {
-    CHECK(xoweb_pick_table(true, false, false) == XOWEB_TABLE_STA);
-    CHECK(xoweb_pick_table(true, false, true) == XOWEB_TABLE_STA);
-    CHECK(xoweb_pick_table(false, true, true) == XOWEB_TABLE_USERAP);
-    CHECK(xoweb_pick_table(false, true, false) == XOWEB_TABLE_NONE);  /* admin AP clients */
-    CHECK(xoweb_pick_table(false, false, true) == XOWEB_TABLE_NONE);
-    CHECK(xoweb_pick_table(false, false, false) == XOWEB_TABLE_NONE);
+    CHECK(xoweb_pick_table(true, false, false, false) == XOWEB_TABLE_STA);
+    CHECK(xoweb_pick_table(true, false, true, false) == XOWEB_TABLE_STA);
+    CHECK(xoweb_pick_table(false, true, true, false) == XOWEB_TABLE_USERAP);
+    CHECK(xoweb_pick_table(false, true, false, false) == XOWEB_TABLE_NONE);  /* admin AP clients */
+    CHECK(xoweb_pick_table(false, false, true, false) == XOWEB_TABLE_NONE);
+    CHECK(xoweb_pick_table(false, false, false, false) == XOWEB_TABLE_NONE);
+    /* ADR 0034: setup clients get the setup table only; the station keeps its own table */
+    CHECK(xoweb_pick_table(false, true, false, true) == XOWEB_TABLE_PORTAL);
+    CHECK(xoweb_pick_table(false, true, true, true) == XOWEB_TABLE_PORTAL);
+    CHECK(xoweb_pick_table(true, false, false, true) == XOWEB_TABLE_STA);
+    CHECK(xoweb_pick_table(false, false, false, true) == XOWEB_TABLE_NONE);
+    return 0;
+}
+
+/* V2-13 (ADR 0034): the open setup network serves its page, the scan list and the save route, nothing
+ * else. No configuration, user, Wi-Fi (code-protected) or admin route is reachable from it, and the
+ * setup routes are on no other table. */
+static int test_portal_routes(void)
+{
+    CHECK(xoweb_route_portal(XOWEB_M_GET, "/") == XOWEB_ROUTE_PORTAL_PAGE);
+    CHECK(xoweb_route_portal(XOWEB_M_GET, "/?x=1") == XOWEB_ROUTE_PORTAL_PAGE);
+    CHECK(xoweb_route_portal(XOWEB_M_GET, "/api/scan") == XOWEB_ROUTE_PORTAL_SCAN);
+    CHECK(xoweb_route_portal(XOWEB_M_PUT, "/api/setup") == XOWEB_ROUTE_PORTAL_SETUP);
+    static const char *const others[] = {"/api/config", "/api/config/commit", "/api/user", "/api/wifi",
+                                         "/api/status", "/api/response", "/admin", "/admin/config",
+                                         "/generate_204", "/hotspot-detect.html", "/api/setup/", "/api/scanx"};
+    static const xoweb_method_t methods[] = {XOWEB_M_GET, XOWEB_M_PUT, XOWEB_M_POST, XOWEB_M_OTHER};
+    for (size_t p = 0U; p < sizeof others / sizeof others[0]; p++) {
+        for (size_t m = 0U; m < sizeof methods / sizeof methods[0]; m++) {
+            CHECK(xoweb_route_portal(methods[m], others[p]) == XOWEB_ROUTE_UNKNOWN);
+        }
+    }
+    CHECK(xoweb_route_portal(XOWEB_M_POST, "/api/setup") == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route_portal(XOWEB_M_GET, "/api/setup") == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route_portal(XOWEB_M_PUT, "/") == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route_portal(XOWEB_M_GET, NULL) == XOWEB_ROUTE_UNKNOWN);
+    /* not on the station, admin or user AP tables */
+    CHECK(xoweb_route(XOWEB_M_PUT, "/api/setup", false) == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route(XOWEB_M_PUT, "/api/setup", true) == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route_userap(XOWEB_M_PUT, "/api/setup") == XOWEB_ROUTE_UNKNOWN);
+    CHECK(xoweb_route_userap(XOWEB_M_GET, "/api/scan") == XOWEB_ROUTE_UNKNOWN);
+    CHECK(!xoweb_route_on_userap(XOWEB_ROUTE_PORTAL_SETUP));
+    /* no token, 512-byte JSON body */
+    CHECK(!xoweb_route_needs_token(XOWEB_ROUTE_PORTAL_SETUP));
+    CHECK(xoweb_route_has_body(XOWEB_ROUTE_PORTAL_SETUP) && !xoweb_route_has_body(XOWEB_ROUTE_PORTAL_SCAN));
+    CHECK(xoweb_check_body(XOWEB_ROUTE_PORTAL_SETUP, 512U, "application/json") == XOWEB_BODY_OK);
+    CHECK(xoweb_check_body(XOWEB_ROUTE_PORTAL_SETUP, 513U, "application/json") == XOWEB_BODY_E_TOO_LARGE);
+    CHECK(xoweb_check_body(XOWEB_ROUTE_PORTAL_SETUP, 0U, "application/json") == XOWEB_BODY_E_EMPTY);
+    CHECK(xoweb_check_body(XOWEB_ROUTE_PORTAL_SETUP, 10U, "text/plain") == XOWEB_BODY_E_MEDIA);
+    CHECK(xoweb_check_body(XOWEB_ROUTE_PORTAL_SCAN, 1U, NULL) == XOWEB_BODY_E_TOO_LARGE);
     return 0;
 }
 
@@ -147,7 +191,8 @@ int main(void)
 {
     if (test_user_routes_on_both_servers() || test_no_token_for_user_routes() ||
         test_admin_routes_never_on_user_ap() || test_allowed_on_user_ap_predicate() ||
-        test_user_put_body_bounds() || test_port80_table_choice() || test_app_assets() || test_wifi_routes()) {
+        test_user_put_body_bounds() || test_port80_table_choice() || test_app_assets() || test_wifi_routes() ||
+        test_portal_routes()) {
         return 1;
     }
     printf("PASS: test_route_userap\n");

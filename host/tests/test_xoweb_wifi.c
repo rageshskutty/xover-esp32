@@ -113,6 +113,35 @@ static int test_attempt_limit(void)
     return 0;
 }
 
+/* V2-13 (ADR 0034): the setup network body has exactly ssid and pass; a code or any other key is refused. */
+static int test_setup_body(void)
+{
+    xoweb_wifi_req_t r;
+    CHECK(xoweb_wifi_parse_setup("{\"ssid\":\"Home\",\"pass\":\"secret123\"}", &r) == XOWEB_WIFI_OK);
+    CHECK(strcmp(r.ssid, "Home") == 0 && strcmp(r.pass, "secret123") == 0 && r.code[0] == '\0');
+    CHECK(xoweb_wifi_parse_setup("{\"pass\":\"\",\"ssid\":\"Cafe\"}", &r) == XOWEB_WIFI_OK);
+    static const char *const bad[] = {
+        NULL, "", "{}", "[]",
+        "{\"ssid\":\"a\",\"pass\":\"\",\"code\":\"" CODE "\"}",   /* the coded body is not this one */
+        "{\"ssid\":\"a\"}",
+        "{\"pass\":\"12345678\"}",
+        "{\"ssid\":\"a\",\"ssid\":\"b\"}",
+        "{\"ssid\":\"a\",\"pass\":\"1234567\"}",                      /* 7-character password */
+        "{\"ssid\":\"\",\"pass\":\"\"}",
+        "{\"ssid\":\"a\\u0000b\",\"pass\":\"\"}",
+        "{\"ssid\":\"a\",\"pass\":12345678}",
+        "{\"ssid\":\"a\",\"x\":\"\"}",
+    };
+    for (size_t i = 0U; i < sizeof bad / sizeof bad[0]; i++) {
+        (void)memset(&r, 'z', sizeof r);
+        CHECK(xoweb_wifi_parse_setup(bad[i], &r) == XOWEB_WIFI_E_SCHEMA);
+        CHECK(r.ssid[0] == '\0' && r.pass[0] == '\0' && r.code[0] == '\0');
+    }
+    /* and the coded route still refuses a body without the code */
+    CHECK(xoweb_wifi_parse("{\"ssid\":\"Home\",\"pass\":\"secret123\"}", &r) == XOWEB_WIFI_E_SCHEMA);
+    return 0;
+}
+
 int main(void)
 {
     int fails = 0;
@@ -121,6 +150,7 @@ int main(void)
     fails += test_shape();
     fails += test_code_compare();
     fails += test_attempt_limit();
+    fails += test_setup_body();
     if (fails == 0) {
         printf("test_xoweb_wifi: all passed\n");
     }

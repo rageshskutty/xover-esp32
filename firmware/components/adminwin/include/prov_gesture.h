@@ -6,7 +6,9 @@
  *
  * Hold the button 2 s and release before 5 s (LED: double blink, armed);
  * within 3 s press and hold again for 2 s (LED steady, one-shot event).
- * Anything else cancels. A first hold that reaches ADMINWIN_HOLD_MS is the
+ * Anything else cancels. If no second press comes within the 3 s, the
+ * setup network is requested instead (ADR 0034, prov_gesture_take_portal).
+ * A first hold that reaches ADMINWIN_HOLD_MS is the
  * admin hold and never fires the gesture. The second press belongs to the
  * gesture: prov_gesture_consumed() is true for it, and the glue must feed
  * adminwin_button() with (pressed && !consumed) so it can never start an
@@ -49,6 +51,7 @@ typedef struct {
     bool consumed;
     bool fired;       /* the event was raised for the current press */
     bool event;       /* one-shot, cleared by prov_gesture_take_event */
+    bool portal;      /* one-shot, cleared by prov_gesture_take_portal (ADR 0034) */
     uint32_t since_ms; /* press edge (FIRST_DOWN, SECOND_DOWN) or release (GAP) */
 } prov_gesture_t;
 
@@ -64,9 +67,18 @@ bool prov_gesture_consumed(const prov_gesture_t *g);
 /* True once after the gesture completed; clears the event. */
 bool prov_gesture_take_event(prov_gesture_t *g);
 
+/* True once after a first hold whose 3 s wait ended without a second press: open the setup network
+ * (ADR 0034). Clears the request. */
+bool prov_gesture_take_portal(prov_gesture_t *g);
+
 prov_gesture_led_t prov_gesture_led(const prov_gesture_t *g, uint32_t now_ms);
 
 /* LED level (true = lit) of a pattern at a time since the pattern started. */
 bool prov_gesture_led_level(prov_gesture_led_t pattern, uint32_t elapsed_ms);
+
+/* Status LED when no admin or gesture pattern shows (ADR 0034): fast blink (PROV_GESTURE_SETUP_BLINK_MS on,
+ * the same off) while the setup network is up, steady while the station is connected, else off. */
+#define PROV_GESTURE_SETUP_BLINK_MS 250U
+bool prov_gesture_status_level(bool setup_up, bool sta_connected, uint32_t now_ms);
 
 #endif /* PROV_GESTURE_H */

@@ -11,7 +11,8 @@ typedef enum { XOCONS_CMD_NONE = 0, XOCONS_CMD_HELP, XOCONS_CMD_STATUS, XOCONS_C
                XOCONS_CMD_WIFI_CLEAR, XOCONS_CMD_TOKEN_SET, XOCONS_CMD_TOKEN_GEN,
                XOCONS_CMD_TOKEN_CLEAR, XOCONS_CMD_ADMIN_ARM, XOCONS_CMD_REBOOT, XOCONS_CMD_USERAP_SET,
                XOCONS_CMD_USERAP_SHOW, XOCONS_CMD_USERAP_OFF, XOCONS_CMD_USERAP_ON,
-               XOCONS_CMD_PROV_START, XOCONS_CMD_PROV_POP } xocons_cmd_t;
+               XOCONS_CMD_PROV_START, XOCONS_CMD_PROV_POP,
+               XOCONS_CMD_USERAP_SETUP /* V2-13: open the setup network (ADR 0034) */ } xocons_cmd_t;
 typedef struct {
     xocons_cmd_t cmd;
     char ssid[XOCONS_SSID_MAX + 1U];

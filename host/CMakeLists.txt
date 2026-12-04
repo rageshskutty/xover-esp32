@@ -572,6 +572,12 @@ target_include_directories(test_userap_plan PRIVATE
 )
 target_link_libraries(test_userap_plan PRIVATE userap_plan adminwin)
 add_test(NAME test_userap_plan COMMAND test_userap_plan)
+# V2-13 setup network (ADR 0034): pure triggers, DNS answer and scan list.
+add_library(portal_plan STATIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xouserap/portal_plan.c)
+target_include_directories(portal_plan PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xouserap/include)
+add_executable(test_portal_plan tests/test_portal_plan.c)
+target_link_libraries(test_portal_plan PRIVATE portal_plan)
+add_test(NAME test_portal_plan COMMAND test_portal_plan)
 add_executable(test_xosrc tests/test_xosrc.c)
 target_link_libraries(test_xosrc PRIVATE xoapp_pure)
 add_test(NAME test_xosrc COMMAND test_xosrc)

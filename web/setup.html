@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>xover Wi-Fi setup</title>
+<style>
+:root{--bg:#f2f3f6;--card:#fff;--fg:#15171b;--mut:#666d78;--line:#e3e5ea;--acc:#2f7cf6;--bad:#c62828;--good:#1b873f;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1014;--card:#191c22;--fg:#eef0f4;--mut:#9aa2ae;--line:#2a2f38;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:440px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:22px;margin:4px 0 4px}
+p{margin:6px 0;color:var(--mut)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px}
+.net{display:flex;align-items:center;justify-content:space-between;width:100%;padding:12px 10px;border:0;border-bottom:1px solid var(--line);background:none;color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.net:last-child{border-bottom:0}
+.net.on{background:rgba(47,124,246,.12);border-radius:8px}
+.bars{color:var(--mut);font-size:13px;white-space:nowrap;margin-left:10px}
+label{display:block;font-size:14px;color:var(--mut);margin:12px 0 4px}
+input{width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--mut)}
+.row input{width:auto}
+button.go{width:100%;margin-top:16px;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:600 17px system-ui,sans-serif;cursor:pointer}
+button.go:disabled{opacity:.5}
+#msg{margin-top:12px;min-height:1.4em}
+.bad{color:var(--bad)}.good{color:var(--good)}
+small{color:var(--mut)}
+</style>
+</head>
+<body>
+<main>
+<h1>Connect your speaker to Wi-Fi</h1>
+<p>Pick your home network, type its password and tap Save.</p>
+<div class="card">
+<div id="list"><p>Looking for networks…</p></div>
+<label for="ssid">Network name</label>
+<input id="ssid" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false">
+<label for="pass">Password</label>
+<input id="pass" type="password" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false">
+<div class="row"><input id="show" type="checkbox"><label for="show" style="margin:0">Show password</label></div>
+<button class="go" id="save">Save</button>
+<div id="msg"></div>
+</div>
+<p><small>This setup network is open and closes after 5 minutes or when you save. Your password is sent
+to the speaker over it without encryption, so set up while nobody unknown is nearby.</small></p>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+function say(text, cls) { const m = $("msg"); m.textContent = text; m.className = cls || ""; }
+function bars(rssi) { return rssi >= -55 ? "strong" : rssi >= -70 ? "good" : "weak"; }
+function pick(btn, ap) {
+  document.querySelectorAll(".net").forEach(b => b.classList.remove("on"));
+  btn.classList.add("on");
+  $("ssid").value = ap.ssid;
+  $("pass").value = "";
+  if (ap.open) { say("This network has no password.", ""); } else { say("", ""); $("pass").focus(); }
+}
+async function loadList() {
+  const list = $("list");
+  try {
+    const r = await fetch("/api/scan", {cache: "no-store"});
+    const j = await r.json();
+    list.textContent = "";
+    if (!j.aps || j.aps.length === 0) {
+      const p = document.createElement("p");
+      p.textContent = "No networks found. Type the name below.";
+      list.appendChild(p);
+      return;
+    }
+    j.aps.forEach(ap => {
+      const b = document.createElement("button");
+      b.className = "net";
+      b.type = "button";
+      const n = document.createElement("span");
+      n.textContent = ap.ssid;
+      const s = document.createElement("span");
+      s.className = "bars";
+      s.textContent = (ap.open ? "open · " : "") + bars(ap.rssi);
+      b.appendChild(n);
+      b.appendChild(s);
+      b.onclick = () => pick(b, ap);
+      list.appendChild(b);
+    });
+  } catch (e) {
+    list.textContent = "";
+    const p = document.createElement("p");
+    p.textContent = "Could not list networks. Type the name below.";
+    list.appendChild(p);
+  }
+}
+$("show").onchange = () => { $("pass").type = $("show").checked ? "text" : "password"; };
+$("save").onclick = async () => {
+  const ssid = $("ssid").value;
+  const pass = $("pass").value;
+  const ssidLen = new TextEncoder().encode(ssid).length;
+  const passLen = new TextEncoder().encode(pass).length;
+  if (ssidLen < 1 || ssidLen > 32) { say("Enter the network name (up to 32 characters).", "bad"); return; }
+  if (passLen !== 0 && (passLen < 8 || passLen > 64)) { say("Wi-Fi passwords have 8 to 64 characters.", "bad"); return; }
+  $("save").disabled = true;
+  say("Saving…", "");
+  try {
+    const r = await fetch("/api/setup", {method: "PUT", headers: {"Content-Type": "application/json"},
+                                         body: JSON.stringify({ssid: ssid, pass: pass})});
+    if (r.ok) {
+      $("pass").value = "";
+      say("Saved. The speaker now joins \"" + ssid + "\" and this setup network closes. " +
+          "Its light goes steady when it is connected. If the light blinks fast again in about 2 minutes, " +
+          "the password was wrong: join xover-connect again and retry.", "good");
+      return;
+    }
+    say("The speaker did not accept this (" + r.status + "). Check the name and password.", "bad");
+  } catch (e) {
+    say("No answer from the speaker. Join xover-connect again and retry.", "bad");
+  }
+  $("save").disabled = false;
+};
+loadList();
+</script>
+</body>
+</html>

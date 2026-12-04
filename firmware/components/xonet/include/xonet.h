@@ -18,6 +18,9 @@ esp_err_t xonet_ap_start(const char *ssid, uint8_t channel);
  * channel as given (the STA channel wins in APSTA), up to max_stations clients. Same single soft-AP as
  * the admin AP: stop one before starting the other. */
 esp_err_t xonet_ap_start_wpa2(const char *ssid, const char *pass, uint8_t channel, uint8_t max_stations);
+/* Setup network (ADR 0034, V2-13): visible, open, up to max_stations clients, always APSTA so the station
+ * can scan. The station does not join or retry while it is up. Same single soft-AP as the others. */
+esp_err_t xonet_ap_start_setup(const char *ssid, uint8_t channel, uint8_t max_stations);
 esp_err_t xonet_ap_stop(void);                 /* back to STA (or Wi-Fi off without credentials) */
 uint32_t xonet_sta_ip(void);                   /* network byte order as lwIP stores it; 0 if none */
 uint32_t xonet_ap_ip(void);

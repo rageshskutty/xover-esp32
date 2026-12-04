@@ -1,6 +1,9 @@
 /*
  * User access point glue (ADR 0028 decision 4, V2-06). Core 0 only. The pure rules (hand-over with the
  * admin window, passphrase, SSID) are in userap_plan.c. Behaviour on hardware is UNVERIFIED.
+ * The setup network `xover-connect` (ADR 0034, V2-13) shares the soft-AP: its task runs the triggers of
+ * portal_plan.c, answers DNS on UDP 53 for setup clients, scans once when it opens and joins the stored
+ * network after a save.
  */
 #include "xouserap.h"
 
@@ -13,12 +16,17 @@
 #include "esp_log.h"
 #include "esp_mac.h"
 #include "esp_random.h"
+#include "esp_timer.h"
+#include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "lwip/sockets.h"
 #include "nvs.h"
 #include "sdkconfig.h"
 
 #include "adminwin_idf.h"
+#include "portal_plan.h"
 #include "userap_plan.h"
 #include "xonet.h"
 #include "xosec_nvs.h"
@@ -31,6 +39,15 @@
 #define MAC_BYTES        6U
 #define USER_MAX_STATIONS 4U
 #define LOCK_WAIT_MS     2000U
+#define SETUP_STACK      4096U
+#define SETUP_PRIO       3U       /* below the httpd task (5), above idle */
+#define SETUP_CORE       0
+#define SETUP_TICK_MS    200U     /* trigger tick and DNS receive timeout */
+#define DNS_PORT         53U
+#define SCAN_RECORDS     24U
+#define SCAN_TRIES       3U
+#define US_PER_MS        1000LL
+#define MS_PER_TICK_US   1000U
 
 static userap_hand_t s_hand;
 static char s_pass[PASS_CAP];
@@ -39,6 +56,14 @@ static SemaphoreHandle_t s_mx;
 static StaticSemaphore_t s_mx_storage;
 static bool s_started;
 static atomic_bool s_up;   /* read by the port 80 handler (xoweb) */
+static atomic_bool s_portal_up;     /* the setup network is up (port 80 and DNS serve its clients) */
+static atomic_bool s_portal_req;    /* button or console asked for it */
+static atomic_bool s_portal_saved;  /* the page stored a network */
+static unsigned s_scan_tries;       /* scans left for the current setup network (setup task only) */
+static portal_ap_t s_scan[PORTAL_SCAN_MAX];
+static size_t s_scan_n;             /* s_scan and s_scan_n are guarded by s_mx */
+static wifi_ap_record_t s_records[SCAN_RECORDS];  /* setup task only */
+static portal_ap_t s_found[SCAN_RECORDS];         /* setup task only */
 
 bool xouserap_is_up(void)
 {
@@ -115,6 +140,32 @@ static void user_stop(void)
     }
 }
 
+static void portal_stop(void)
+{
+    atomic_store(&s_portal_up, false); /* port 80 and DNS stop serving setup clients first */
+    const esp_err_t rc = xonet_ap_stop();
+    if (rc != ESP_OK) {
+        ESP_LOGE(TAG, "xonet_ap_stop: %s", esp_err_to_name(rc));
+    }
+    ESP_LOGI(TAG, "setup network closed");
+}
+
+static bool portal_start(void)
+{
+    const esp_err_t rc =
+        xonet_ap_start_setup(PORTAL_SSID, (uint8_t)CONFIG_XOVER_ADMIN_AP_CHANNEL, (uint8_t)PORTAL_MAX_STATIONS);
+    if (rc != ESP_OK) {
+        ESP_LOGE(TAG, "setup network start failed: %s", esp_err_to_name(rc));
+        portal_stop();
+        return false;
+    }
+    s_scan_tries = SCAN_TRIES;
+    atomic_store(&s_portal_up, true);
+    ESP_LOGI(TAG, "setup network up: SSID \"%s\" (open, 1 client, 5 min), page on port 80", PORTAL_SSID);
+    log_heap("setup network up");
+    return true;
+}
+
 static bool user_start(void)
 {
     const esp_err_t rc =
@@ -141,6 +192,11 @@ static void run_plan(void)
         if (a == USERAP_ACT_STOP_USER) {
             user_stop();
             userap_hand_done(&s_hand, a, true);
+        } else if (a == USERAP_ACT_STOP_PORTAL) {
+            portal_stop();
+            userap_hand_done(&s_hand, a, true);
+        } else if (a == USERAP_ACT_START_PORTAL) {
+            userap_hand_done(&s_hand, a, portal_start());
         } else {
             userap_hand_done(&s_hand, a, user_start());
         }
@@ -179,6 +235,171 @@ static void after_admin_ap(void)
     event(USERAP_EV_WINDOW_CLOSED);
 }
 
+/* ---- setup network task ---- */
+
+static uint32_t now_ms(void)
+{
+    return (uint32_t)(esp_timer_get_time() / US_PER_MS);
+}
+
+/* One blocking scan (about 2 s) right after the setup network opened; the list is kept for the page. */
+static void portal_scan(void)
+{
+    s_scan_tries--;
+    wifi_scan_config_t cfg;
+    (void)memset(&cfg, 0, sizeof cfg);
+    esp_err_t rc = esp_wifi_scan_start(&cfg, true);
+    uint16_t n = (uint16_t)SCAN_RECORDS;
+    if (rc == ESP_OK) {
+        rc = esp_wifi_scan_get_ap_records(&n, s_records);
+    }
+    if (rc != ESP_OK) {
+        ESP_LOGW(TAG, "setup scan: %s (%u tries left)", esp_err_to_name(rc), s_scan_tries);
+        return;
+    }
+    s_scan_tries = 0U;
+    for (size_t i = 0U; i < n; i++) {
+        (void)memset(&s_found[i], 0, sizeof s_found[i]);
+        (void)memcpy(s_found[i].ssid, s_records[i].ssid, PORTAL_SSID_MAX); /* ssid[32] stays NUL */
+        s_found[i].rssi = s_records[i].rssi;
+        s_found[i].open = (s_records[i].authmode == WIFI_AUTH_OPEN);
+    }
+    if (lock()) {
+        s_scan_n = portal_scan_merge(s_found, n, s_scan, PORTAL_SCAN_MAX);
+        ESP_LOGI(TAG, "setup scan: %u networks", (unsigned)s_scan_n);
+        (void)xSemaphoreGive(s_mx);
+    }
+}
+
+/* Answers one DNS query from a setup client with the setup address. */
+static void dns_serve(int sock)
+{
+    static uint8_t q[PORTAL_DNS_MAX];
+    static uint8_t a[PORTAL_DNS_MAX];
+    struct sockaddr_in from;
+    socklen_t flen = sizeof from;
+    const int n = recvfrom(sock, q, sizeof q, 0, (struct sockaddr *)&from, &flen);
+    const uint32_t ip = xonet_ap_ip();
+    const uint32_t mask = xonet_ap_mask();
+    if (n <= 0 || !atomic_load(&s_portal_up) || ip == 0U || (from.sin_addr.s_addr & mask) != (ip & mask)) {
+        return;
+    }
+    uint8_t ipb[4];
+    (void)memcpy(ipb, &ip, sizeof ipb); /* lwIP keeps the address in network order */
+    const size_t len = portal_dns_answer(q, (size_t)n, ipb, a, sizeof a);
+    if (len > 0U) {
+        (void)sendto(sock, a, len, 0, (const struct sockaddr *)&from, flen);
+    }
+}
+
+static int dns_open(void)
+{
+    const int sock = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    if (sock < 0) {
+        return -1;
+    }
+    struct sockaddr_in addr;
+    (void)memset(&addr, 0, sizeof addr);
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons((uint16_t)DNS_PORT);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    const struct timeval tv = {.tv_sec = 0, .tv_usec = (long)SETUP_TICK_MS * (long)MS_PER_TICK_US};
+    if (bind(sock, (const struct sockaddr *)&addr, sizeof addr) != 0 ||
+        setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv) != 0) {
+        (void)close(sock);
+        return -1;
+    }
+    return sock;
+}
+
+static void portal_tick(portal_trig_t *t)
+{
+    if (atomic_exchange(&s_portal_req, false)) {
+        portal_trig_request(t);
+    }
+    const uint32_t now = now_ms();
+    if (atomic_exchange(&s_portal_saved, false)) {
+        portal_trig_saved(t, now);
+    }
+    const portal_act_t act =
+        portal_trig_tick(t, xonet_sta_configured(), xonet_sta_connected(), adminwin_idf_window_open(), now);
+    if (act == PORTAL_ACT_OPEN) {
+        event(USERAP_EV_PORTAL_OPEN);
+        if (!atomic_load(&s_portal_up)) {
+            portal_trig_failed(t);
+        }
+    } else if (act == PORTAL_ACT_CLOSE) {
+        event(USERAP_EV_PORTAL_CLOSE);
+    }
+    if (portal_trig_take_join(t)) {
+        const esp_err_t rc = xonet_sta_reload();
+        ESP_LOGI(TAG, "setup: joining the stored network (%s)", esp_err_to_name(rc));
+    }
+    if (atomic_load(&s_portal_up) && s_scan_tries > 0U) {
+        portal_scan();
+    }
+}
+
+static void setup_task(void *arg)
+{
+    (void)arg;
+    static portal_trig_t trig;
+    portal_trig_init(&trig);
+    int sock = -1;
+    for (;;) {
+        const bool up = atomic_load(&s_portal_up);
+        if (up && sock < 0) {
+            sock = dns_open();
+            if (sock < 0) {
+                ESP_LOGE(TAG, "setup DNS socket failed");
+            }
+        } else if (!up && sock >= 0) {
+            (void)close(sock);
+            sock = -1;
+        }
+        if (sock >= 0) {
+            dns_serve(sock); /* waits up to SETUP_TICK_MS */
+        } else {
+            vTaskDelay(pdMS_TO_TICKS(SETUP_TICK_MS));
+        }
+        portal_tick(&trig);
+    }
+}
+
+static void portal_request_hook(void)
+{
+    (void)xouserap_portal_request();
+}
+
+bool xouserap_portal_up(void)
+{
+    return atomic_load(&s_portal_up);
+}
+
+esp_err_t xouserap_portal_request(void)
+{
+    if (!s_started) {
+        return ESP_ERR_INVALID_STATE;
+    }
+    atomic_store(&s_portal_req, true);
+    return ESP_OK;
+}
+
+void xouserap_portal_saved(void)
+{
+    atomic_store(&s_portal_saved, true);
+}
+
+size_t xouserap_portal_scan_json(char *out, size_t cap)
+{
+    size_t n = 0U;
+    if (out != NULL && cap > 0U && lock()) {
+        n = portal_scan_json(s_scan, s_scan_n, out, cap);
+        (void)xSemaphoreGive(s_mx);
+    }
+    return n;
+}
+
 esp_err_t xouserap_start(void)
 {
     if (s_started) {
@@ -209,12 +430,18 @@ esp_err_t xouserap_start(void)
     if (rc == ESP_OK) {
         rc = adminwin_idf_set_handover(before_admin_ap, after_admin_ap);
     }
+    if (rc == ESP_OK) {
+        rc = adminwin_idf_set_portal(portal_request_hook, xouserap_portal_up);
+    }
     if (rc != ESP_OK) {
         return rc;
     }
     s_started = true;
     userap_hand_init(&s_hand, enabled);
     event(USERAP_EV_WINDOW_CLOSED);   /* no window at boot: starts the AP if enabled */
+    if (xTaskCreatePinnedToCore(setup_task, "xo_setup", SETUP_STACK, NULL, SETUP_PRIO, NULL, SETUP_CORE) != pdPASS) {
+        ESP_LOGE(TAG, "setup task not started: no setup network");
+    }
     return ESP_OK;
 }
 
