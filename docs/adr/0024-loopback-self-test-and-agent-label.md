@@ -89,7 +89,10 @@ Decisions:
   `tools/usb_play.py` (winmm, nothing to install) and requires, besides the
   board's PASS, that the board's USB and scaled CRCs equal the ones computed
   for the samples sent. That needs host volume 100 % and no Windows audio
-  processing; the board logs the host volume and mute.
+  processing; the board logs the host volume and mute. A file with silent gaps
+  of one second or more gives one board result per segment; the player splits
+  the file the same way and every segment must match. With `--no-flash` the
+  tool resets the board through RTS so the ready line is printed again.
 - The label HW-VERIFIED (agent, loopback) covers the digital path from the USB
   samples to the TDM words only (item 4). Listening, analog output and the
   host's own audio path are not covered.

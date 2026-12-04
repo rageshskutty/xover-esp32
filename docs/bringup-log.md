@@ -166,7 +166,22 @@ volume 100 %), console on COM4. Log: [loopback-usb-20261204-synth.txt](bringup-l
 | TDM slots 0/1 read back bit-exact (DSP passthrough with protection) | HW-VERIFIED (agent, loopback): rx_crc 5b87d6fd, maxdiff 0, clipped 0, peak 233637 (-31.1 dBFS) | log, `RESULT PASS` |
 | DSP task and ring | 18563 blocks, underrun 0, resync 0, tx_timeouts 0, faults 0, ring dropped 0 | log, `stats` line |
 | USB FIFO | usb_dropped 42 frames: the start gate dropping its excess at the half-level point (ADR 0031 decision 3); outside the hashed span, which matched | log |
-| analog output, DACs, listening | not covered (ADR 0024 item 4); a full-song run waits for a 48 kHz file from the maintainer | - |
+| analog output, DACs, listening | not covered (ADR 0024 item 4) | - |
+
+Full song (same day, same firmware, `--no-flash`): a 3 min 50 s stereo song supplied by the
+maintainer (44.1 kHz 24-bit WAV, resampled to 48 kHz by `usb_play.py`), with two silent gaps of
+about 11 s, so three board results. Log: [loopback-usb-20261204-song.txt](bringup-logs/loopback-usb-20261204-song.txt).
+
+| segment | usb_crc board = file | scaled_crc = rx_crc = file >> 5 | frames | result |
+|---|---|---|---|---|
+| 0.00-40.99 s | 590c069b | bcde5aa4 | 1967383 | HW-VERIFIED (agent, loopback): PASS, maxdiff 0, clipped 0 |
+| 52.00-106.66 s | b3d6fa57 | 00006454 | 2623515 | HW-VERIFIED (agent, loopback): PASS, maxdiff 0, clipped 0 |
+| 117.81-198.23 s | 5a74004d | 912bb3c6 | 3860125 | HW-VERIFIED (agent, loopback): PASS, maxdiff 0, clipped 0 |
+
+Over the song: underrun 0, resync 0, tx_timeouts 0, faults 0, ring dropped 0; usb_dropped 138 at the
+stream start only (start gate). The first attempts timed out in the tool, not on the board: with
+`--no-flash` the board was not reset, and the tool expected one result for a file with gaps. Both
+are fixed in this change.
 
 ## T40 lane-offset diagnostic (procedure by the agent; result row for the human)
 

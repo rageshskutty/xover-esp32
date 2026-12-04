@@ -7,7 +7,9 @@ CRC-32, from the first to the last non-zero frame); this tool computes the same 
 exact samples it sends:
   usb_crc     the 24-bit samples as played (equal on the device only at host volume 100 %)
   scaled_crc  the same samples >> 5, the -30.1 dB the firmware applies before the DSP (AGENTS S3)
-The last line is JSON for tools/hil_loopback.py.
+The board ends a playback after one second of silence, so a file with longer silent gaps gives one
+result per segment; the CRCs are printed per segment, split the same way. The last line is JSON for
+tools/hil_loopback.py.
 
 Input: a WAV file (PCM 16/24/32-bit, any rate; resampled to 48 kHz with scipy if needed; mono is
 duplicated) or --synth SECONDS for a deterministic test signal (chirp left, two-tone right).
@@ -30,6 +32,8 @@ CHANNELS = 2
 S24_MAX = (1 << (BITS - 1)) - 1
 S24_MIN = -(1 << (BITS - 1))
 S3_SHIFT = 5
+SEGMENT_GAP_FRAMES = FS        # the board's LBUSB_SILENCE_FRAMES: one second of zeros ends a result
+AMBIGUOUS_GAP_FRAMES = FS // 2 # gaps this much either side of the split point may split either way
 DEVICE_HINT = "XOVER"
 SYNTH_PEAK_DBFS = -1.0
 CHIRP_F0_HZ = 20.0
@@ -151,6 +155,20 @@ def meter_crc(x: np.ndarray) -> tuple:
     return zlib.crc32(pack_s24(span)) & 0xFFFFFFFF, int(span.shape[0])
 
 
+def segments(x: np.ndarray) -> tuple:
+    """Splits at runs of at least SEGMENT_GAP_FRAMES all-zero frames, as the board does.
+    Returns (list of (start, end) frame indices, number of gaps close to the split length)."""
+    idx = np.flatnonzero(np.any(x != 0, axis=1))
+    if idx.size == 0:
+        return [], 0
+    gap = np.diff(idx) - 1
+    cut = np.flatnonzero(gap >= SEGMENT_GAP_FRAMES)
+    ambiguous = int(np.count_nonzero(np.abs(gap - SEGMENT_GAP_FRAMES) < AMBIGUOUS_GAP_FRAMES))
+    starts = [int(idx[0])] + [int(idx[c + 1]) for c in cut]
+    ends = [int(idx[c]) for c in cut] + [int(idx[-1])]
+    return list(zip(starts, ends)), ambiguous
+
+
 def play(x: np.ndarray, hint: str) -> str:
     winmm = ctypes.WinDLL("winmm")
     dev, name = find_device(winmm, hint)
@@ -193,15 +211,24 @@ def main() -> int:
     ap.add_argument("--dry-run", action="store_true", help="print the CRCs without playing")
     args = ap.parse_args()
     x = load_wav(args.wav) if args.wav else synth(args.synth)
-    usb_crc, frames = meter_crc(x)
-    scaled_crc, scaled_frames = meter_crc(x >> S3_SHIFT)
     peak = int(np.max(np.abs(x))) if x.size else 0
-    print(f"stream frames={x.shape[0]} ({x.shape[0] / FS:.1f} s) hashed={frames} peak={peak}")
+    spans, ambiguous = segments(x)
+    print(f"stream frames={x.shape[0]} ({x.shape[0] / FS:.1f} s) peak={peak} segments={len(spans)}")
+    if ambiguous:
+        print(f"warning: {ambiguous} silent gap(s) within 0.5 s of the 1 s split point; the board may split "
+              "differently")
+    segs = []
+    for start, end in spans:
+        part = x[start:end + 1]
+        usb_crc, frames = meter_crc(part)
+        scaled_crc, scaled_frames = meter_crc(part >> S3_SHIFT)
+        print(f"segment {start / FS:.2f}-{end / FS:.2f} s usb_crc={usb_crc:08x} scaled_crc={scaled_crc:08x}")
+        segs.append({"usb_crc": f"{usb_crc:08x}", "usb_frames": frames, "scaled_crc": f"{scaled_crc:08x}",
+                     "scaled_frames": scaled_frames})
     name = "" if args.dry_run else play(x, args.device)
     if name:
         print(f"played to {name!r}")
-    print(json.dumps({"usb_crc": f"{usb_crc:08x}", "usb_frames": frames, "scaled_crc": f"{scaled_crc:08x}",
-                      "scaled_frames": scaled_frames, "device": name}))
+    print(json.dumps({"segments": segs, "ambiguous_gaps": ambiguous, "device": name}))
     return 0
 
 
