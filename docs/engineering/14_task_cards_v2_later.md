@@ -158,6 +158,15 @@ start order is accepted for now).
 - Acceptance listening: level-matched within 0.2 dB, one change at a time.
 - Follows S3: no speaker connected until HW-VERIFIED protection limits are recorded.
 
+## V2-25 PROT-DESIGN: protection record from simulation data (PC tool)
+- **Opus. Branch `task/V2-25-protection-designer`.** No firmware change.
+- `tools/protection_designer.py`: curve file plus measured limits give one `protection.outputs[]`
+  record (docs/protection-parameters.md). The weighting never reads below the supplied points.
+- **Tests (host, synthetic):** the guide's worked example; upper-bound property; record accepted by
+  schema and checker, and a violating variant rejected (S6); bad inputs and over-long group delay
+  rejected.
+- **Left for the maintainer:** a real simulator export, driver data and measured amplifier voltages.
+
 ## Order
 V2-07, V2-18, V2-24 on real speakers, V2-20, V2-23, V2-21, V2-22. Punch transient shaping and
 bass harmonics stay in the backlog without a card.

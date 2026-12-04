@@ -861,6 +861,14 @@
       "inferred": false,
       "tests": [],
       "model": "sonnet"
+    },
+    {
+      "id": "V2-25",
+      "title": "PROT-DESIGN protection record from simulation data (PC tool)",
+      "state": "review",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
     }
   ],
   "deferred_tests": [],

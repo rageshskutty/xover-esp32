@@ -144,6 +144,26 @@ Not a real driver, amplifier or DAC. Do not flash these values to hardware.
  "ceiling_dbfs": -1.58}
 ```
 
+## Tool: `tools/protection_designer.py`
+
+It applies sections 3 to 5 to a two-column curve file (Hz, peak excursion in mm, driver in its box
+without crossover or EQ, 20 Hz or lower up to at least 1 kHz). Export or convert the simulator's
+excursion data to that form and check the unit (peak, not rms) and the drive voltage. Every
+number below is a placeholder, not a value to use:
+
+```
+python tools/protection_designer.py curve.txt --id subwoofer --sim-vrms 2.83 \
+  --v-fs-peak 28.3 --xmax-mm 6 --x-margin-db 1.5 --re-ohm 3.2 --thermal 150:5000 \
+  --thermal 60:60000 --thermal-margin-db 1 --v-clip-peak 25 --clip-margin-db 0.5 \
+  --f-low-hz 30 --release-ms 200
+```
+
+The weighting is one `lp2` scaled so that it never reads below the supplied points; between and
+above the points nothing is checked. Read `max_over_read_db_below_200hz`: a large value means the
+curve is not sealed-box shaped and the limiter will act earlier than needed. For one amplifier
+channel per voice coil, give voltage, power and `Re` per channel, with the curve simulated for
+both coils driven.
+
 ## 8. What this does not give you
 
 - A linear model: real drivers are non-linear near Xmax, vented boxes below
