@@ -62,6 +62,28 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
   UNVERIFIED until a phone or laptop on the same network opens the page.
 - **Rules:** X4 (licence, pin, ADR), X5 (UDP 5353 multicast, local link), R1-R4 untouched.
 
+## V2-10a USB speaker (UAC1, 48 kHz stereo 24-bit)
+- **Maintainer, 2026-12-04:** "go ahead with USB audio first, then config drive".
+- **Create / change (ADR 0031):** component `xousb` (TinyUSB `espressif/tinyusb` 0.21.0~6, UAC1
+  descriptors, async feedback, feature unit mute and volume); pure helpers `usbpcm` (unpack,
+  start gate, ramped gain, volume clamp); `audiosrc_set_pull`; source `usb` in `xosrc`; xoapp starts
+  USB before the source restore and switches the pull function only while the engine is stopped or
+  muted; console on UART0 when `CONFIG_XOVER_USB_AUDIO`.
+- **Tests (host):** `test_usbpcm` (24-bit unpack and sign, gate prime, drop and underrun, volume
+  clamp and rounding, ramp length >= S7 minimums, NaN target); `test_xosrc` (usb unavailable by
+  default, available after `xosrc_set_usb_available`). Target build with `-Werror`; on the board
+  the boot log shows the USB start and Windows lists "XOVER speaker". Audio out of the DACs is
+  UNVERIFIED (no DACs fitted, S3).
+- **Rules:** S2, S5, S7 (ramps on host volume and on the source switch), R1-R4 (core 0 only),
+  X4 (licence, pin, ADR), X5 (no network traffic), C5 (ADR 0031, api.md).
+
+## V2-10b USB config drive
+- **Maintainer, 2026-12-04:** "can we copy the json to the file system using usb if i connect it
+  to laptop and configure esp32"; to follow V2-10a.
+- **Planned:** a small mass-storage interface in the same USB device that shows `config.json`;
+  a file written to it is applied on eject with the same validation and the same protection lock
+  (S4) as a network upload. Card to be detailed before it opens.
+
 ## V2-07 USER-EQ: user volume and seven-band EQ
 - **Deferred (maintainer, 2026-12-03):** not started. It waits until the listener EQ draft in docs/requirements.md is agreed (EQ button opening its own page, bands named in words, small range). The card is revised to match before it opens.
 - **Sonnet, depends on V2-06. Branch `task/V2-07-user-eq`. Est. 250 LOC.**

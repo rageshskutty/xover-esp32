@@ -139,6 +139,19 @@ Agent capture, branch `task/V2-08e-mdns`, no DACs attached.
 | responder starts after the web server | `xoweb: main server listening on port 80`, `mdns_mem: mDNS task will be created from SPIRAM`, `xoweb: mdns: http://xover.local/`; user AP up afterwards with internal heap free 21003 B, largest block 12800 B (was 24007 / 15872 B before mDNS). Not HW-VERIFIED (product firmware) | `product-boot-20261204-mdns.txt` |
 | `http://xover.local/` from a client | UNVERIFIED: the station was not on the home network during the run (no ARP entry on the laptop) and the laptop cannot join the user AP (see V2-09b); Q32 asks for a phone check | - |
 
+## V2-10a USB speaker on the board (agent run, 2026-12-04)
+
+Agent capture, branch `task/V2-10a-usb-audio`, no DACs attached, native USB port to the laptop
+(Windows 11), UART on COM4.
+
+| check | result | evidence |
+|---|---|---|
+| USB stack starts before the source restore | `xousb: USB speaker: UAC1 48 kHz stereo 24-bit, async feedback, FIFO level 294 frames`, then `xoapp: source: aux`; `xousb: host connected` once enumerated. Not HW-VERIFIED (product firmware) | `product-boot-20261204-usb.txt` |
+| Windows enumerates the speaker | `Get-PnpDevice`: `MEDIA XOVER speaker` (`VID_CAFE&PID_4010&MI_00`), `AudioEndpoint Speakers (XOVER speaker)`, status OK, no driver installed | `product-boot-20261204-usb.txt` |
+| console on UART0 | `cpu_start: GPIO 44 and 43 are used as console UART I/O pins`; `status` on COM4 answers `app FAULT ... mute_pin 0` (FAULT: no DACs) | `product-boot-20261204-usb.txt` |
+| internal heap | user AP up with internal heap free 11483 B, largest block 7680 B (21003 / 12800 B before USB, V2-08e). Not a failure; tracked in the V2-10a PR | `product-boot-20261204-usb.txt` |
+| audio streamed from the host to the DACs | UNVERIFIED: no DACs fitted, and the app is in FAULT without them. The maintainer's bench setup (2026-12-04): board and DACs on USB power, headphones on the DAC outputs, no amps or speakers; first listen at low device and host volume (S3). Q34 | - |
+
 ## T40 lane-offset diagnostic (procedure by the agent; result row for the human)
 
 Procedure: build mode `laneoffset` (`CONFIG_XOVER_BRINGUP_MODE_LANEOFFSET=y`),

@@ -703,6 +703,22 @@
       "model": "sonnet"
     },
     {
+      "id": "V2-10a",
+      "title": "USB speaker input, UAC1 48 kHz stereo 24-bit (ADR 0031)",
+      "state": "review",
+      "inferred": false,
+      "tests": ["test_usbpcm"],
+      "model": "opus"
+    },
+    {
+      "id": "V2-10b",
+      "title": "USB config drive: config.json over USB mass storage, applied on eject",
+      "state": "open",
+      "inferred": false,
+      "tests": [],
+      "model": "opus"
+    },
+    {
       "id": "V2-07",
       "title": "USER-EQ user volume and seven-band EQ (waits for the listener EQ requirements, docs/requirements.md)",
       "state": "blocked",
