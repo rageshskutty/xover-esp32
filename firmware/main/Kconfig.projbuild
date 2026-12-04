@@ -155,6 +155,28 @@ menu "xover-esp32 Configuration"
             Password for XOVER_LANEOFFSET_WIFI_SSID. Local sdkconfig only;
             never commit it (AGENTS X2).
 
+    config XOVER_USB_AUDIO
+        bool "USB speaker input (UAC1, 48 kHz stereo 24-bit)"
+        depends on XOVER_BRINGUP_MODE_NONE
+        default y
+        help
+            V2-10a (ADR 0031): the board enumerates as a USB speaker on the native USB port and
+            "usb" becomes a selectable source. The USB PHY then belongs to TinyUSB, so the
+            serial console moves from USB Serial/JTAG to UART0 (the boot-log port).
+
+    config XOVER_USB_VID
+        hex "USB vendor id"
+        depends on XOVER_USB_AUDIO
+        default 0xCAFE
+        help
+            Development placeholder (TinyUSB example id). A product needs an id the maintainer
+            owns or is licensed to use (docs/questions.md Q33).
+
+    config XOVER_USB_PID
+        hex "USB product id"
+        depends on XOVER_USB_AUDIO
+        default 0x4010
+
     config XOVER_BRINGUP_MAX_DBFS
         int "Bring-up maximum dBFS level"
         range -120 -30

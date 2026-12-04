@@ -75,6 +75,16 @@ size_t audiosrc_read(audiosrc_frame_t *frames, size_t max_frames);
 /* Frames currently queued (audiosrc_ring_count of the ring). Consumer (DSP task) use. */
 size_t audiosrc_available(void);
 
+/*
+ * V2-10a (ADR 0031): input selection. A pull function replaces the samples of every block the
+ * producer reads from the PCM1808 with frames from another input (the USB speaker), so the
+ * other input is consumed at the DAC clock. It must fill all n frames (silence where it has
+ * none) and return n. NULL selects the PCM1808 again. The pointer is swapped atomically (R2);
+ * xoapp changes it only while the engine is stopped (S7).
+ */
+typedef size_t (*audiosrc_pull_fn)(audiosrc_frame_t *dst, size_t n);
+void audiosrc_set_pull(audiosrc_pull_fn fn);
+
 /* Total frames dropped because the ring was full (monotonic). */
 uint32_t audiosrc_dropped_frames(void);
 

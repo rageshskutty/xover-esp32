@@ -45,6 +45,9 @@
 #include "xosrc.h"
 #include "xouser.h"
 #include "xouserap.h"
+#if CONFIG_XOVER_USB_AUDIO
+#include "xousb.h"
+#endif
 #include "xonet.h"
 #include "xoweb_srv.h"
 #include "xosec.h"
@@ -593,11 +596,23 @@ static bool src_save(void *ctx, uint8_t id)
 /* Ramp down (S7), switch, ramp up: the engine is stopped to MUTED, then the active document is
  * rebuilt and activated again, so both ramps are the engine's own. A muted engine plays nothing,
  * so there is nothing to ramp. Called with the transaction lock held and appsm in APPLYING. */
+/* V2-10a (ADR 0031): the input the audiosrc producer feeds to the DSP. Changed only while the
+ * engine is stopped or muted. */
+static void src_input(uint8_t id)
+{
+#if CONFIG_XOVER_USB_AUDIO
+    audiosrc_set_pull((id == XOSRC_ID_USB) ? xousb_pull : NULL);
+#else
+    (void)id;
+    audiosrc_set_pull(NULL);
+#endif
+}
+
 static bool src_change(void *ctx, uint8_t id)
 {
     (void)ctx;
-    (void)id;
     if (dspengine_state(&s_engine) == DSPENGINE_MUTED || !s_have_active) {
+        src_input(id);
         return true;
     }
     reclaim_retired();
@@ -607,6 +622,7 @@ static bool src_change(void *ctx, uint8_t id)
         return false;
     }
     reclaim_retired();
+    src_input(id);
     uint8_t idx = 0U;
     xo_err_t rc = xocfg_validate(s_active, s_active_len, &s_prot, XOCFG_MODE_NETWORK, &s_cand);
     if (rc == XO_OK) {
@@ -619,6 +635,9 @@ static bool src_change(void *ctx, uint8_t id)
     if (rc != XO_OK) {
         s_src_faulted = (rc == XO_E_FAULT);
         ESP_LOGE(TAG, "source change: reactivation failed: %s, outputs stay muted", xo_err_str(rc));
+        uint8_t prev = XOSRC_ID_AUX;
+        (void)xosrc_current(&s_src, &prev);
+        src_input(prev);   /* the selection did not change, so neither does the input */
         return false;
     }
     return true;
@@ -650,6 +669,7 @@ static void src_boot_restore(void)
     }
     uint8_t id = 0U;
     if (xosrc_current(&s_src, &id)) {
+        src_input(id);
         ESP_LOGI(TAG, "source: %s", xosrc_name(&s_src, id));
     }
 }
@@ -1050,16 +1070,24 @@ static void boot(void)
         return;
     }
     ESP_LOGI(TAG, "step 2: NVS ready");
-    /* The USB console starts before the steps that can fault, so it stays usable for recovery
+    /* The console starts before the steps that can fault, so it stays usable for recovery
      * (wifi, token, prov, reboot). It never touches the mute pin (S2). */
     const esp_err_t cons_rc = xocons_start(cons_status_line);
     if (cons_rc != ESP_OK) {
-        ESP_LOGE(TAG, "USB console unavailable (%s)", esp_err_to_name(cons_rc));
+        ESP_LOGE(TAG, "console unavailable (%s)", esp_err_to_name(cons_rc));
     }
     if (xoaudit_nvs_open(&s_audit) != ESP_OK) {
         ESP_LOGW(TAG, "audit log unavailable");
     }
     xoaudit_nvs_log((uint8_t)XOAUDIT_EV_BOOT, REASON_NONE, 0U);
+#if CONFIG_XOVER_USB_AUDIO
+    /* V2-10a: before the source restore, so a stored "usb" selection is still available. */
+    const esp_err_t usb_rc = xousb_start();
+    xosrc_set_usb_available(usb_rc == ESP_OK);
+    if (usb_rc != ESP_OK) {
+        ESP_LOGE(TAG, "USB speaker unavailable (%s)", esp_err_to_name(usb_rc));
+    }
+#endif
     src_boot_restore();
     vol_boot_restore();
     xoapp_reload_token();

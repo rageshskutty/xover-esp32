@@ -233,6 +233,28 @@ No decoder or network work is allowed in the DSP task.
 `audiosrc_tone.h` (V1-31, ADR 0024 amendment): `AUDIOSRC_TONE_FILL` (768 frames), `AUDIOSRC_TONE_MAX_DBFS` (-30.0f).
 `int audiosrc_tone_fill(audiosrc_frame_t *f, size_t n, uint32_t freq_hz, float level_dbfs, uint32_t start)` fills n frames (left == right, sample k = start + i, `lrintf(A * sinf(2*pi*((k*freq_hz) % 48000) / 48000))`, A = 10^(level/20) * 8388607; freq 0 gives zeros) and returns 0, or -1 with the frames untouched if f is NULL with n > 0, freq_hz > 20000, level not finite, above -30 or below -120.
 `int audiosrc_tone_set(uint32_t freq_hz, float level_dbfs)` (LOOPBACK-DSP builds only) sets the tone the audiosrc producer plays instead of reading the PCM1808; atomic, any task; same limits, -1 on bad arguments.
+`typedef size_t (*audiosrc_pull_fn)(audiosrc_frame_t *dst, size_t n)` and `void audiosrc_set_pull(audiosrc_pull_fn fn)` (V2-10a, ADR 0031): when a pull function is set (atomic pointer, release/acquire), the producer calls it for every block after the I2S read and before the ring write, and the frames it writes replace the PCM1808 frames; the return value is ignored (the function fills all n frames, silence where it has none). The I2S RX still paces the producer. NULL restores the PCM1808 input. Called by xoapp only while the engine is stopped or muted.
+
+### 2.3a xousb: USB speaker (V2-10a, ADR 0031)
+
+`usbpcm.h`, pure C (host test `test_usbpcm`):
+- `usbpcm_unpack_s24le(src, n_frames, lr)`: 3-byte little-endian stereo samples to left-justified
+  32-bit (`sample << 8`), returns frames written (0 for NULL arguments).
+- `usbpcm_gate_t`, `usbpcm_gate_plan(g, avail, want, level, &drop)`: not primed and fewer than
+  `level` frames: play 0; at `level` or more: prime, drop the excess over `level`, play up to `want`;
+  primed and fewer than `want` frames: play what is there and unprime.
+- `usbpcm_gain_t`: `usbpcm_gain_set(g, target)` (clamped to [0, 1], NaN gives 0) starts a
+  `USBPCM_RAMP_FRAMES` (1000) frame linear ramp from the current gain; `usbpcm_gain_apply` scales
+  frames in place.
+- `usbpcm_vol_clamp(db256)`: clamps a UAC volume (1/256 dB) to -60..0 dB, whole dB, ties to the
+  quieter side; `usbpcm_vol_lin(db256, mute)`: linear gain, 0 when muted.
+
+`xousb.h`, target only: `esp_err_t xousb_start(void)` starts the PHY, TinyUSB and the `xo_usb` task
+(core 0); `size_t xousb_pull(audiosrc_frame_t *dst, size_t n)` is the audiosrc pull function;
+`xousb_get_stats(&s)` returns mounted, streaming, host mute and volume, silent and dropped frames.
+USB descriptors: UAC1, async OUT 0x01 with feedback 0x81, 48 kHz stereo 24-bit, VID/PID from Kconfig
+`XOVER_USB_VID`/`XOVER_USB_PID`. With `CONFIG_XOVER_USB_AUDIO` the console runs on UART0 instead
+of USB Serial/JTAG (xocons). No network traffic (X5).
 
 ### 2.4 tdmout and pcm5122
 
@@ -326,7 +348,9 @@ application never calls `dspengine_clear_fault`.
 
 `xosrc.h`, pure C (host-tested); `xoapp_src_apply` in `xoapp.h` is the target wrapper.
 
-- Table `{id, name, available()}`; `xosrc_default_table` has one entry, `aux` (id 0).
+- Table `{id, name, available()}`; `xosrc_default_table` has `aux` (id 0) and `usb`
+  (`XOSRC_ID_USB`, id 1, V2-10a), which is available only after `xosrc_set_usb_available(true)`
+  (called at boot when the USB speaker started).
   Unavailable entries are skipped by `xosrc_list` and by selection.
 - `xosrc_t` holds the table, three hooks (`load`, `save`, `change`) and the current id.
   `change` is the ramp down, switch, ramp up through the engine (S7).

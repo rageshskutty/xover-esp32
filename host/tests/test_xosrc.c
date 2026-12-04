@@ -35,7 +35,13 @@ static int test_table_skips_unavailable(void)
     CHECK(xosrc_list(&s, ids, 1U) == 1U);
     size_t n = 0U;
     const xosrc_entry_t *d = xosrc_default_table(&n);
-    CHECK(n == 1U && d[0].id == XOSRC_ID_AUX && strcmp(d[0].name, "aux") == 0 && d[0].available());
+    CHECK(n == 2U && d[0].id == XOSRC_ID_AUX && strcmp(d[0].name, "aux") == 0 && d[0].available());
+    /* V2-10a: usb is listed only once the USB speaker started */
+    CHECK(d[1].id == XOSRC_ID_USB && strcmp(d[1].name, "usb") == 0 && !d[1].available());
+    xosrc_set_usb_available(true);
+    CHECK(d[1].available());
+    xosrc_set_usb_available(false);
+    CHECK(!d[1].available());
     return 0;
 }
 

@@ -49,11 +49,16 @@ Not in V1: FIR filters, 96 kHz, feedback graphs, Bluetooth or AirPlay input.
 - **Fail closed.** If the device is unsure of a state transition, it stays
   muted.
 
-## 3. USB console
+## 3. Serial console
 
-Connect the board's native USB port (on the ESP32-S3 DevKit the connector labelled "USB", not
-the "COM"/UART one) to a computer and open the serial port it creates. The UART port carries
-the boot log and flashing only; it does not accept commands. Each
+Where the console is depends on the build:
+- **Product build (USB speaker on, the default):** the console is on the UART port (on the
+  ESP32-S3 DevKit the connector labelled "COM" or "UART", the one used for flashing; 115200 baud).
+  The native "USB" connector is the USB speaker (section 6a).
+- **Bring-up builds:** the console is on the native "USB" connector (USB Serial/JTAG); the UART
+  port carries the boot log and flashing only.
+
+Open the serial port in a terminal. Each
 line is one command, at most 160 bytes. Commands on main (`xocons_help_text`):
 
 | command | what it does |
@@ -305,6 +310,18 @@ is committed (section 2), and those values are the maintainer's to supply (step 
    upload must carry the same protection block, otherwise you get `E_PROTECT_LOCKED`.
 
 Record what you heard or measured in `docs/bringup-log.md`. Only a human writes HW-VERIFIED.
+
+## 6a. USB speaker
+
+Connect the board's native "USB" connector to a laptop or phone (iPhone and iPad need the Apple USB
+camera adapter; Android needs a USB-C cable or OTG adapter). It appears as the sound output
+"XOVER speaker" (48 kHz, 24-bit stereo); no driver is needed. Choose **USB** as the source on the
+page (section 6) and play. The volume and mute of the laptop or phone work as well, after the
+device's own volume and before the crossover and the protection. Without a USB host, the USB
+source plays silence.
+
+Writing settings to flash (saving a source, volume or a configuration) can cause a short dropout of
+USB audio. The USB vendor and product ids are development placeholders (docs/questions.md Q33).
 
 ## 7. Errors and faults
 

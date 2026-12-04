@@ -14,6 +14,15 @@
 - Purpose: BLE Wi-Fi provisioning boot mode.
 - Notes: the licence of the vendored NimBLE copy inside ESP-IDF 5.5.6 was not checked in this session.
 
+## espressif/tinyusb (V2-10a)
+- URL: https://components.espressif.com/components/espressif/tinyusb
+- Version: 0.21.0~6 (pinned `==0.21.0~6` in firmware/components/xousb/idf_component.yml)
+- License: MIT (LICENSE file of the 0.21.0~6 package; the registry lists it as "Custom"; upstream
+  hathach/tinyusb commit ab2826e0a23c14545e82aba1f3d4c68828937d91)
+- Purpose: USB device stack for the USB speaker (UAC1, ADR 0031).
+- Notes: fetched by the ESP-IDF component manager at build time; no source is vendored into this
+  repository. Only the audio class is enabled (`tusb_config.h`).
+
 ## espressif/mdns (V2-08e)
 - URL: https://components.espressif.com/components/espressif/mdns
 - Version: 1.15.1 (pinned `==1.15.1` in firmware/components/xoweb/idf_component.yml)
