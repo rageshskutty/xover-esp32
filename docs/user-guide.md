@@ -222,9 +222,19 @@ in that browser (settings button at the top right), not on the device. The volum
 knob sets the listening level: drag around it or up and down, use the arrow keys or
 the wheel, or tap **-** / **+**. Its 60 steps go from -60 dB (**Min**) up to 0 dB,
 the level the admin configured; it can only turn down, never above that. Each change
-fades smoothly (about 20 ms) and is kept across a power cycle. The Sound page is
-shown but stays disabled until the device supports the EQ (V2-07); **Preview the
-controls** in the settings lets you try it without changing anything. The page needs no token for these
+fades smoothly (about 20 ms) and is kept across a power cycle.
+
+The **Sound** card opens the EQ page. Pick a style (Flat, Warm, Clear voice, Bright,
+Bass+, Night), then fine-tune: the **Sub** card has Rumble, Punch and Sub level (its
+lowest step is **Off**), the **Speakers** card has Body, Boxiness, Mids, Presence,
+Sibilance and Air. Each moves a few worded steps from "less" to "more"; moving one
+turns the style into **Custom**. The switch at the top turns the whole EQ off for a
+quick compare. **Advanced** holds three extra bands (frequency, width Q, amount
+-6 to +3 dB), off by default. Changes are heard while you move a control, and the
+device saves them 3 seconds after the last change (ADR 0038). The EQ can only lower
+the level, so it never makes the system louder than with the EQ flat. On firmware
+without the EQ the page stays disabled; **Preview the controls** in the settings lets
+you try it without changing anything. The page needs no token for these
 controls; configuration upload still needs the token. While an admin window is
 open the user network is switched off, and it comes back when the window closes.
 

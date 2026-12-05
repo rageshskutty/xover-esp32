@@ -833,9 +833,9 @@
     {
       "id": "V2-07e",
       "title": "USER-EQ-PAGE the EQ page: style chips, nine controls, Advanced panel",
-      "state": "open",
+      "state": "review",
       "inferred": false,
-      "tests": [],
+      "tests": ["test_index_eq"],
       "model": "opus"
     },
     {
