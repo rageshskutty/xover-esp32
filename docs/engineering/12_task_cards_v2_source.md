@@ -161,9 +161,20 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
 ## V2-10b USB config drive
 - **Maintainer, 2026-12-04:** "can we copy the json to the file system using usb if i connect it
   to laptop and configure esp32"; to follow V2-10a.
-- **Planned:** a small mass-storage interface in the same USB device that shows `config.json`;
-  a file written to it is applied on eject with the same validation and the same protection lock
-  (S4) as a network upload. Card to be detailed before it opens.
+- **Opus, depends on V2-10a. Branch `task/V2-10b-usb-config-drive`.** Detailed 2026-12-05 (ADR 0039).
+- **Create / change:** pure `cfgdisk` (FAT12 RAM volume: format with README.TXT, config.json and
+  RESULT.TXT; bounded reader that finds config.json however the host rewrote the volume);
+  `xousb_drive.c` (TinyUSB MSC callbacks, 192 KB volume in PSRAM, no medium until published and
+  from eject until the next publish, UNIT ATTENTION after a publish); MSC interface 2 in the
+  descriptor (EP 0x02/0x82), `bcdDevice` 1.01, Kconfig `XOVER_USB_CONFIG_DRIVE`; xoapp publishes the
+  active config at boot and, on eject, applies a changed config.json through `xoapp_apply` (network
+  mode, protection lock S4) and `xoapp_commit`, then publishes it again with RESULT.TXT.
+- **Tests (host):** `test_cfgdisk`. The S6 rejection of a changed protection block is the network
+  path the drive reuses (`test_prot_lock`, `test_xocfg_validate`, `test_request_bounds`).
+- **Board check:** Windows shows the drive with config.json; copy a changed file, eject, the drive
+  comes back with RESULT.TXT, the boot log shows the apply result; an unchanged file gives no apply.
+- **Rules:** S2, S4, S5 (same validation as the network), X1/X3 (untrusted image, 32 KB bound),
+  R3 (PSRAM only on core 0), C5 (ADR 0039, api.md).
 
 ## V2-07 USER-EQ: listener EQ (split into V2-07c and V2-07d)
 - **Decisions 2026-12-04 (questions.md):** Q26 range -6/+3 dB in five steps; Q28 plain fixed filters first; Q29 Sub level Off..+3 dB; Q30 styles as previewed, Night manual and without a volume change (schedule is V2-19); Q31 loudness is V2-18. Q27 (2026-12-05): the nine named controls plus an "Advanced" panel with three parametric bands (20 Hz to 20 kHz, Q 0.5 to 4, -6 to +3 dB in 0.5 dB steps, off by default), in the same user layer and compensation.

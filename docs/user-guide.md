@@ -375,6 +375,23 @@ source plays silence.
 Writing settings to flash (saving a source, volume or a configuration) can cause a short dropout of
 USB audio. The USB vendor and product ids are development placeholders (docs/questions.md Q33).
 
+### 6b. USB config drive
+
+On a computer the same USB connection also shows a small drive named **XOVER** with `config.json`
+(the configuration the device runs now) and `README.TXT`. To change the configuration:
+
+1. Copy `config.json` to your computer and edit it, or copy your own file onto the drive. Keep the
+   name `config.json`.
+2. Eject the drive (Windows: right-click the drive, **Eject**; macOS: drag it to the bin or press
+   Eject). Do not just pull the cable: without the eject the copy is discarded.
+3. The device checks the file exactly like a network upload, applies it and saves it. After a moment
+   the drive comes back with `RESULT.TXT`, for example "Applied and saved as configuration 7" or
+   "Not applied: E_PROTECT_LOCKED. The device still runs the previous configuration."
+
+The protection block must be identical to the one in the device; protection changes only in the
+admin window (section 5). Ejecting without changing `config.json` changes nothing. The drive needs
+no token: anyone with the cable plugged in can change the crossover, as on the console.
+
 ## 7. Errors and faults
 
 Errors come back as `{"err":"E_..."}` with an HTTP status (full table in

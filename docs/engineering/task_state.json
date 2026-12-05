@@ -729,9 +729,9 @@
     {
       "id": "V2-10b",
       "title": "USB config drive: config.json over USB mass storage, applied on eject",
-      "state": "open",
+      "state": "review",
       "inferred": false,
-      "tests": [],
+      "tests": ["test_cfgdisk"],
       "model": "opus"
     },
     {

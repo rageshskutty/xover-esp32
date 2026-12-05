@@ -284,6 +284,19 @@ USB descriptors: UAC1, async OUT 0x01 with feedback 0x81, 48 kHz stereo 24-bit, 
 `XOVER_USB_VID`/`XOVER_USB_PID`. With `CONFIG_XOVER_USB_AUDIO` the console runs on UART0 instead
 of USB Serial/JTAG (xocons). No network traffic (X5).
 
+USB config drive (V2-10b, ADR 0039; Kconfig `XOVER_USB_CONFIG_DRIVE`): `cfgdisk.h`, pure C (host
+test `test_cfgdisk`): `cfgdisk_format(img, len, files, n)` writes a FAT12 volume (512-byte sectors,
+at most `CFGDISK_BYTES` = 192 KB) holding the files contiguously, each with a long and an 8.3 name;
+`cfgdisk_read(img, len, name, out, cap, &n)` finds a root file by long or 8.3 name (case ignored)
+and copies it out; `CFGDISK_E_MISSING` (absent or empty), `E_TOO_LARGE` (over `cap`), `E_CORRUPT`
+(any field or chain the reader does not accept; all values bounded). `xousb.h`, target only, app
+task: `xousb_drive_poll(out, cap, &len, &why)` returns `XOUSB_DRIVE_IDLE`, `NEW` (config.json
+changed, copied out), `SAME` or `BAD` once the host has ejected the drive;
+`xousb_drive_publish(cfg, len, result)` rebuilds the volume (config.json, README.TXT, RESULT.TXT)
+and shows the medium again. Interface 2, bulk 0x02/0x82; `bcdDevice` 1.01. The app applies a NEW
+file with `xoapp_apply` (network mode, `E_PROTECT_LOCKED` unless the protection block equals the
+committed one) and `xoapp_commit`; no upload token (USB is a local physical connection, Q42).
+
 ### 2.4 tdmout and pcm5122
 
 The existing component boundaries are retained. Pin assignments, I2S API,
