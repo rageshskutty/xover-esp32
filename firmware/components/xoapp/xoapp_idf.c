@@ -1271,10 +1271,80 @@ static void boot(void)
     }
 }
 
+#if CONFIG_XOVER_USB_CONFIG_DRIVE
+/* ---- USB config drive (V2-10b, ADR 0039) ----
+ * The host copies config.json to the drive and ejects it; this loop takes the file and runs it
+ * through the same xoapp_apply as a network upload (XOCFG_MODE_NETWORK: full validation, and the
+ * protection block must equal the committed one, S4/S5), commits it if that passed, then shows the
+ * drive again with the active configuration and RESULT.TXT. No upload token: the drive needs the
+ * USB cable, a local physical connection (docs/questions.md Q42). Called outside the s_tx lock. */
+#define DRIVE_RESULT_MAX 192U
+#define UTF8_BOM "\xEF\xBB\xBF"
+#define UTF8_BOM_LEN 3U
+#define DRIVE_KEPT "The device still runs the previous configuration.\r\n"
+
+EXT_RAM_BSS_ATTR static char s_drive_doc[XOAPP_DOC_MAX + 1U];
+
+static void drive_publish(const char *result)
+{
+    const size_t n = xoapp_active_config(s_drive_doc, sizeof s_drive_doc);
+    if (xousb_drive_publish(s_drive_doc, n, result) != ESP_OK) {
+        ESP_LOGE(TAG, "config drive: publish failed");
+    }
+}
+
+static void drive_tick(void)
+{
+    size_t len = 0U;
+    const char *why = "";
+    char result[DRIVE_RESULT_MAX];
+    const xousb_drive_ev_t ev = xousb_drive_poll(s_drive_doc, XOAPP_DOC_MAX, &len, &why);
+    if (ev == XOUSB_DRIVE_IDLE) {
+        return;
+    }
+    if (ev == XOUSB_DRIVE_SAME) {
+        drive_publish("");
+        return;
+    }
+    if (ev == XOUSB_DRIVE_BAD) {
+        ESP_LOGW(TAG, "config drive: config.json not read (%s)", why);
+        (void)snprintf(result, sizeof result, "Not applied: config.json could not be read (%s).\r\n" DRIVE_KEPT,
+                       why);
+        drive_publish(result);
+        return;
+    }
+    const char *doc = s_drive_doc;
+    if (len >= UTF8_BOM_LEN && memcmp(doc, UTF8_BOM, UTF8_BOM_LEN) == 0) {
+        doc += UTF8_BOM_LEN;   /* Windows Notepad may add one; JSON has none */
+        len -= UTF8_BOM_LEN;
+    }
+    xo_err_t rc = (len == 0U) ? XO_E_PARAM : xoapp_apply(doc, len);
+    uint32_t seq = 0U;
+    if (rc != XO_OK) {
+        (void)snprintf(result, sizeof result, "Not applied: %s.\r\n" DRIVE_KEPT, xo_err_str(rc));
+    } else {
+        rc = xoapp_commit(&seq);
+        if (rc == XO_OK) {
+            (void)snprintf(result, sizeof result, "Applied and saved as configuration %lu.\r\n",
+                           (unsigned long)seq);
+        } else {
+            (void)snprintf(result, sizeof result,
+                           "Applied but not saved: %s.\r\nThe previous configuration returns at the next restart.\r\n",
+                           xo_err_str(rc));
+        }
+    }
+    ESP_LOGI(TAG, "config drive: %s", (rc == XO_OK) ? "applied and saved" : xo_err_str(rc));
+    drive_publish(result);
+}
+#endif
+
 static void app_task(void *arg)
 {
     (void)arg;
     boot();
+#if CONFIG_XOVER_USB_CONFIG_DRIVE
+    drive_publish("");
+#endif
     bool web_up = false;
     bool web_err_logged = false;
     uint32_t web_tick = WEB_RETRY_TICKS; /* boot already tried once (step 6); retry at once if that failed */
@@ -1291,6 +1361,9 @@ static void app_task(void *arg)
         vol_save_if_due();
         eq_tick_locked();
         (void)xSemaphoreGive(s_tx);
+#if CONFIG_XOVER_USB_CONFIG_DRIVE
+        drive_tick();
+#endif
         web_tick++;
         /* Port 80 serves the station, the user AP (ADR 0028 decision 4, amended) and the setup network
          * (ADR 0034). V2-28: started at boot whatever the network state. The user AP is off by default,

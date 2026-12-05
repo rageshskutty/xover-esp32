@@ -176,6 +176,16 @@ menu "xover-esp32 Configuration"
             "usb" becomes a selectable source. The USB PHY then belongs to TinyUSB, so the
             serial console moves from USB Serial/JTAG to UART0 (the boot-log port).
 
+    config XOVER_USB_CONFIG_DRIVE
+        bool "USB config drive (edit config.json from a computer)"
+        depends on XOVER_USB_AUDIO && XOVER_BRINGUP_MODE_NONE
+        default y
+        help
+            V2-10b (ADR 0039): the USB port also shows a small removable drive holding the
+            active config.json. Copying a new config.json and ejecting the drive applies it like
+            a network upload (same validation; the protection block must equal the committed
+            one) and saves it. The 192 KB volume lives in PSRAM.
+
     config XOVER_USB_VID
         hex "USB vendor id"
         depends on XOVER_USB_AUDIO

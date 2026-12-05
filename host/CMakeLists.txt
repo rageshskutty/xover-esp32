@@ -334,7 +334,8 @@ endif()
 add_test(NAME test_dspengine COMMAND test_dspengine)
 
 # V2-10a USB speaker sample helpers (pure C, ADR 0031).
-add_library(xousb_pure STATIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xousb/usbpcm.c)
+add_library(xousb_pure STATIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xousb/usbpcm.c
+    ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xousb/cfgdisk.c)
 target_include_directories(xousb_pure PUBLIC ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xousb/include)
 if(NOT MSVC)
     target_link_libraries(xousb_pure PUBLIC m)
@@ -342,6 +343,10 @@ endif()
 add_executable(test_usbpcm tests/test_usbpcm.c)
 target_link_libraries(test_usbpcm PRIVATE xousb_pure)
 add_test(NAME test_usbpcm COMMAND test_usbpcm)
+# V2-10b USB config drive: the FAT12 volume (ADR 0039).
+add_executable(test_cfgdisk tests/test_cfgdisk.c)
+target_link_libraries(test_cfgdisk PRIVATE xousb_pure)
+add_test(NAME test_cfgdisk COMMAND test_cfgdisk)
 
 add_executable(test_dspengine_volume tests/test_dspengine_volume.c)
 target_link_libraries(test_dspengine_volume PRIVATE dspchain)

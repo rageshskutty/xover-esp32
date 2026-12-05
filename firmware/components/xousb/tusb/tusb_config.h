@@ -2,7 +2,8 @@
  * TinyUSB configuration for the xover USB speaker (V2-10a, ADR 0031). Added to the TinyUSB
  * component's include path by xousb/CMakeLists.txt. Full speed (the ESP32-S3 OTG PHY), one
  * UAC1 function: stereo 48 kHz 24-bit (3-byte subframes) OUT with an asynchronous feedback
- * endpoint (FIFO count method). No other class is enabled.
+ * endpoint (FIFO count method), and with CONFIG_XOVER_USB_CONFIG_DRIVE one mass-storage function
+ * (the config drive, V2-10b, ADR 0039). No other class is enabled.
  */
 #ifndef TUSB_CONFIG_H_
 #define TUSB_CONFIG_H_
@@ -10,6 +11,8 @@
 #ifndef CFG_TUSB_MCU
 #error CFG_TUSB_MCU must be defined by the TinyUSB component
 #endif
+
+#include "sdkconfig.h"
 
 #define CFG_TUSB_RHPORT0_MODE      (OPT_MODE_DEVICE | OPT_MODE_FULL_SPEED)
 #define CFG_TUSB_OS                OPT_OS_FREERTOS
@@ -23,7 +26,12 @@
 
 #define CFG_TUD_AUDIO              1
 #define CFG_TUD_CDC                0
+#if CONFIG_XOVER_USB_CONFIG_DRIVE
+#define CFG_TUD_MSC                1
+#define CFG_TUD_MSC_EP_BUFSIZE     512
+#else
 #define CFG_TUD_MSC                0
+#endif
 #define CFG_TUD_HID                0
 #define CFG_TUD_MIDI               0
 #define CFG_TUD_VENDOR             0

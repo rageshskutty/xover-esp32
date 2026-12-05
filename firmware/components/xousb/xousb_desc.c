@@ -3,6 +3,7 @@
  * uac2_speaker_fb example (MIT, docs/licenses.md): UAC1 at full speed, input terminal (USB
  * streaming) -> feature unit (mute, volume) -> output terminal (speaker), one streaming
  * alternate setting with an isochronous asynchronous OUT endpoint and its feedback endpoint.
+ * With CONFIG_XOVER_USB_CONFIG_DRIVE a bulk-only mass-storage interface follows (V2-10b, ADR 0039).
  */
 #include <stdint.h>
 #include <string.h>
@@ -14,7 +15,13 @@
 #include "xousb_desc.h"
 
 #define BCD_USB_2_0      0x0200U
+/* 1.01 adds the config drive: a new release number makes Windows enumerate the device afresh
+ * instead of reusing the cached 1.00 (speaker only) driver binding. */
+#if CONFIG_XOVER_USB_CONFIG_DRIVE
+#define BCD_DEVICE       0x0101U
+#else
 #define BCD_DEVICE       0x0100U
+#endif
 #define BCD_ADC_1_0      0x0100U
 #define MAX_POWER_MA     100U
 #define STR_MAX_CHARS    32U
@@ -23,14 +30,19 @@
 #define LANGID_EN_US_LO  0x09U
 #define LANGID_EN_US_HI  0x04U
 
-enum { STRID_LANGID = 0, STRID_MANUFACTURER, STRID_PRODUCT, STRID_SERIAL, STRID_AUDIO, STRID_COUNT };
+enum { STRID_LANGID = 0, STRID_MANUFACTURER, STRID_PRODUCT, STRID_SERIAL, STRID_AUDIO, STRID_DRIVE, STRID_COUNT };
 
 #define SPEAKER_DESC_LEN (TUD_AUDIO10_DESC_STD_AC_LEN + TUD_AUDIO10_DESC_CS_AC_LEN(1) + \
     TUD_AUDIO10_DESC_INPUT_TERM_LEN + TUD_AUDIO10_DESC_OUTPUT_TERM_LEN + TUD_AUDIO10_DESC_FEATURE_UNIT_LEN(2) + \
     TUD_AUDIO10_DESC_STD_AS_LEN + TUD_AUDIO10_DESC_STD_AS_LEN + TUD_AUDIO10_DESC_CS_AS_INT_LEN + \
     TUD_AUDIO10_DESC_TYPE_I_FORMAT_LEN(1) + TUD_AUDIO10_DESC_STD_AS_ISO_EP_LEN + TUD_AUDIO10_DESC_CS_AS_ISO_EP_LEN + \
     TUD_AUDIO10_DESC_STD_AS_ISO_SYNC_EP_LEN)
-#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + SPEAKER_DESC_LEN)
+#if CONFIG_XOVER_USB_CONFIG_DRIVE
+#define DRIVE_DESC_LEN TUD_MSC_DESC_LEN
+#else
+#define DRIVE_DESC_LEN 0U
+#endif
+#define CONFIG_TOTAL_LEN (TUD_CONFIG_DESC_LEN + SPEAKER_DESC_LEN + DRIVE_DESC_LEN)
 #define FU_CTRLS (AUDIO10_FU_CONTROL_BM_MUTE | AUDIO10_FU_CONTROL_BM_VOLUME)
 
 static const tusb_desc_device_t k_device = {
@@ -73,6 +85,9 @@ static const uint8_t k_config[] = {
     TUD_AUDIO10_DESC_CS_AS_ISO_EP(AUDIO10_CS_AS_ISO_DATA_EP_ATT_SAMPLING_FRQ,
                                   AUDIO10_CS_AS_ISO_DATA_EP_LOCK_DELAY_UNIT_UNDEFINED, 0x0000),
     TUD_AUDIO10_DESC_STD_AS_ISO_SYNC_EP(XOUSB_EP_AUDIO_FB, 0),
+#if CONFIG_XOVER_USB_CONFIG_DRIVE
+    TUD_MSC_DESCRIPTOR(XOUSB_ITF_MSC, STRID_DRIVE, XOUSB_EP_MSC_OUT, XOUSB_EP_MSC_IN, XOUSB_EP_MSC_SIZE),
+#endif
 };
 _Static_assert(sizeof k_config == CONFIG_TOTAL_LEN, "configuration descriptor length");
 
@@ -82,6 +97,7 @@ static const char *const k_strings[STRID_COUNT] = {
     "XOVER speaker",
     NULL,                 /* serial: Wi-Fi station MAC in hex */
     "XOVER speaker",
+    "XOVER config drive",
 };
 
 static uint16_t s_str[STR_MAX_CHARS + 1U];
