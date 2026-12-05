@@ -569,6 +569,13 @@ add_test(NAME test_xoeq COMMAND test_xoeq)
 add_executable(test_xouser tests/test_xouser.c)
 target_link_libraries(test_xouser PRIVATE xoapp_pure)
 add_test(NAME test_xouser COMMAND test_xouser)
+# V2-07e USER-EQ-PAGE: the EQ page sends only what xoeq_parse accepts (ranges, presets, body size).
+add_executable(test_index_eq tests/test_index_eq.c)
+target_link_libraries(test_index_eq PRIVATE xoapp_pure)
+target_compile_definitions(test_index_eq PRIVATE
+    WEB_DIR="${CMAKE_CURRENT_LIST_DIR}/../web"
+)
+add_test(NAME test_index_eq COMMAND test_index_eq)
 # V2-06 USER-AP: hand-over state machine of the single soft-AP, passphrase and SSID rules (pure).
 add_library(userap_plan STATIC
     ${CMAKE_CURRENT_LIST_DIR}/../firmware/components/xouserap/userap_plan.c

@@ -197,3 +197,9 @@ Withdrawn by the maintainer on 2026-12-03 (ADR 0028 amendment). No source button
   docs/requirements.md "How it looks" (style chips, EQ on/off, the nine controls with worded steps, the
   Advanced panel with three bands), using `GET`/`PUT /api/user` `eq` (ADR 0038). No external resources (X5).
 - **Tests:** a host check that the page only sends keys and ranges `xoeq_parse` accepts.
+- **Done 2026-12-05:** the page takes its styles, presets, step and band ranges from one JSON block
+  (`<script type="application/json" id="eqspec">`); `test_index_eq` checks every edge of it against
+  `xoeq_parse`, that one step beyond is rejected, that the presets equal `xoeq_style_steps`, and that
+  the largest body the page can send fits 640 bytes. Volume and EQ share one sender (at most about
+  3 PUTs a second, the device allows 4); picking a style drops queued steps so the style is not
+  turned into Custom by an older slider move.

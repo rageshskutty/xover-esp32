@@ -61,6 +61,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .row:first-of-type{border-top:0}
 .row .t{flex:1;min-width:0}
 .row .t .h{display:flex;align-items:baseline;gap:8px}
+.row .t .h .sw{align-self:center}
 .row .t b{font-weight:600;flex:1}
 .row .t .d{display:block;color:var(--mut);font-size:.85rem}
 .sl{width:100%;margin-top:6px}
@@ -77,6 +78,12 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;heigh
 input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:11px;background:var(--acc);border:3px solid var(--card)}
 .word{font-size:.85rem;color:var(--acc);font-weight:600;white-space:nowrap}
 .curve{width:100%;height:70px;display:block}
+details.card>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:32px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary h2{margin:0;flex:1}
+details.card>summary::after{content:"\203A";color:var(--mut);font-size:1.3rem;transition:transform .2s}
+details.card[open]>summary::after{transform:rotate(90deg)}
+.lab{display:block;color:var(--mut);font-size:.85rem;margin-top:6px}
 .seg{display:flex;background:var(--line);border-radius:12px;padding:3px}
 .seg button{flex:1;border:0;background:transparent;padding:9px;border-radius:9px;cursor:pointer;min-height:40px}
 .seg button.on{background:var(--card);box-shadow:0 1px 3px var(--ks)}
@@ -173,10 +180,14 @@ textarea{width:100%;height:200px;border:1px solid var(--line);border-radius:12px
     <div class="card wide" id="eqtop">
       <div class="chips" id="chips"></div>
       <svg class="curve" viewBox="0 0 300 70" preserveAspectRatio="none" aria-hidden="true"><line x1="0" y1="35" x2="300" y2="35" stroke="var(--line)"/><path id="curve" fill="none" stroke="var(--acc)" stroke-width="3" stroke-linecap="round"/></svg>
-      <p class="note" id="eqnote">The EQ arrives with the next firmware (V2-07). Until then this page is a preview.</p>
+      <p class="note" id="eqnote">This firmware has no EQ yet; the page is a preview.</p>
+      <div class="msg e" id="eqerr"></div>
     </div>
     <div class="card" id="c-sub"><h2>Sub</h2></div>
     <div class="card" id="c-spk"><h2>Speakers</h2></div>
+    <details class="card wide" id="c-adv"><summary><h2>Advanced</h2></summary>
+      <p class="note">Three extra bands for a room problem you can name: pick the frequency, how narrow (Q) and how much. Off by default.</p>
+      <div id="bands"></div></details>
   </div>
 </section>
 
@@ -217,6 +228,15 @@ textarea{width:100%;height:200px;border:1px solid var(--line);border-radius:12px
   <button class="lnk" id="go-demo">Preview the controls<span id="demostate">Off</span></button>
 </div>
 
+<!-- EQ limits and presets; must match firmware xoeq (ADR 0038). test_index_eq checks every edge against xoeq_parse. -->
+<script type="application/json" id="eqspec">
+{"styles":[["flat","Flat"],["warm","Warm"],["voice","Clear voice"],["bright","Bright"],["bass","Bass+"],["night","Night"]],
+ "presets":{"flat":{},"warm":{"punch":1,"body":1,"air":-1},"voice":{"body":-1,"boxiness":-1,"presence":2,"sibilance":-1},
+   "bright":{"presence":1,"air":2},"bass":{"rumble":2,"punch":1},
+   "night":{"rumble":-1,"body":-1,"boxiness":-1,"presence":2,"sibilance":-1,"sub":-2}},
+ "steps":{"rumble":[-2,2],"punch":[-2,2],"body":[-2,2],"boxiness":[-2,2],"mids":[-2,2],"presence":[-2,2],"sibilance":[-2,2],"air":[-2,2],"sub":[-3,2]},
+ "band":{"f":[20,20000,1],"q":[0.5,4,0.05],"g":[-6,3,0.5]}}
+</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -288,24 +308,40 @@ $("sheet").addEventListener("touchstart", e => { sy = $("sheet").scrollTop === 0
 $("sheet").addEventListener("touchend", e => { if (sy !== null && e.changedTouches[0].clientY - sy > 60) { closeSheet(); } sy = null; });
 $("go-demo").onclick = () => { DEMO.on = !DEMO.on; sessionStorage.setItem("xo_demo", DEMO.on ? "1" : "0"); syncDemo(); };
 
-/* ---------- volume knob (live when the device reports vol_db, V2-07v; preview otherwise) ----------
- * Knob steps 0..60 map to vol_db -60..0 dB. At most about 3 PUTs per second (device limit 4); the
- * last value always goes out. */
-const VOL = { v: 0, max: 60, live: false, sent: null, want: null, busy: false, t: 0, timer: 0, drag: false };
-async function sendVol() {
-  clearTimeout(VOL.timer);
-  if (VOL.want === null || VOL.want === VOL.sent) { return; }
-  const wait = 340 - (Date.now() - VOL.t);
-  if (VOL.busy || wait > 0) { VOL.timer = setTimeout(sendVol, Math.max(wait, 60)); return; }
-  const v = VOL.want;
-  VOL.busy = true; VOL.t = Date.now();
+/* ---------- one sender for listener changes (PUT /api/user) ----------
+ * The device takes at most 4 changes a second (ADR 0028), shared by volume and EQ. Changes merge into
+ * one body and go out about 3 times a second at most; the newest value of a key wins. On an error
+ * other than E_BUSY the page reloads what the device has. */
+const PUT = { want: {}, busy: false, t: 0, timer: 0 };
+function merge(a, b) { for (const k of Object.keys(b)) { const v = b[k]; a[k] = (v && typeof v === "object" && !Array.isArray(v)) ? merge(a[k] || {}, v) : v; } return a; }
+function pending(k) { return PUT.busy || k in PUT.want; }
+function queue(patch) { merge(PUT.want, patch); sendPut(); }
+async function sendPut() {
+  clearTimeout(PUT.timer);
+  if (!Object.keys(PUT.want).length) { return; }
+  const wait = 340 - (Date.now() - PUT.t);
+  if (PUT.busy || wait > 0) { PUT.timer = setTimeout(sendPut, Math.max(wait, 60)); return; }
+  const body = PUT.want;
+  PUT.want = {}; PUT.busy = true; PUT.t = Date.now();
+  let resync = false;
   try {
-    const r = await fetch("/api/user", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ vol_db: v - VOL.max }) });
-    if (r.ok) { VOL.sent = v; } else if ((await errCode(r)) !== "E_BUSY") { VOL.want = VOL.sent; }
-  } catch (e) { VOL.want = VOL.sent; }
-  VOL.busy = false;
-  if (VOL.want !== VOL.sent) { VOL.timer = setTimeout(sendVol, 60); }
+    const r = await fetch("/api/user", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (r.ok) { if (body.eq) { $("eqerr").textContent = ""; } }
+    else {
+      const c = await errCode(r);
+      if (c === "E_BUSY") {
+        if (body.eq && PUT.want.eq && "style" in PUT.want.eq) { dropSteps(body.eq); }
+        PUT.want = merge(body, PUT.want);
+      } else { resync = true; if (body.eq) { $("eqerr").textContent = explain(c); } }
+    }
+  } catch (e) { resync = true; }
+  PUT.busy = false;
+  if (Object.keys(PUT.want).length) { PUT.timer = setTimeout(sendPut, 60); } else if (resync) { loadUser(); }
 }
+
+/* ---------- volume knob (live when the device reports vol_db, V2-07v; preview otherwise) ----------
+ * Knob steps 0..60 map to vol_db -60..0 dB. */
+const VOL = { v: 0, max: 60, live: false, drag: false };
 function drawVol() {
   const f = VOL.v / VOL.max;
   $("arc").setAttribute("stroke-dasharray", (f * 100).toFixed(2) + " 100");
@@ -316,7 +352,7 @@ function drawVol() {
 function setVol(v) {
   VOL.v = Math.max(0, Math.min(VOL.max, Math.round(v)));
   drawVol();
-  if (VOL.live) { VOL.want = VOL.v; sendVol(); }
+  if (VOL.live) { queue({ vol_db: VOL.v - VOL.max }); }
 }
 (function knobInput() {
   const k = $("knob");
@@ -388,57 +424,129 @@ async function loadUser() {
     $("srcnote").textContent = SRC.list.length > 1 ? "Tap an input to switch." : "Today the device has one input: AUX (line in).";
     drawSource();
     VOL.live = typeof u.vol_db === "number";
-    if (VOL.live && !VOL.drag && !VOL.busy && VOL.want === VOL.sent) {
-      VOL.v = VOL.sent = VOL.want = Math.max(0, Math.min(VOL.max, u.vol_db + VOL.max));
+    if (VOL.live && !VOL.drag && !pending("vol_db")) {
+      VOL.v = Math.max(0, Math.min(VOL.max, u.vol_db + VOL.max));
       drawVol();
     }
+    EQ.live = u.eq !== null && typeof u.eq === "object";
+    if (EQ.live && !EQ.drag && !pending("eq")) { eqFromDevice(u.eq); }
     syncDemo();
   } catch (e) { $("srcnote").textContent = "Device not reachable."; }
 }
 
-/* ---------- sound page (V2-07 preview: styles, characters, curve) ---------- */
+/* ---------- sound page (V2-07e: GET/PUT /api/user "eq", ADR 0038) ----------
+ * Ranges, styles and presets come from the eqspec block. The device applies a style itself; the page
+ * shows the same preset steps at once. Settings are saved on the device 3 s after the last change. */
+const SPEC = JSON.parse($("eqspec").textContent);
 const WORDS = ["less", "a little less", "flat", "a little more", "more"];
 const CHARS = {
   sub: [["rumble", "Rumble", "The deepest bass, felt more than heard."], ["punch", "Punch", "The thump of a kick drum, the attack of a bass."],
-        ["sublevel", "Sub level", "How loud the subs are; lowest step is Off."]],
-  spk: [["body", "Body", "Warmth and fullness of voices and instruments."], ["boxy", "Boxiness", "A hollow, cardboard-box sound."],
+        ["sub", "Sub level", "How loud the subs are; lowest step is Off."]],
+  spk: [["body", "Body", "Warmth and fullness of voices and instruments."], ["boxiness", "Boxiness", "A hollow, cardboard-box sound."],
         ["mids", "Mids", "Where clarity lives."], ["presence", "Presence", "How close and forward voices sound."],
-        ["sibil", "Sibilance", "The hiss in s, t and ch."], ["air", "Air", "Sparkle and openness at the very top."]]
+        ["sibilance", "Sibilance", "The hiss in s, t and ch."], ["air", "Air", "Sparkle and openness at the very top."]]
 };
-const STYLES = { Flat: {}, Warm: { body: 1, punch: 1, air: -1 }, "Clear voice": { presence: 1, body: -1, boxy: -1, sibil: -1 },
-  Bright: { air: 2, presence: 1 }, "Bass+": { rumble: 2, punch: 1 }, Night: { sublevel: -2, rumble: -1, presence: 1 } };
-const CENTRE = { rumble: 30, punch: 60, sublevel: 45, body: 70, boxy: 105, mids: 150, presence: 195, sibil: 240, air: 280 };
-const EQ = { v: {}, style: "Flat" };
-function slider(key, name, desc, min) {
+const LABEL = Object.assign(Object.fromEntries(SPEC.styles), { custom: "Custom" });
+/* Where each character sits on the little curve (Hz); the curve is a sketch, not a measurement. */
+const CENTRE = { rumble: 35, punch: 70, sub: 45, body: 200, boxiness: 400, mids: 1000, presence: 3000, sibilance: 7000, air: 14000 };
+const KEYS = Object.keys(SPEC.steps);
+const EQ = { live: false, drag: false, on: true, style: "flat", v: {}, peq: [] };
+for (let i = 0; i < 3; i++) { EQ.peq.push({ on: false, f: 1000, q: 1, g: 0 }); }
+function presetSteps(st) { const v = {}; for (const k of KEYS) { v[k] = SPEC.presets[st][k] || 0; } return v; }
+EQ.v = presetSteps("flat");
+function dropSteps(o) { for (const k of KEYS) { delete o[k]; } }
+function sendEq(patch) { if (EQ.live) { queue({ eq: patch }); } }
+function wordOf(k, v) { return (k === "sub" ? ["Off"].concat(WORDS) : WORDS)[v - SPEC.steps[k][0]]; }
+function slider(key, name, desc) {
+  const [min, max] = SPEC.steps[key];
   const row = document.createElement("div"); row.className = "row";
-  row.innerHTML = '<div class="t"><div class="h"><b></b><span class="word"></span></div><span class="d"></span><input class="sl" type="range" step="1" max="2"></div>';
+  row.innerHTML = '<div class="t"><div class="h"><b></b><span class="word"></span></div><span class="d"></span><input class="sl" type="range" step="1"></div>';
   row.querySelector("b").textContent = name; row.querySelector(".d").textContent = desc;
-  const s = row.querySelector("input"); s.min = String(min); s.value = "0"; s.id = "s-" + key; s.setAttribute("aria-label", name);
-  s.style.setProperty("--n", (-min / (2 - min) * 100) + "%");
-  s.oninput = () => { EQ.v[key] = Number(s.value); EQ.style = "Custom"; drawEq(); };
+  const s = row.querySelector("input"); s.min = String(min); s.max = String(max); s.value = "0"; s.id = "s-" + key; s.setAttribute("aria-label", name);
+  s.style.setProperty("--n", (-min / (max - min) * 100) + "%");
+  s.oninput = () => {
+    const n = Number(s.value);
+    if (n === EQ.v[key]) { return; }
+    EQ.v[key] = n;
+    if (EQ.style !== "custom" && KEYS.some(k => EQ.v[k] !== presetSteps(EQ.style)[k])) { EQ.style = "custom"; }
+    drawEq(); sendEq({ [key]: n });
+  };
   return row;
 }
-CHARS.sub.forEach(c => $("c-sub").appendChild(slider(c[0], c[1], c[2], c[0] === "sublevel" ? -3 : -2)));
-CHARS.spk.forEach(c => $("c-spk").appendChild(slider(c[0], c[1], c[2], -2)));
-Object.keys(STYLES).concat(["Custom"]).forEach(n => { const b = document.createElement("button"); b.className = "chip"; b.textContent = n; b.dataset.s = n;
-  b.onclick = () => { if (n === "Custom") { return; } EQ.style = n; EQ.v = Object.assign({}, STYLES[n]); drawEq(); }; $("chips").appendChild(b); });
+CHARS.sub.forEach(c => $("c-sub").appendChild(slider(c[0], c[1], c[2])));
+CHARS.spk.forEach(c => $("c-spk").appendChild(slider(c[0], c[1], c[2])));
+function pickStyle(st) {
+  EQ.style = st; EQ.v = presetSteps(st); drawEq();
+  if (EQ.live) { if (PUT.want.eq) { dropSteps(PUT.want.eq); } sendEq({ style: st }); }
+}
+SPEC.styles.map(x => x[0]).concat(["custom"]).forEach(st => { const b = document.createElement("button"); b.className = "chip"; b.textContent = LABEL[st]; b.dataset.s = st;
+  b.onclick = () => { if (st !== "custom") { pickStyle(st); } }; $("chips").appendChild(b); });
+
+/* Advanced: three bands. Frequency slider is logarithmic, 0..1000 over 20 Hz..20 kHz, sent in whole Hz. */
+const BF = SPEC.band.f, BQ = SPEC.band.q, BG = SPEC.band.g;
+const f2x = f => Math.round(1000 * Math.log(f / BF[0]) / Math.log(BF[1] / BF[0]));
+const x2f = x => Math.max(BF[0], Math.min(BF[1], Math.round(BF[0] * Math.pow(BF[1] / BF[0], x / 1000))));
+const fmtF = f => f >= 1000 ? (f / 1000).toFixed(f >= 10000 ? 0 : 1) + " kHz" : f + " Hz";
+function sendBands() { sendEq({ peq: EQ.peq.map(b => ({ on: b.on, f: b.f, q: b.q, g: b.g })) }); }
+EQ.peq.forEach((_, i) => {
+  const d = document.createElement("div"); d.className = "row";
+  d.innerHTML = '<div class="t"><div class="h"><b></b><span class="word"></span><label class="sw"><input type="checkbox"><i></i></label></div>' +
+    '<label class="lab">Frequency<input class="sl" type="range" min="0" max="1000" step="1"></label>' +
+    '<label class="lab">Width (Q)<input class="sl" type="range"></label>' +
+    '<label class="lab">Amount<input class="sl" type="range"></label></div>';
+  d.querySelector("b").textContent = "Band " + (i + 1);
+  const [f, q, g] = d.querySelectorAll("input[type=range]");
+  const on = d.querySelector("input[type=checkbox]");
+  f.setAttribute("aria-label", "Band " + (i + 1) + " frequency"); q.setAttribute("aria-label", "Band " + (i + 1) + " width"); g.setAttribute("aria-label", "Band " + (i + 1) + " amount");
+  on.setAttribute("aria-label", "Band " + (i + 1) + " on");
+  f.style.setProperty("--n", "-5%"); q.style.setProperty("--n", "-5%");   /* no centre notch */
+  q.min = String(BQ[0]); q.max = String(BQ[1]); q.step = String(BQ[2]);
+  g.min = String(BG[0]); g.max = String(BG[1]); g.step = String(BG[2]); g.style.setProperty("--n", (-BG[0] / (BG[1] - BG[0]) * 100) + "%");
+  f.id = "bf" + i; q.id = "bq" + i; g.id = "bg" + i; on.id = "bo" + i;
+  f.oninput = () => { EQ.peq[i].f = x2f(Number(f.value)); drawEq(); sendBands(); };
+  q.oninput = () => { EQ.peq[i].q = Math.round(Number(q.value) * 100) / 100; drawEq(); sendBands(); };
+  g.oninput = () => { EQ.peq[i].g = Math.round(Number(g.value) * 2) / 2; drawEq(); sendBands(); };
+  on.onchange = () => { EQ.peq[i].on = on.checked; drawEq(); sendBands(); };
+  $("bands").appendChild(d);
+});
+/* Do not overwrite a control while a finger is on it. */
+document.addEventListener("pointerdown", e => { if (e.target.closest && e.target.closest("#v-sound .sl")) { EQ.drag = true; } });
+for (const ev of ["pointerup", "pointercancel"]) { document.addEventListener(ev, () => { EQ.drag = false; }); }
+
+function eqFromDevice(e) {
+  EQ.on = e.on !== false;
+  EQ.style = (e.style in LABEL) ? e.style : "custom";
+  for (const k of KEYS) { EQ.v[k] = Number.isInteger(e[k]) ? e[k] : 0; }
+  if (Array.isArray(e.peq) && e.peq.length === 3) { EQ.peq = e.peq.map(b => ({ on: !!b.on, f: b.f, q: b.q, g: b.g })); }
+  $("eqon").checked = EQ.on;
+  drawEq();
+}
 function drawEq() {
-  for (const k of Object.keys(CENTRE)) {
-    const s = $("s-" + k), v = EQ.v[k] || 0; s.value = String(v);
-    s.closest(".row").querySelector(".word").textContent = (k === "sublevel" && v === -3) ? "Off" : WORDS[v + 2];
+  for (const k of KEYS) {
+    const s = $("s-" + k), v = EQ.v[k];
+    s.value = String(v);
+    s.closest(".row").querySelector(".word").textContent = wordOf(k, v);
   }
-  for (const c of $("chips").children) { c.classList.toggle("on", c.dataset.s === EQ.style); c.style.display = (c.dataset.s === "Custom" && EQ.style !== "Custom") ? "none" : ""; }
-  const on = $("eqon").checked;
+  EQ.peq.forEach((b, i) => {
+    $("bf" + i).value = String(f2x(b.f)); $("bq" + i).value = String(b.q); $("bg" + i).value = String(b.g); $("bo" + i).checked = b.on;
+    $("bo" + i).closest(".row").querySelector(".word").textContent = b.on ? fmtF(b.f) + ", Q " + b.q.toFixed(2) + ", " + (b.g > 0 ? "+" : "") + b.g + " dB" : "off";
+  });
+  for (const c of $("chips").children) { c.classList.toggle("on", c.dataset.s === EQ.style); c.style.display = (c.dataset.s === "custom" && EQ.style !== "custom") ? "none" : ""; }
+  /* Sketch: characters in steps (about 1.5 dB each), bands in dB / 1.5, on a log axis 20 Hz..20 kHz. */
+  const xs = f => 300 * Math.log(f / 20) / Math.log(1000);
   let d = "";
   for (let x = 0; x <= 300; x += 6) {
     let y = 0;
-    if (on) { for (const k of Object.keys(CENTRE)) { const v = Math.max(EQ.v[k] || 0, -2); y += v * Math.exp(-Math.pow((x - CENTRE[k]) / 22, 2)); } }
-    d += (x ? "L" : "M") + x + " " + (35 - y * 9).toFixed(1);
+    if (EQ.on) {
+      for (const k of KEYS) { y += Math.max(EQ.v[k], -2) * Math.exp(-Math.pow((x - xs(CENTRE[k])) / 22, 2)); }
+      for (const b of EQ.peq) { if (b.on) { y += b.g / 1.5 * Math.exp(-Math.pow((x - xs(b.f)) * b.q / 40, 2)); } }
+    }
+    d += (x ? "L" : "M") + x + " " + Math.max(2, Math.min(68, 35 - y * 9)).toFixed(1);
   }
   $("curve").setAttribute("d", d);
-  $("soundsum").textContent = on ? EQ.style : "EQ off";
+  $("soundsum").textContent = EQ.on ? LABEL[EQ.style] : "EQ off";
 }
-$("eqon").onchange = drawEq;
+$("eqon").onchange = () => { EQ.on = $("eqon").checked; drawEq(); sendEq({ on: EQ.on }); };
 
 /* ---------- preview mode: lets the maintainer feel controls the firmware does not have yet ---------- */
 function syncDemo() {
@@ -447,8 +555,9 @@ function syncDemo() {
   const volOk = VOL.live || DEMO.on;
   $("volwrap").setAttribute("aria-disabled", volOk ? "false" : "true");
   $("volnote").style.display = VOL.live ? "none" : "block";
-  for (const id of ["eqtop", "c-sub", "c-spk"]) { $(id).setAttribute("aria-disabled", DEMO.on ? "false" : "true"); }
-  $("eqnote").style.display = "block";
+  for (const id of ["eqtop", "c-sub", "c-spk", "c-adv"]) { $(id).setAttribute("aria-disabled", (EQ.live || DEMO.on) ? "false" : "true"); }
+  $("eqon").disabled = !(EQ.live || DEMO.on);
+  $("eqnote").style.display = EQ.live ? "none" : "block";
   drawVol();
 }
 
